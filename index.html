@@ -6086,7 +6086,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-okse
   if (!by) return err("Elegí quién aprobó: queda registrado en el pedido.");
   if (cm && !date) return err("Elegí la fecha de publicación.");
   if (cm && !time) return err("Elegí la hora de publicación.");
-  if (cm && !MONTHS_APP.some(m => m.v === date.slice(0, 7))) return err(`La fecha (${dm(date)}) está fuera de los meses de la app.`);
+  if (cm && !dateLoadOk(date)) return err(dateLoadMsg(date)); // v455
   const otro = document.getElementById("okOtroOn")?.checked ? { txt:v("okOtroTxt").trim().slice(0, 600), link:shareClean(v("okOtroLink")) } : null; // v387
   if (otro && !otro.txt) return err("Escribí en “Otro” qué se hace con este material (o destildalo).");
   // v222: “Copy confirmado”: Admin total ya tiene el copy; queda aprobado y la CM no lo tiene que escribir
@@ -6944,6 +6944,13 @@ const MONTHS_APP = (() => { const out = [], end = +CURRENT_MONTH.slice(0,4) * 12
   for (let n = Math.min(2026 * 12 + 9, end - 1); n <= end; n++){ const y = Math.floor((n - 1) / 12), m = (n - 1) % 12 + 1, name = MONTHS_ES[m-1];
     out.push({ v:`${y}-${String(m).padStart(2,"0")}`, l:`${name[0].toUpperCase()}${name.slice(1)} ${y}` }); }
   return out; })();
+// v455 · Fechas que se pueden CARGAR (publicaciones, historias, videos, contenidos, actividades, pedidos de Diseño): desde que arrancó
+// la app hasta 12 meses adelante, aunque ese mes todavía no se abra arriba (ej.: en noviembre, algo para diciembre, enero o marzo).
+// El aviso muestra la fecha con el año, así se ve si quedó mal tipeado (antes decía “01/12 está fuera de los meses” y no se entendía).
+const LOAD_LAST = (() => { const n = +CURRENT_MONTH.slice(0, 4) * 12 + +CURRENT_MONTH.slice(5) - 1 + 12; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, "0")}`; })();
+const dateLoadOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "") && d.slice(0, 7) >= MONTHS_APP[0].v && d.slice(0, 7) <= LOAD_LAST;
+const dateLoadMsg = (d, what = "La fecha") => { const y = +String(d || "").slice(0, 4), cy = +TODAY.slice(0, 4), f = /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : String(d || "");
+  return y && y !== cy && y !== cy + 1 ? `${what} quedó con el año ${y} (${f}): revisá el año.` : `${what} (${f}) es muy lejana: se puede cargar hasta 12 meses adelante.`; };
 let MONTH = CURRENT_MONTH;
 // Si la app queda abierta y cambia el día (o el mes), se recarga sola para mostrar la fecha y el mes actuales
 // (espera a que no haya un formulario o un texto a medio escribir).
@@ -9841,7 +9848,7 @@ document.addEventListener("submit", e => {
   if (!canEditPost()) return toast("Solo la pueden cambiar el CM y Admin total.");
   const f = actUI.form, v = id => document.getElementById(id).value, title = v("acTitle").trim(), date = v("acDate");
   if (!title || !date) return toast("Completá el título y la fecha.");
-  if (!MONTHS_APP.some(x => x.v === date.slice(0, 7))) return toast(`La fecha (${dm(date)}) está fuera de los meses de la app. Revisá la fecha.`);
+  if (!dateLoadOk(date)) return toast(dateLoadMsg(date)); // v455
   const data = { type:v("acType"), brand:v("acBrand"), title, owner:v("acOwner"), also:alsoClean({ also:f.act.also }, v("acOwner")).also, date, time:v("acTime"), status:v("acStatus"), notes:v("acNotes").trim() };
   let a = f.mode === "edit" ? actById(f.act.id) : null;
   const prevAlso = a ? [a.owner, ...alsoOf(a)] : [viewer.name];
@@ -9923,6 +9930,11 @@ let calActUI = { view:"semana", wk:null, month:null, brand:"" };
 // v222: filtro por marca del Calendario de Actividades (Todas · Superseis · Stock · Delimarket · Otras marcas)
 // v455 · Una marca por botón (Superseis, Stock, Delimarket, Retail Institucional, Bianca, Dayo, PediWOW, Clasipar): ya no hay “Otras marcas” juntas.
 const caBrandList = () => myBrands();
+// v455 · El calendario avanza hasta 12 meses (LOAD_LAST) y se carga en cualquier día que viene, aunque ese mes todavía no se abra arriba.
+const caNextMon = m => { const n = +m.slice(0, 4) * 12 + +m.slice(5); return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, "0")}`; };
+const CA_MONTHS = () => { const out = MONTHS_APP.map(m => m.v); while (out[out.length - 1] < LOAD_LAST) out.push(caNextMon(out[out.length - 1])); return out; };
+const caLastDay = () => LOAD_LAST + "-" + String(lastDay(LOAD_LAST)).padStart(2, "0");
+const caDateOk = d => calDateOk(d) || (!!d && d.slice(0, 7) > CURRENT_MONTH && dateLoadOk(d));
 const caBrandOk = x => !calActUI.brand || x.brand === calActUI.brand;
 const WD_SHORT = ["LUN","MAR","MIÉ","JUE","VIE","SÁB","DOM"];
 const weekLabel = (wk, n = 7) => { const e = addDays(wk, n - 1), M = d => MONTHS_ES[+d.slice(5, 7) - 1]; return wk.slice(5, 7) === e.slice(5, 7) ? `${+wk.slice(8)} al ${+e.slice(8)} de ${M(e)}` : `${+wk.slice(8)} de ${M(wk)} al ${+e.slice(8)} de ${M(e)}`; };
@@ -9947,8 +9959,8 @@ function pCalAct(){
   const view = calActUI.view, wk = calActUI.wk, all = cmWork().filter(x => cmMine(x) && caBrandOk(x));
   const head = `<div class="head"><div><h1 class="pmh">${pmIco("calendar-range")}Calendario de Actividades</h1><p class="sub">${view === "semana" ? `Semana del ${weekLabel(wk)}` : monthLabel(calActUI.month)} · tocá una tarjeta para ver el trabajo completo, o su estado para cambiarlo.</p></div>
     <div class="chips">${caCanAdd() ? `<button type="button" class="btn primary cmloadbtn" data-cmload="${caLoadDate()}">${icon("plus")} Cargar pedido</button>` : ""}${refreshBtn()}${viewTabs([["semana","Semana","calendar-range"],["mes","Mes","calendar-days"]], view, "data-cavview")}</div></div>`;
-  const prevOk = view === "semana" ? addDays(wk, -1) >= APP_FIRST() : MONTHS_APP.findIndex(m => m.v === calActUI.month) > 0;
-  const nextOk = view === "semana" ? addDays(wk, 7) <= APP_LAST() : MONTHS_APP.findIndex(m => m.v === calActUI.month) < MONTHS_APP.length - 1;
+  const prevOk = view === "semana" ? addDays(wk, -1) >= APP_FIRST() : CA_MONTHS().indexOf(calActUI.month) > 0;
+  const nextOk = view === "semana" ? addDays(wk, 7) <= caLastDay() : CA_MONTHS().indexOf(calActUI.month) < CA_MONTHS().length - 1; // v455: hasta 12 meses adelante
   const isNow = view === "semana" ? wk === mondayOf(TODAY) : calActUI.month === CURRENT_MONTH;
   const bar = `<div class="gcmbar"><div class="chips pedscope"><button type="button" class="chip ${soloYo ? "on" : ""}" data-soloset="1">${icon("user-round")} Mi calendario</button><button type="button" class="chip ${soloYo ? "" : "on"}" data-soloset="0">${icon("users")} Todo el equipo</button></div>
     <div class="chips cabrands" role="group" aria-label="Marca">${[["", "Todas"], ...caBrandList().map(b => [b, b])].map(([v, l]) => `<button type="button" class="chip${calActUI.brand === v ? " on" : ""}" data-cabrand="${v}" aria-pressed="${calActUI.brand === v}"${v && v !== "otras" ? ` style="--bc:${BRANDS[v]}"` : ""}>${v && v !== "otras" ? `<i class="cabdot"></i>` : ""}${l}</button>`).join("")}</div>
@@ -9976,12 +9988,12 @@ function pCalAct(){
 const caCanAdd = () => canCreateJobs();
 const PLAT_NET = { igfb:"IG + FB", tiktok:"TikTok", x:"X", yt:"YouTube", in:"LinkedIn", interno:"Canal interno" }; // la red de cada fila del calendario
 const caBrandPick = () => calActUI.brand && calActUI.brand !== "otras" && myBrands().includes(calActUI.brand) ? calActUI.brand : "";
-const caAddOk = d => caCanAdd() && calDateOk(d);
+const caAddOk = d => caCanAdd() && caDateOk(d);
 const caLoadDate = () => { const v = calActUI.view === "semana" ? Array.from({ length:7 }, (_, i) => addDays(calActUI.wk, i)) : [calActUI.month + "-01"];
-  return (calActUI.view === "semana" ? v.includes(TODAY) : calActUI.month === CURRENT_MONTH) ? TODAY : calDateOk(v[0]) ? v[0] : TODAY; };
+  return (calActUI.view === "semana" ? v.includes(TODAY) : calActUI.month === CURRENT_MONTH) ? TODAY : caDateOk(v[0]) ? v[0] : TODAY; };
 document.addEventListener("click", e => {
   if (page !== "calact" || !caCanAdd() || e.target.closest(".acard, [data-stagemenu], [data-cmopen], .pev, a, button, #stagepop")) return;
-  const c = e.target.closest("[data-cadd]"); if (!c || !calDateOk(c.dataset.cadd)) return;
+  const c = e.target.closest("[data-cadd]"); if (!c || !caDateOk(c.dataset.cadd)) return;
   const plat = c.dataset.caplat || ""; // v259: el cuadro ya dice la red (o el Canal de WhatsApp): no se vuelve a elegir
   if (plat === "canal" && canEditPost()){ closeStageMenu(); newPostOn(c.dataset.cadd, "Canal", "", caBrandPick()); window.scrollTo(0, 0); return; }
   if (!document.querySelector("#stagepop.cmloadpop")) setTimeout(() => cmLoadMenu(c, c.dataset.cadd, plat), 0);
@@ -9991,7 +10003,7 @@ document.addEventListener("click", e => {
   const v = e.target.closest("[data-cavview]"); if (v){ calActSync(); calActUI.view = v.dataset.cavview; if (calActUI.view === "mes") calActUI.month = addDays(calActUI.wk, 3).slice(0, 7); else if (calActUI.month !== addDays(calActUI.wk, 3).slice(0, 7)) calActUI.wk = mondayOf(calActUI.month === CURRENT_MONTH ? TODAY : calActUI.month + "-01"); render(); return; }
   const n = e.target.closest("[data-canav]"); if (!n) return; calActSync(); const k = +n.dataset.canav;
   if (calActUI.view === "semana"){ calActUI.wk = k === 0 ? mondayOf(TODAY) : addDays(calActUI.wk, 7 * k); const m = addDays(calActUI.wk, 3).slice(0, 7); if (MONTHS_APP.some(x => x.v === m)) MONTH = m; }
-  else { const i = MONTHS_APP.findIndex(x => x.v === calActUI.month) + k; calActUI.month = k === 0 ? CURRENT_MONTH : (MONTHS_APP[i] || {}).v || calActUI.month; MONTH = calActUI.month; }
+  else { const ms = CA_MONTHS(), i = ms.indexOf(calActUI.month) + k; calActUI.month = k === 0 ? CURRENT_MONTH : ms[i] || calActUI.month; if (MONTHS_APP.some(x => x.v === calActUI.month)) MONTH = calActUI.month; } // v455
   render();
 });
 // v260 · Planificación (Temario): el mes entero (predeterminado) o la semana de lunes a domingo; la tabla y el tablero siguen igual.
@@ -10518,7 +10530,7 @@ document.addEventListener("click", e => {
   const to = document.getElementById("rsDate")?.value || "", tEl = document.getElementById("rsTime"), time = tEl ? tEl.value : x.time, why = (document.getElementById("rsWhy")?.value || "").trim();
   const err = t => { const el = document.getElementById("rsErr"); el.textContent = t; el.hidden = false; };
   if (!to || to < TODAY) return err("Elegí la nueva fecha (de hoy en adelante).");
-  if (!MONTHS_APP.some(m => m.v === to.slice(0,7))) return err(`La fecha (${dm(to)}) está fuera de los meses de la app.`);
+  if (!dateLoadOk(to)) return err(dateLoadMsg(to)); // v455
   if (to === x.date && (time || "") === (x.time || "")) return err("Es la misma fecha: elegí otra.");
   document.getElementById("fixpop")?.remove();
   const from = x.date; x.date = to; if (tEl) x.time = time || "";
@@ -12393,7 +12405,7 @@ document.addEventListener("click", e => {
   if (!e.target.closest("[data-pomoreadd]")) return;
   const inp = document.getElementById("poMoreDate"), d = inp?.value || "", main = document.getElementById("poDate")?.value || f.post.date;
   if (!d) return toast("Elegí el día en el calendario y tocá “Agregar día”.");
-  if (!MONTHS_APP.some(m => m.v === d.slice(0, 7))) return toast(`El ${dm(d)} está fuera de los meses de la app.`);
+  if (!dateLoadOk(d)) return toast(dateLoadMsg(d, "Ese día")); // v455
   if (d === main || (f.moreDays || []).includes(d)) return toast("Ese día ya está.");
   f.moreDays = [...(f.moreDays || []), d].sort(); document.getElementById("poMoreList").innerHTML = moreDaysChips(f); inp.value = ""; });
 // Copias para los otros días elegidos: lo mismo (marca, red, CM, texto, copy, links) en Pendiente, sin repetición ni pedido de Diseño.
@@ -12451,7 +12463,7 @@ document.addEventListener("submit", e => {
   const dj0 = d.fromJob && jobById(d.fromJob); // Admin total cambió el día o la hora: el pedido de Diseño queda igual (si tiene una sola publicación)
   if (dj0 && viewer.role === "Admin total" && jobPubsOf(dj0).length === 1 && jobPubsOf(dj0)[0].id === d.id){ dj0.pubDate = date; if (d.time !== undefined) dj0.pubTime = d.time || ""; }
   if (f.mode !== "edit" && !d.byId) common.byId = viewer.id; // quién la cargó (para el chat)
-  if (!MONTHS_APP.some(x => x.v === date.slice(0,7))){ toast(`La fecha (${dm(date)}) está fuera de los meses de la app. Revisá la fecha.`); return; }
+  if (!dateLoadOk(date)){ toast(dateLoadMsg(date)); return; } // v455
   if (isCalPage() || (brandFilter !== "Todas" && groupOf(common.brand) !== brandFilter)) brandFilter = groupOf(common.brand); // lo cargado se ve enseguida, en su marca
   const setRep = x => { if (x.repOf) return; const ru = document.getElementById("poRepUntil")?.value || ""; if (f.repDays?.length) x.rep = { days:[...f.repDays], until:ru }; else delete x.rep; };
   const repMsg = x => x.rep ? ` Se repite: ${repText(x.rep).toLowerCase()}.${(x.nRep = spawnPostRepeats()) ? ` Ya ${x.nRep === 1 ? "se cargó 1" : `se cargaron ${x.nRep}`} hasta el domingo de la semana que viene.` : ""}` : "";
@@ -24035,7 +24047,7 @@ document.addEventListener("submit", e => {
     if (!jobBrands(jobUI.form.job).length){ toast("Elegí al menos una marca."); return; }
     if ($("#jPiece")?.value === OTRO && !($("#jOtro")?.value || "").trim()){ toast("Contá en “Actividades” de qué se trata el trabajo."); document.getElementById("jOtro")?.focus(); return; }
     const m = due.slice(0,7);
-    if (!MONTHS_APP.some(x => x.v === m)){ toast(`La fecha límite (${dm(due)}) está fuera de los meses de la app. Revisá la fecha.`); return; }
+    if (!dateLoadOk(due)){ toast(dateLoadMsg(due, "La fecha límite")); return; } // v455: también meses que todavía no se abren
     // Fecha límite ya pasada en un pedido nuevo: casi siempre es un error de tipeo (ej.: 02/09 en vez de 02/10). Pide confirmar.
     const past = f.mode !== "edit" && due < TODAY, key = "jpast:" + j.id + ":" + due;
     if (past && !(sureKey === key && Date.now() - sureAt < 8000)){ sureKey = key; sureAt = Date.now(); toast(`Ojo: la fecha límite ${dm(due)} ya pasó. Si está bien, tocá “Guardar” de nuevo.`); return; }
@@ -24062,7 +24074,7 @@ document.addEventListener("submit", e => {
     // v239: el CM lo carga ya terminado → igual que al tocar “Boceto finalizado”: versión 1 y aviso a Admin total para revisar
     if (own && f.mode !== "edit" && j.status === "Boceto finalizado"){ if (!j.noCopy && !j.copyConf) copyLogAdd(j, "send"); (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, fix:false, link:j.designLink || "" }); notify({ to:"admin", type:"review", job:j.id, who:viewer.name, fix:false }); }
     // Lo que se carga se ve enseguida: va a su sección, su mes y su marca (y sin filtros que lo escondan).
-    const to = jobSection(j), moved = to !== page; MONTH = m;
+    const to = jobSection(j), moved = to !== page; if (MONTHS_APP.some(x => x.v === m)) MONTH = m; // v455
     if (moved && can(to) && !isPlanPage() && page !== "caldg" && !CM_CAL_KIND[page]) page = to; // desde el Plan de posteo o un calendario de CM se queda donde estaba
     if (page === "gestioncm" && cmUI.tview === "repetitivos") cmUI.tview = "calendario";
     jobUI.status = isFin(j) ? "Todos" : "Activos";
