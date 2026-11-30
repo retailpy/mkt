@@ -6377,7 +6377,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v454";
+const APP_VER = "v455";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -9921,8 +9921,9 @@ const mondayOf = d => addDays(d, -wdOf(d));
 const APP_FIRST = () => MONTHS_APP[0].v + "-01", APP_LAST = () => { const m = MONTHS_APP[MONTHS_APP.length - 1].v; return m + "-" + String(lastDay(m)).padStart(2, "0"); };
 let calActUI = { view:"semana", wk:null, month:null, brand:"" };
 // v222: filtro por marca del Calendario de Actividades (Todas · Superseis · Stock · Delimarket · Otras marcas)
-const CA_BRANDS = ["Superseis","Stock","Delimarket"];
-const caBrandOk = x => !calActUI.brand || (calActUI.brand === "otras" ? !CA_BRANDS.includes(x.brand) : x.brand === calActUI.brand);
+// v455 · Una marca por botón (Superseis, Stock, Delimarket, Retail Institucional, Bianca, Dayo, PediWOW, Clasipar): ya no hay “Otras marcas” juntas.
+const caBrandList = () => myBrands();
+const caBrandOk = x => !calActUI.brand || x.brand === calActUI.brand;
 const WD_SHORT = ["LUN","MAR","MIÉ","JUE","VIE","SÁB","DOM"];
 const weekLabel = (wk, n = 7) => { const e = addDays(wk, n - 1), M = d => MONTHS_ES[+d.slice(5, 7) - 1]; return wk.slice(5, 7) === e.slice(5, 7) ? `${+wk.slice(8)} al ${+e.slice(8)} de ${M(e)}` : `${+wk.slice(8)} de ${M(wk)} al ${+e.slice(8)} de ${M(e)}`; };
 // Tarjeta: qué es (POST, STORY, REEL…), título, responsable, hora y estado (se cambia ahí mismo). Tocándola se abre el trabajo.
@@ -9950,7 +9951,7 @@ function pCalAct(){
   const nextOk = view === "semana" ? addDays(wk, 7) <= APP_LAST() : MONTHS_APP.findIndex(m => m.v === calActUI.month) < MONTHS_APP.length - 1;
   const isNow = view === "semana" ? wk === mondayOf(TODAY) : calActUI.month === CURRENT_MONTH;
   const bar = `<div class="gcmbar"><div class="chips pedscope"><button type="button" class="chip ${soloYo ? "on" : ""}" data-soloset="1">${icon("user-round")} Mi calendario</button><button type="button" class="chip ${soloYo ? "" : "on"}" data-soloset="0">${icon("users")} Todo el equipo</button></div>
-    <div class="chips cabrands" role="group" aria-label="Marca">${[["", "Todas"], ...CA_BRANDS.map(b => [b, b]), ["otras", "Otras marcas"]].map(([v, l]) => `<button type="button" class="chip${calActUI.brand === v ? " on" : ""}" data-cabrand="${v}" aria-pressed="${calActUI.brand === v}"${v && v !== "otras" ? ` style="--bc:${BRANDS[v]}"` : ""}>${v && v !== "otras" ? `<i class="cabdot"></i>` : ""}${l}</button>`).join("")}</div>
+    <div class="chips cabrands" role="group" aria-label="Marca">${[["", "Todas"], ...caBrandList().map(b => [b, b])].map(([v, l]) => `<button type="button" class="chip${calActUI.brand === v ? " on" : ""}" data-cabrand="${v}" aria-pressed="${calActUI.brand === v}"${v && v !== "otras" ? ` style="--bc:${BRANDS[v]}"` : ""}>${v && v !== "otras" ? `<i class="cabdot"></i>` : ""}${l}</button>`).join("")}</div>
     <div class="chips canav"><button type="button" class="btn sm" data-canav="-1" ${prevOk ? "" : "disabled"}>‹ ${view === "semana" ? "Semana anterior" : "Mes anterior"}</button>${isNow ? "" : `<button type="button" class="btn sm" data-canav="0">${view === "semana" ? "Esta semana" : "Este mes"}</button>`}<button type="button" class="btn sm" data-canav="1" ${nextOk ? "" : "disabled"}>${view === "semana" ? "Semana siguiente" : "Mes siguiente"} ›</button></div></div>`;
   if (view === "mes"){
     const mon = calActUI.month, first = new Date(mon + "-01T12:00"), off = (first.getDay() + 6) % 7, total = Math.ceil((off + lastDay(mon)) / 7) * 7;
