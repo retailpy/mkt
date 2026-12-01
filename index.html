@@ -945,6 +945,7 @@ html.tvkiosk .tvredes:not(.tvimp) > .tvbrandrow{padding:20px 32px 0;margin-botto
 .tvhead .chips .tvwx{margin-right:6px}
 .tvkbar{position:fixed;top:12px;right:12px;z-index:9500;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(2,6,23,.88);border:1px solid var(--line-3);box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
 .tvkbar.show{opacity:1;pointer-events:auto}
+.tvfshint{position:fixed;left:50%;bottom:clamp(10px,3vh,28px);transform:translateX(-50%);z-index:9400;max-width:min(92vw,720px);padding:10px 18px;border-radius:99px;background:rgba(2,6,23,.9);border:1px solid rgba(34,211,238,.45);color:#e2e8f0;font-weight:700;font-size:clamp(12px,1.7vh,18px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none;transition:opacity .6s}.tvfshint.gone{opacity:0}
 .tvkbar .tvkn{color:#e2e8f0;font-weight:700;font-size:13px;padding:0 4px}
 .tvpant{min-height:calc(100vh - 40px);min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px 16px;text-align:center;position:relative}
 .tvph h1{display:inline-flex;align-items:center;gap:10px;margin:0;font-size:clamp(26px,4vw,40px)}.tvph h1 svg{width:1em;height:1em;color:var(--cyan)}
@@ -6384,7 +6385,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v457";
+const APP_VER = "v458";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -16859,6 +16860,7 @@ let tvKT = null;
 function tvKbarShow(){ const b = document.getElementById("tvKbar"); if (!b) return; b.classList.add("show"); document.documentElement.classList.add("tvcur"); clearTimeout(tvKT); tvKT = setTimeout(() => { b.classList.remove("show"); document.documentElement.classList.remove("tvcur"); }, 4000); }
 function tvKioskUi(){
   let b = document.getElementById("tvKbar");
+  tvFsOnOpen(); // v458
   if (!tvOn()){ b?.remove(); return; }
   const fresh = !b; if (!b){ b = document.createElement("div"); b.id = "tvKbar"; b.className = "tvkbar"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Televisor"); document.body.appendChild(b); }
   const c = tvKiosk ? tvCfg(tvKiosk) : { name:"" };
@@ -16870,6 +16872,22 @@ document.addEventListener("fullscreenchange", () => { if (!tvKiosk && !tvSolo) r
   if (document.fullscreenElement) tvWasFull = true;
   else if (tvWasFull){ tvWasFull = false; tvExit(); return; } // se salió de la pantalla completa (Esc, control remoto o “Salir”): vuelve a los botones
   tvKioskUi(); });
+// v458 · Al entrar a una TV, pantalla completa sola. Al tocar “TV 1…4” ya se pedía (tvOpen → tvFull); pero si la app abre directo en
+// una TV (el televisor se prendió, se recargó solo o se actualizó), el navegador no deja ponerla sin que alguien toque: se intenta
+// igual al abrir, y si no la da, se pone sola con el primer toque en la pantalla o cualquier botón del control remoto (OK, flechas).
+// Mientras tanto, abajo, un cartelito chico lo avisa (20 s). Si el aparato no tiene pantalla completa, no se insiste.
+let tvFsNo = false, tvFsTry = 0, tvFsHT = null;
+function tvFsHint(){ let h = document.getElementById("tvFsHint"); const on = tvOn() && !document.fullscreenElement && fsCan() && !tvFsNo;
+  if (!on){ h?.remove(); return; }
+  if (!h){ h = document.createElement("div"); h.id = "tvFsHint"; h.className = "tvfshint"; h.setAttribute("role", "status"); h.textContent = "Tocá la pantalla o apretá OK en el control remoto para verla en pantalla completa"; document.body.appendChild(h);
+    clearTimeout(tvFsHT); tvFsHT = setTimeout(() => document.getElementById("tvFsHint")?.classList.add("gone"), 20000); } }
+function tvAutoFull(e){ if (!tvOn() || document.fullscreenElement || !fsCan() || tvFsNo) return;
+  if (e && e.type === "keydown" && ["Escape", "Backspace", "BrowserBack", "GoBack"].includes(e.key)) return; // el “volver” del control no vuelve a abrirla
+  if (e?.target?.closest?.("[data-tvexit],[data-tvlogout],[data-tvfull]")) return; // “Salir” y “Pantalla completa” hacen lo suyo
+  const gesture = !!e; document.documentElement.requestFullscreen().then(() => tvFsHint()).catch(() => { if (gesture && ++tvFsTry >= 2) tvFsNo = true; tvFsHint(); }); }
+["click", "keydown"].forEach(t => document.addEventListener(t, tvAutoFull, true));
+let tvFsOpened = false; // al abrir la app ya en una TV: un intento sin toque (algunos televisores y navegadores de kiosco lo dejan)
+function tvFsOnOpen(){ if (!tvOn()){ tvFsOpened = false; tvFsHint(); return; } if (!tvFsOpened){ tvFsOpened = true; if (!document.fullscreenElement) tvAutoFull(null); } tvFsHint(); }
 document.addEventListener("click", e => {
   const o = e.target.closest("[data-tvopen]"); if (o){ tvOpen(+o.dataset.tvopen); return; }
   if (e.target.closest("[data-tvexit]")){ tvExit(); return; }
