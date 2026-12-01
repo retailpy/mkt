@@ -946,7 +946,7 @@ html.tvkiosk .tvredes:not(.tvimp) > .tvbrandrow{padding:20px 32px 0;margin-botto
 .tvkbar{position:fixed;top:12px;right:12px;z-index:9500;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(2,6,23,.88);border:1px solid var(--line-3);box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
 .tvkbar.show{opacity:1;pointer-events:auto}
 .tvfshint{position:fixed;left:50%;bottom:clamp(10px,3vh,28px);transform:translateX(-50%);z-index:9400;max-width:min(92vw,720px);padding:10px 18px;border-radius:99px;background:rgba(2,6,23,.9);border:1px solid rgba(34,211,238,.45);color:#e2e8f0;font-weight:700;font-size:clamp(12px,1.7vh,18px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none;transition:opacity .6s}.tvfshint.gone{opacity:0}
-.tvkbar .tvkn{color:#e2e8f0;font-weight:700;font-size:13px;padding:0 4px}
+.tvkbar .tvkn{color:#e2e8f0;font-weight:700;font-size:13px;padding:0 4px}.tvkbar .btn{display:inline-flex;align-items:center;gap:6px}.tvkbar .btn svg{width:15px;height:15px}
 .tvpant{min-height:calc(100vh - 40px);min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px 16px;text-align:center;position:relative}
 .tvph h1{display:inline-flex;align-items:center;gap:10px;margin:0;font-size:clamp(26px,4vw,40px)}.tvph h1 svg{width:1em;height:1em;color:var(--cyan)}
 .tvph .sub{max-width:640px;margin:8px auto 0}
@@ -6385,7 +6385,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v458";
+const APP_VER = "v459";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -16864,7 +16864,8 @@ function tvKioskUi(){
   if (!tvOn()){ b?.remove(); return; }
   const fresh = !b; if (!b){ b = document.createElement("div"); b.id = "tvKbar"; b.className = "tvkbar"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Televisor"); document.body.appendChild(b); }
   const c = tvKiosk ? tvCfg(tvKiosk) : { name:"" };
-  b.innerHTML = `<span class="tvkn">${tvKiosk ? `TV ${tvKiosk}${c.name ? " · " + esc(c.name) : tvAllOn() ? " · Todo junto" : ""}` : esc(tvView(tvSolo)[1])}</span>${document.fullscreenElement || !fsCan() ? "" : `<button type="button" class="btn sm" data-tvfull>⛶ Pantalla completa</button>`}<button type="button" class="btn sm primary" data-tvexit>✕ Salir</button>`;
+  b.innerHTML = `<span class="tvkn">${tvKiosk ? `TV ${tvKiosk}${c.name ? " · " + esc(c.name) : tvAllOn() ? " · Todo junto" : ""}` : esc(tvView(tvSolo)[1])}</span>${document.fullscreenElement || !fsCan() ? "" : `<button type="button" class="btn sm" data-tvfull>⛶ Pantalla completa</button>`}${tvKiosk ? `<button type="button" class="btn sm" data-tvexit title="Volver a TV 1, TV 2, TV 3 y TV 4">${icon("layout-grid")} Cambiar de TV</button><button type="button" class="btn sm primary" data-tvlogout title="Salir de este usuario para entrar con otro">${LOGOUT_SVG}Cerrar sesión</button>` : `<button type="button" class="btn sm primary" data-tvexit>✕ Salir</button>`}`; // v459: en cada TV, cambiar de TV o cerrar sesión (cambiar de usuario)
+  if (window.lucide && b.querySelector("i[data-lucide]")) lucide.createIcons();
   if (fresh) tvKbarShow();
 }
 ["mousemove","touchstart","keydown"].forEach(t => document.addEventListener(t, () => { if (tvKiosk || tvSolo) tvKbarShow(); }, { passive:true }));
@@ -16892,7 +16893,7 @@ document.addEventListener("click", e => {
   const o = e.target.closest("[data-tvopen]"); if (o){ tvOpen(+o.dataset.tvopen); return; }
   if (e.target.closest("[data-tvexit]")){ tvExit(); return; }
   if (e.target.closest("[data-tvfull]")){ tvFull(); return; }
-  if (e.target.closest("[data-tvlogout]")){ tvKiosk = 0; try { localStorage.removeItem("rmh-tvkiosk"); } catch {} document.getElementById("logout")?.click(); }
+  if (e.target.closest("[data-tvlogout]")){ tvKiosk = 0; tvSolo = ""; tvWasFull = false; try { localStorage.removeItem("rmh-tvkiosk"); } catch {} if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); document.getElementById("tvKbar")?.remove(); document.getElementById("logout")?.click(); }
 });
 function pPerfil(){
   const v = viewer;
