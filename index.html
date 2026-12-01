@@ -4676,12 +4676,14 @@ html.reshow .side,html.reshow .brandbar,html.reshow .tabbar,html.reshow .navshow
 html.reshow .main{padding:22px clamp(36px,5vw,110px)!important;max-width:none!important}html.reshow #content{max-width:none!important}
 html.reshow .reexec{max-width:none;margin:0 auto}
 /* v457 · TV Impacto: las páginas Resumen e Impacto del Resumen ejecutivo en la TV (sin botones; se achica para entrar entera) */
-.retv{max-width:none;width:100%;gap:14px}.retv .btn,.retv .resh-act,.retv .refoot,.retv .reday{display:none!important}.retv a,.retv button{pointer-events:none}
+.retvbox{position:relative;width:100%;overflow:hidden;flex:none}.retvbox > .retv{position:absolute;top:0;left:0;width:1760px;max-width:none;-webkit-transform-origin:0 0;transform-origin:0 0}
+.retv{gap:14px}.retv .btn,.retv .resh-act,.retv .refoot,.retv .reday{display:none!important}.retv a,.retv button{pointer-events:none}
 .retvh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.retvh h1{margin:0;font-size:26px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.retvh .rewarn{font-size:13px}
 .retvh .retvpg{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:6px 14px;border-radius:99px;background:var(--racbg);color:var(--racs);border:1px solid var(--racln)}.retvh .retvpg svg{width:18px;height:18px}
 /* En la TV siempre el armado de compu (columnas), aunque el televisor diga que mide 960 px: después reTvFit lo achica para que entre */
 .reexec.retv .rekpis{grid-template-columns:repeat(6,minmax(0,1fr))}.reexec.retv .rep1g{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}.reexec.retv .retalks{grid-template-columns:repeat(3,minmax(0,1fr))}
 .reexec.retv .rebrands{grid-template-columns:repeat(3,minmax(0,1fr))}.reexec.retv .rewkr{grid-template-columns:92px repeat(3,minmax(0,1fr));gap:16px}.reexec.retv .recols3{grid-template-columns:repeat(3,minmax(0,1fr))}.reexec.retv .recols3 > :last-child{grid-column:auto}.reexec.retv .recols2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.reexec.retv .regsum{grid-template-columns:repeat(3,minmax(0,1fr))}.reexec.retv .retvh h1{font-size:26px}
+.retva{gap:14px}.retva .retalks{margin:0}.retva .rep1r .retopb{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.retva .rep1r .rep2s{grid-template-columns:repeat(2,minmax(0,1fr))}.retvb .rewk{margin:0}
 html.reshow .refoot,html.reshow .reback{display:none}
 .reback{margin:0 0 10px;display:flex;width:max-content}
 @media screen and (max-width:1180px){.rep1g{grid-template-columns:1fr}.rekpis{grid-template-columns:repeat(3,minmax(0,1fr))}.retop5{grid-template-columns:repeat(3,minmax(0,1fr))}.recols3{grid-template-columns:repeat(2,minmax(0,1fr))}.recols3 > :last-child{grid-column:1/-1}}
@@ -6385,7 +6387,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v459";
+const APP_VER = "v460";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7566,7 +7568,7 @@ let IMP_POSTS = false;
 // semana (las otras páginas no salen en la TV). Se arman con el mismo código del Resumen ejecutivo (pResumen({ t, pg })).
 const RE_TV_SECS = 25; // cada pantalla del resumen tiene mucho para leer
 const reTvWeeks = () => { const d = reDefault(); return [d, addDays(d, 7)]; }; // martes de la reunión → la semana pasada; +7 → esta semana
-const reTvSlides = () => reTvWeeks().flatMap(t => [0, 1].map(pg => ({ re:true, t, pg, label:`${RE_PAGES[pg][1]} · ${reWkRel(reWeek(t))}` })));
+const reTvSlides = () => reTvWeeks().flatMap(t => { const r = reWkRel(reWeek(t)); return [{ re:true, t, pg:0, part:"a", label:`Resumen · ${r}` }, { re:true, t, pg:0, part:"b", label:`Resumen · lo que publicamos · ${r}` }, { re:true, t, pg:1, label:`Impacto · ${r}` }]; });
 function impSlides(){ // v279: primero la portada (fecha, hora, clima y calendario); v297: sin “Lo mejor de cada marca”, solo el Top 10 de cada una
   return [...(tvAllOn() && tvAllFirst() ? [{ cover:true, label:"Hoy" }] : []), ...tvAvisoSlides(), ...reTvSlides(), ...(IMP_POSTS ? impMonths().flatMap(m => impBrands().map(b => ({ brand:b, m })).flatMap(x => {
     const l = `Top 10 · ${x.brand} · ${monthName(m)}`; return [{ ...x, label:l }, { ...x, tab:true, label:l + " · copy y números" }]; })) : []), ...tvCampSlides()];
@@ -7654,16 +7656,23 @@ function impLoop(){ clearTimeout(imp.t); imp.t = setTimeout(() => { imp.t = null
   if (!imp.paused && page === "tvimpacto" && impSlides().length > 1 && !tvAllEdge(1, imp.i, impSlides().length)) impShow(imp.i + 1);
   if (page === "tvimpacto" && !imp.t) impLoop(); }, impSecs() * 1000); } // v298: con una sola pantalla (la portada) no se vuelve a armar cada 10 s
 const reTvCache = {};
-function reTvSlide(sl){ const k = sl.t + "|" + sl.pg, c = reTvCache[k];
+function reTvSlide(sl){ const k = sl.t + "|" + sl.pg + "|" + (sl.part || ""), c = reTvCache[k];
   if (c && Date.now() - c.at < 5 * 60e3) return c.html;
-  let html; try { html = pResumen({ t:sl.t, pg:sl.pg }); } catch (e){ console.error(e); html = `<div class="empty">No se pudo armar el resumen.</div>`; }
+  let html; try { html = `<div class="retvbox">${pResumen({ t:sl.t, pg:sl.pg, part:sl.part })}</div>`; } catch (e){ console.error(e); html = `<div class="empty">No se pudo armar el resumen.</div>`; }
   reTvCache[k] = { at:Date.now(), html }; return html; }
-// Achica (o agranda un poco) la hoja para que entre entera en la pantalla, como “Pantalla completa” del Resumen ejecutivo.
-function reTvFit(){ const el = document.querySelector("#impStage .retv"); if (!el) return; const box = el.parentElement.getBoundingClientRect();
-  const fits = z => { el.style.zoom = z; const r = el.getBoundingClientRect(); return r.bottom <= innerHeight - 4 && r.right <= box.right + 1; };
-  let lo = .3, hi = 1.4; if (!fits(lo)){ el.style.zoom = lo; return; }
-  for (let i = 0; i < 9; i++){ const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
-  fits(lo); }
+// v460 · La hoja se arma SIEMPRE a tamaño de compu (RE_TV_W de ancho, con sus columnas) y se escala (transform: scale) para que
+// ocupe la pantalla entera sin cortarse. Antes era con “zoom”, que los navegadores de los televisores (Chromium viejo) calculan
+// distinto: la hoja quedaba chiquita y todo encimado arriba. Las medidas (offsetHeight, offsetTop) no dependen de la escala.
+const RE_TV_W = 1760;
+const reAbsTop = e => { let t = 0; while (e){ t += e.offsetTop; e = e.offsetParent; } return t; };
+function reTvFit(){ const box = document.querySelector("#impStage .retvbox"), el = box?.querySelector(".retv"); if (!box || !el) return;
+  el.style.transform = el.style.webkitTransform = ""; el.style.zoom = "";
+  const H0 = el.offsetHeight, bw = box.clientWidth, bh = Math.max(160, innerHeight - (reAbsTop(box) - scrollY) - 8);
+  if (!H0 || !bw) return;
+  const k = Math.min(bw / RE_TV_W, bh / H0, 1.4);
+  el.style.transform = el.style.webkitTransform = `scale(${k.toFixed(4)})`;
+  el.style.left = Math.max(0, Math.round((bw - RE_TV_W * k) / 2)) + "px"; box.style.height = Math.ceil(H0 * k) + "px"; box.dataset.k = k.toFixed(3); }
+document.addEventListener("load", e => { if (page === "tvimpacto" && e.target?.tagName === "IMG" && e.target.closest?.("#impStage .retv")){ clearTimeout(reTvFit.t); reTvFit.t = setTimeout(reTvFit, 150); } }, true);
 addEventListener("resize", () => { if (page === "tvimpacto") reTvFit(); });
 function impStop(){ clearTimeout(imp.t); imp.t = null; }
 document.addEventListener("click", e => {
@@ -21675,14 +21684,15 @@ function pResumen(tv){ // v457: tv = { t, pg } → solo esa página (Resumen o I
   const talks = `<div class="retalks">${talk("megaphone", "Qué dijimos nosotros", "Superseis, Stock y Delimarket", posts, "#38bdf8", "Hablamos", ["superseis", "stock", "delimarket", "super", "seis", "deli", "market"])}${talk("store", "Qué dijo la competencia nacional", "Casa Rica, Real, Luisito y otras", comp.all, "#fb923c", "Hablaron", reKwNames(comp), true)}${talk("globe", "Qué dijo Internacional", "Pão de Açúcar, Mercadona y otras", intl.all, "#a78bfa", "Hablaron", reKwNames(intl), true)}</div>`;
   // v451 · como el boceto del usuario: arriba los números; a la izquierda de qué se habló y lo publicado día por día;
   // a la derecha, en columna, las publicaciones de mayor impacto de cada súper.
-  const p1 = `<div class="repage re-p1">${kpis}
-    <div class="rep1g"><div class="rep1l">${talks}
-    ${wkRow}</div>
-    <section class="resec rep1r">${head("trophy", "Las publicaciones de mayor impacto", `Las 2 de cada súper con más alcance y su ${P.kind === "mes" ? "logro del mes" : "logro de la semana"}. Tocá una para verla.`)}
+  const topSec = `<section class="resec rep1r">${head("trophy", "Las publicaciones de mayor impacto", `Las 2 de cada súper con más alcance y su ${P.kind === "mes" ? "logro del mes" : "logro de la semana"}. Tocá una para verla.`)}
       <div class="retopb">${RE_BRANDS.map(b => { const L = posts.filter(p => p.brand === b).sort((a, c) => pubScore(c) - pubScore(a)).slice(0, 2), lg = logroOf(b);
         return `<div class="retopbb" style="--c:${BRANDS[b]}"><div class="retopbh">${brandTag(b)}<small>${posts.filter(p => p.brand === b).length} publicaciones ${P.per}</small></div>
           ${lg ? `<p class="retopbw">${icon(lg[0])}<span><b class="retopbwl">${P.kind === "mes" ? "Logro del mes" : "Logro de la semana"}:</b> ${lg[1]}</span></p>` : ""}
-          ${L.length ? `<div class="rep2s">${L.map(card2).join("")}</div>` : `<p class="note re0">Sin publicaciones ${P.per}.</p>`}</div>`; }).join("")}</div></section></div>
+          ${L.length ? `<div class="rep2s">${L.map(card2).join("")}</div>` : `<p class="note re0">Sin publicaciones ${P.per}.</p>`}</div>`; }).join("")}</div></section>`;
+  const p1 = `<div class="repage re-p1">${kpis}
+    <div class="rep1g"><div class="rep1l">${talks}
+    ${wkRow}</div>
+    ${topSec}</div>
   </div>`;
   window.__reXls = () => { const H = r => r.map(v => ({ v, s:3 })), fd = d => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
     const L = [...posts].sort((a, c) => String(a.ts || a.date).localeCompare(String(c.ts || c.date)));
@@ -21809,7 +21819,10 @@ function pResumen(tv){ // v457: tv = { t, pg } → solo esa página (Resumen o I
     const body = !has ? empty(intl ? "Todavía no se leyeron los supermercados de afuera." : META_REFS?.localError ? `No se pudo leer la competencia: ${esc(META_REFS.localError)}.` : "Todavía no se leyó la competencia en Instagram. Se trae sola dos veces por día; tocá “Actualizar” para traerla ahora.", intl ? "globe" : "store")
       : cur === "rank" ? (intl && !C.all.length && !intlPin ? empty(`Sin publicaciones de los supermercados de afuera ${P.per}.`, "globe") : ctable(C, intl)) : cur === "gal" ? cgallery(C, intl) : csum(C, intl) + ccads(C, intl);
     return `<div class="repage ${intl ? "re-pi" : "re-p3"}">${tiles}<section class="resec">${head(ttl[0], cur === "cad" ? ttl[1] : cur === "rank" ? `${ttl[1]} · ranking` : `${ttl[1]} · todas las publicaciones`, "", `<span class="resh-act">${ttl[3]}</span>`)}${body}${note}</section></div>`; };
-  if (tv) return `<div class="reexec retv" data-repage="${pg}"><div class="retvh"><h1>Semana ${reRange(w)} <span class="rerel">${reWkRel(w)}</span></h1>${P.partial ? `<b class="rewarn">la semana sigue: datos hasta hoy</b>` : ""}<span class="retvpg">${icon(RE_PAGES[pg][0])} ${RE_PAGES[pg][1]}</span></div>${[p1, pB][pg]}</div>`;
+  if (tv){ // v460: en la TV la página Resumen va en dos pantallas, para que todo se vea grande: (a) los números, qué se dijo y lo mejor de cada súper; (b) lo que publicamos
+    const tvPage = pg ? pB : tv.part === "b" ? `<div class="repage re-p1 retvb">${wkRow}</div>` : `<div class="repage re-p1 retva">${kpis}${talks}${topSec}</div>`;
+    const pgLbl = pg ? RE_PAGES[1][1] : tv.part === "b" ? "Resumen · lo que publicamos" : "Resumen";
+    return `<div class="reexec retv" data-repage="${pg}"><div class="retvh"><h1>Semana ${reRange(w)} <span class="rerel">${reWkRel(w)}</span></h1>${P.partial ? `<b class="rewarn">la semana sigue: datos hasta hoy</b>` : ""}<span class="retvpg">${icon(RE_PAGES[pg][0])} ${pgLbl}</span></div>${tvPage}</div>`; }
   const p3 = cpage(comp, false, hasLocal), pInt = cpage(intl, true, hasIntl);
   return `<div class="reexec" data-repage="${pg}">${header}${[p1, pB, p2, p3, pInt][pg]}
   <p class="note refoot">${icon("info")} Fuentes: Meta (Instagram y Facebook) · actualizado ${metaWhen(META_POSTS.updated)} · mensajes, comentarios, noticias y competencia que guarda la app. El alcance de cada publicación sigue creciendo unos días después de publicada. Página ${pg + 1} de ${RE_PAGES.length}: usá las flechas ← → del teclado.</p>
