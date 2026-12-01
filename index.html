@@ -2731,7 +2731,7 @@ html.tvkiosk .tvcov{min-height:calc(100vh - 12vh);min-height:calc(100dvh - 12vh)
 @keyframes cvcell{from{opacity:0;transform:scale(.6)}}
 @keyframes cvtoday{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(34,211,238,.6),0 0 24px rgba(34,211,238,.5)}50%{transform:scale(1.08);box-shadow:0 0 0 10px rgba(34,211,238,0),0 0 44px rgba(34,211,238,.9)}}
 @keyframes cvring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
-@media (max-width:1000px){.cv-main{grid-template-columns:1fr}}
+@media (max-width:1000px) and (max-aspect-ratio:4/3){.cv-main{grid-template-columns:1fr}} /* v457: en una sola columna solo si la pantalla es angosta y NO apaisada (los televisores de 960×540 o 1280×720 quedaban apilados y con el calendario apretado) */
 /* v279 · la portada también es la primera pantalla de TV Redes y de TV Impacto: sin la franja de logos ni los títulos de arriba */
 .tvredes.cvon > .tvbrandrow{display:none!important}
 .tvredes.cvon .tvtitle{display:none}
@@ -4678,6 +4678,9 @@ html.reshow .reexec{max-width:none;margin:0 auto}
 .retv{max-width:none;width:100%;gap:14px}.retv .btn,.retv .resh-act,.retv .refoot,.retv .reday{display:none!important}.retv a,.retv button{pointer-events:none}
 .retvh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.retvh h1{margin:0;font-size:26px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.retvh .rewarn{font-size:13px}
 .retvh .retvpg{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:6px 14px;border-radius:99px;background:var(--racbg);color:var(--racs);border:1px solid var(--racln)}.retvh .retvpg svg{width:18px;height:18px}
+/* En la TV siempre el armado de compu (columnas), aunque el televisor diga que mide 960 px: después reTvFit lo achica para que entre */
+.reexec.retv .rekpis{grid-template-columns:repeat(6,minmax(0,1fr))}.reexec.retv .rep1g{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}.reexec.retv .retalks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.reexec.retv .rebrands{grid-template-columns:repeat(3,minmax(0,1fr))}.reexec.retv .rewkr{grid-template-columns:92px repeat(3,minmax(0,1fr));gap:16px}.reexec.retv .recols3{grid-template-columns:repeat(3,minmax(0,1fr))}.reexec.retv .recols3 > :last-child{grid-column:auto}.reexec.retv .recols2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.reexec.retv .regsum{grid-template-columns:repeat(3,minmax(0,1fr))}.reexec.retv .retvh h1{font-size:26px}
 html.reshow .refoot,html.reshow .reback{display:none}
 .reback{margin:0 0 10px;display:flex;width:max-content}
 @media screen and (max-width:1180px){.rep1g{grid-template-columns:1fr}.rekpis{grid-template-columns:repeat(3,minmax(0,1fr))}.retop5{grid-template-columns:repeat(3,minmax(0,1fr))}.recols3{grid-template-columns:repeat(2,minmax(0,1fr))}.recols3 > :last-child{grid-column:1/-1}}
@@ -16714,7 +16717,14 @@ function tvInfoSlide(kind, dots, av){
 // v289: lo mismo con los 4 meses del calendario (en tablet vertical no entraban); en el celular se baja con scroll.
 const tvFillH = g => { let pad = 0; for (let e = g.parentElement; e && e !== document.body; e = e.parentElement) pad += parseFloat(getComputedStyle(e).paddingBottom) || 0;
   g.style.flex = "none"; g.style.height = Math.max(300, Math.floor(innerHeight - g.getBoundingClientRect().top - pad)) + "px"; };
-function tviFit(){ const mg = document.querySelector(".mcgrid"); if (mg && innerWidth > 760) tvFillH(mg);
+// v457 · La portada (fecha, hora, clima y calendario) entra siempre entera: si en esa pantalla de la TV no entra (ej. la TV 2 en un
+// televisor de 960×540, con el margen y la barra de tiempo arriba), se achica toda junta (zoom) lo justo. En 1920×1080 no cambia.
+function cvFit(){ const el = document.querySelector(".tvcov"); if (!el) return; el.style.zoom = "";
+  const low = () => Math.max(0, ...[...el.querySelectorAll(".cv-top, .cv-left > *, .cv-cal")].map(x => x.getBoundingClientRect().bottom));
+  const lim = innerHeight - 6; if (low() <= lim) return;
+  let lo = .5, hi = 1; for (let i = 0; i < 8; i++){ const m = (lo + hi) / 2; el.style.zoom = m; if (low() <= lim) lo = m; else hi = m; }
+  el.style.zoom = lo; }
+function tviFit(){ cvFit(); const mg = document.querySelector(".mcgrid"); if (mg && innerWidth > 760) tvFillH(mg);
   const g = document.querySelector(".tvitg"); if (!g) return;
   tvFillH(g);
   g.querySelectorAll(".tvitm").forEach(m => { m.classList.remove("dense", "denser"); if (m.scrollHeight > m.clientHeight + 1) m.classList.add("dense"); if (m.scrollHeight > m.clientHeight + 1) m.classList.add("denser"); }); }
