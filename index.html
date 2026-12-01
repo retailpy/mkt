@@ -6377,7 +6377,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v455";
+const APP_VER = "v456";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -6982,7 +6982,10 @@ const isLocked = () => isClosed() && !monthOpenN();
 const isFuture = () => MONTH > CURRENT_MONTH;
 const prevMonth = v => { const [y,m] = v.split("-").map(Number); const d = new Date(y, m-2, 1); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"); };
 const lastDay = v => { const [y,m] = v.split("-").map(Number); return new Date(y, m, 0).getDate(); };
-const jobMonth = j => (isFin(j) ? (j.delivered || j.due) : j.due).slice(0,7);
+// v456 · Cada trabajo (Diseño, videos y contenidos de CM) es del mes para el que se pidió (fecha de entrega). Si se terminó ANTES
+// (ej.: el 30/11 algo que era para el 5/12), sigue en diciembre para el control de ese mes (antes pasaba a noviembre y en diciembre no
+// aparecía). Si se terminó DESPUÉS de su mes, se ve en el mes en que se terminó (como siempre).
+const jobMonth = j => { const due = String(j.due || ""), del = isFin(j) ? String(j.delivered || "") : ""; return (del > due ? del : due).slice(0, 7); };
 // v398 · Trabajos que se entregan en un mes que viene (diciembre, enero…): mientras no estén terminados, también se ven en el mes
 // en curso (las listas de cada sección, el Panel de Trabajo, la Planificación en Tabla y Gestión de Video), así se arrancan antes y no
 // hay que esperar a que llegue ese mes. Llevan la etiqueta “Entrega en <mes>”. Los informes siguen contando cada trabajo en su mes.
