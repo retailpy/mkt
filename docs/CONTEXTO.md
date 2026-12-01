@@ -198,6 +198,16 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v461 · Administración: todo adentro del Panel de Trabajo e «Implementación en locales» (01/12/2026):** pedido de Admin total
+  («no son fotos de los locales: es lo que se mandó a imprimir y se puso en los locales, con foto de prueba»; «todo dentro del panel»).
+  En el menú, Administración de Marketing tiene **solo el Panel de Trabajo**: Tablero, Eventos, Implementación en locales, Facturas e
+  Informe del mes van como tarjetas adentro (`hide:true` en `SECTIONS`, como las categorías de Diseño gráfico). «Fotos en los locales»
+  pasó a **«Implementación en locales»** (`admfotos`): arriba **Para verificar** (lo enviado a imprimir —`fSolProv`— con locales y abierto:
+  `admImplJobs`, `admImplPend`; los del Excel ya entregados/pausados/cerrados no cuentan), después **Implementados** y abajo las **fotos de
+  evidencia** del mes. En el trabajo, paso 4 «Implementación en los locales»: botón **Implementado** y **Evidencia** (antes «Ya está» y
+  «Foto»). Al quedar implementado en todos los locales, le llega «✅ Implementado en los locales» a quien pidió y a quien lo sigue (y a la
+  líder, si no lo pidió ella); el pedido guarda `implAt/implN/implF` y su seguimiento muestra el paso «Implementación en los locales» con las
+  fotos de evidencia (para quien ve Administración).
 - **v460 · Administración de Marketing: seguimiento, Diamela con los presupuestos, el diseñador manda al proveedor y Facturas de Vivian (01/12/2026):**
   pedido de Admin total. (1) **Seguimiento:** en la Solicitud de pedidos, quien carga (ej. Marlene) puede sumar a **Patricia o Emanuel**
   («¿Alguien más lo sigue?», `p.watch`, `pcWatchPeople`): les llega el aviso, lo ven en «Mis pedidos» y les llega cada cambio de estado
