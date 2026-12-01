@@ -5476,6 +5476,14 @@ html.light .sg :is(.sgptn,.sgagnum,.sgstari,.sgppav,.sgstack,.sgpbar2 i){filter:
 .nav-group.pcgrp > .nav-label > span{flex:1;text-align:left}.nav-group.pcgrp > .nav-label > svg:first-child{width:17px;height:17px;color:#fbbf24;flex:none}.nav-group.pcgrp > .nav-label:hover{background:linear-gradient(90deg,rgba(245,158,11,.28),rgba(245,158,11,.08))}
 html.light .nav-group.pcgrp > .nav-label{color:#92400e;background:linear-gradient(90deg,rgba(245,158,11,.2),rgba(245,158,11,.06))}html.light .nav-group.pcgrp > .nav-label > svg:first-child{color:#b45309}
 .pcwhoc{margin:-6px 0 2px}.pcwhoc .chip b{color:#f87171}
+/* v460: Facturas del mes */
+.admftw td{vertical-align:middle}.admftw .admfdet{max-width:280px;white-space:normal}.admftw .admfdet small{display:block;margin-top:2px}
+.admsap{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.4);background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}.admsap svg{width:14px;height:14px}
+.admsap.on{border-color:rgba(34,197,94,.6);color:#4ade80;background:rgba(34,197,94,.12)}html.light .admsap.on{color:#15803d}
+.admsapf{border:1px solid var(--line,rgba(148,163,184,.3));border-radius:12px;padding:8px 12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}.admsapf legend{font-size:13px;color:var(--muted);padding:0 4px}
+.admhab{border-color:rgba(245,158,11,.4)}
+.jprint{border-color:rgba(249,115,22,.45)}.jprint.now{background:linear-gradient(135deg,rgba(249,115,22,.14),transparent 60%)}.jprint.done{border-color:rgba(34,197,94,.4)}
+.admsend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}.admsend .btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px}.admsend .btn small{color:var(--muted);font-weight:500}.admsend .admav{width:22px;height:22px;font-size:10px}
 .pckind{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px}.pckind .vtabs{flex-wrap:wrap}
 .pcevtag{display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid rgba(168,85,247,.5);color:#d8b4fe;font-size:11.5px;font-weight:700;vertical-align:middle}.pcevtag svg{width:12px;height:12px}
 html.light .pcevtag{color:#7e22ce}
@@ -5684,6 +5692,7 @@ const SECTIONS = [
   { g:"Administración de Marketing", k:"admtab", l:"Tablero de trabajos", n:"Tablero de trabajos", i:"table-2", virtual:true }, // el Excel de Marlene, mes a mes
   { g:"Administración de Marketing", k:"admev", l:"Eventos de Administración", n:"Eventos", i:"calendar-check", virtual:true }, // cada evento con la lista de lo que hace falta
   { g:"Administración de Marketing", k:"admfotos", l:"Fotos en los locales", n:"Fotos en los locales", i:"camera", virtual:true }, // v405: fotos de los productos en los supermercados, mes a mes
+  { g:"Administración de Marketing", k:"admfact", l:"Facturas", n:"Facturas", i:"receipt", virtual:true }, // v460: las facturas del mes (Vivian): asiento, SAP y proveedores
   { g:"Administración de Marketing", k:"adminf", l:"Informe del mes de Administración", n:"Informe del mes", i:"file-text", virtual:true },
   { g:"Recursos", k:"prompts", l:"Prompts de imágenes", i:"wand-sparkles" },
   { g:"Recursos", k:"archivos", l:"Archivos y enlaces", i:"link" },
@@ -6385,7 +6394,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v459";
+const APP_VER = "v460";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -11054,7 +11063,7 @@ function jobFicha(){
       ${linkEditor(j, canEditJobLinks(j) ? "ficha" : "")}
       ${(j.files || []).length ? filesBlock(j, false) : ""}</section>
     <section class="panel jp-sec jfact"><h2 class="pmh">${pmIco("route")}<i class="jpn">4</i>Estado del pedido</h2>${jobProcess(j)}
-      ${acts ? `<div class="jpnow"><b>Lo que podés hacer ahora</b>${acts}</div>` : ""}</section>
+      ${acts ? `<div class="jpnow"><b>Lo que podés hacer ahora</b>${acts}</div>` : ""}</section>${jobPrintBox(j)}
     <section class="panel jp-sec jp-changes${jobRounds(j) ? " has" : ""}">${jobChain(j) || `<div class="jchain"><h3>5 · Cambios pedidos</h3><p class="note" style="margin:0">Todavía no hay cambios ni comentarios.</p></div>`}</section>
   </div>`;
 }
@@ -11074,6 +11083,31 @@ document.addEventListener("click", e => {
 const jobPubsOf = j => (j?.pubs || (j?.pub ? [j.pub] : [])).map(r => r.canal ? canalById(r.id) : postById(r.id)).filter(x => x && !(x.channel && !brandHasCanal(x.brand))); // v358: sin Canal de Delimarket
 const seesPubDate = () => ["Admin total", "CM"].includes(viewer?.role); // la fecha de publicación la ven Admin total y CM (Diseño, no)
 const jobApproved = j => !!j && (!!j.approved || isFin(j));
+// v460 · En el trabajo de Diseño gráfico de un pedido para imprimir: a quién se manda y el botón «Material enviado al proveedor».
+function jobPrintBox(j){
+  const p = j?.com && pcById(j.com); if (!pcPrint(p)) return "";
+  const sp = p.provSent, prov = sp?.prov || p.admProv || "", ok = jobApproved(j) && pcGateOk(j), lg = admByFunc("logistica");
+  const can = !sp && ok && !window.RMH?.previewing && (j.owner === viewer.name || viewer.role === "Admin total");
+  return `<section class="panel jp-sec jprint${sp ? " done" : ok ? " now" : ""}"><h2 class="pmh">${pmIco(sp ? "badge-check" : "printer")}Para imprimir: va al proveedor, no a CM</h2>
+    <p style="margin:0 0 8px">${sp ? `${esc(pcFirst(sp.by) || sp.by)} mandó el material a <b>${esc(prov || "el proveedor")}</b> el ${dm(sp.d || String(sp.at || "").slice(0, 10))}. Ahí termina el diseño${lg ? `: ${esc(admFirst(lg))} lo verifica en los locales` : ""}.`
+      : ok ? `El diseño está aprobado. Este pedido <b>no pasa a CM</b>: mandá el material ${prov ? `a <b>${esc(prov)}</b>` : "al proveedor que confirma Administración de Marketing"} y tocá el botón. Ahí termina tu parte.`
+      : `Este pedido es para imprimir: cuando el diseño esté aprobado${pcNeedsFinal(p) ? ` (y ${esc(pcFirst(p.byName))} dé la aprobación final)` : ""}, no pasa a CM: se manda al proveedor que imprime${prov ? ` (<b>${esc(prov)}</b>)` : ""}.`}</p>
+    ${!prov && !sp ? `<p class="note" style="margin:0 0 8px">${icon("info")} ${esc(pcAdmLeadN())} (Administración de Marketing) todavía no confirmó el proveedor.</p>` : ""}
+    ${can ? `<div class="chips"><button type="button" class="btn primary" data-jobprov="${esc(j.id)}">${icon("send")} Material enviado al proveedor</button></div>` : ""}</section>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-jobprov]"); if (!b || !viewer) return;
+  const j = jobById(b.dataset.jobprov), p = j?.com && pcById(j.com); if (!j || !pcPrint(p) || p.provSent || window.RMH?.previewing) return;
+  if (!confirmTap(b, "jobprov:" + j.id, "¿Ya lo mandaste? Tocá de nuevo")) return;
+  const at = new Date().toISOString(), prov = p.admProv || "", to = prov ? "a " + prov : "al proveedor", me = pcFirst(viewer.name);
+  p.provSent = { at, d:TODAY, by:viewer.name, ...(prov ? { prov } : {}) }; j.provSent = TODAY;
+  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, note:`Material enviado ${to} (para imprimir)` });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Material enviado ${to} (para imprimir): termina el diseño`, by:viewer.name });
+  const lead = admLeads()[0], lg = admByFunc("logistica");
+  [...new Set([lead?.name, lg?.name].filter(n => n && n !== viewer.name))].forEach(n => notify({ to:n, type:"nuevo", ...(p.adm ? { adm:p.adm } : { ped:p.id, head:"🖨️ Material enviado al proveedor" }), title:p.title, text:`${me} mandó el material ${to} para imprimir${n === lg?.name ? ": cuando lo coloquen, verificalo en los locales" : ""}` }));
+  pcWatchTell(p, `🖨️ Material enviado ${to}`, `${me} mandó el material ${to} para imprimir`);
+  render(); window.RMH?.flushNow?.(); toast(`Listo: material enviado ${to}. Les avisamos a Administración de Marketing${lg ? " y a " + admFirst(lg) : ""}.`);
+});
 const pubFmtLabel = f => f === "Canal" ? "Canal de WhatsApp" : f === POST_HIST ? "Post + Historia" : f;
 // Al guardar el pedido: la CM asignada recibe el aviso; con fecha, sus publicaciones (sin la ruta hasta que se apruebe)
 // quedan en su calendario y se mantienen al día (nombre, fecha, marcas, tipo). Sin CM o sin fecha, se sacan las pendientes.
@@ -17394,7 +17428,7 @@ function pConfig(){
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-pref]"); if (!b) return; const [k, val] = b.dataset.pref.split("|"); viewer[k] = val; savePrefs(viewer); applyPrefs(); render();
   toast(k === "theme" ? `Listo: versión ${val === "light" ? "clara" : "oscura"}.` : k === "textSize" ? `Texto ${val === "big" ? "grande" : "normal"}.` : val === "off" ? "Animaciones desactivadas." : "Animaciones activadas."); });
-const EYEBROW = { influencers:"Community Manager", admpanel:"Administración de Marketing", admtab:"Administración de Marketing", admev:"Administración de Marketing", admfotos:"Administración de Marketing", adminf:"Administración de Marketing", postext:"Community Manager", gcm:"Community Manager", calact:"Community Manager", contenidos:"Community Manager", escraches:"Community Manager", bienvenida:"Edición beta", comercial:"Ofertas", reclamos:"Community Manager", ideas:"Community Manager", inbox:"Community Manager", noticias:"Community Manager", tendg:"Diseño gráfico", tencm:"Community Manager", paneldg:"Diseño gráfico", panelcm:"Community Manager", caldg:"Diseño gráfico", calcm:"Community Manager", web:"Diseño gráfico", pantallas:"Diseño gráfico", sabados:"Equipo", caldiseno:"Redes sociales", cartel:"Diseño gráfico", calcartel:"Cartelería", historialcm:"Community managers", gestioncm:"Community managers", avisos:"Comunicados del equipo", prompts:"Inteligencia artificial", guia:"Ayuda", archivos:"Diseños y archivos", encuestas:"La voz del equipo", planmes:"Hacia dónde vamos", notas:"Tu espacio", mensajes:"Comunicación interna", sugerencias:"Buzón confidencial", tvimpacto:"Pantalla de oficina", inicio:"Panel general", alertas:"Control", calendario:"Community managers", calhistoria:"Community managers", calcanales:"Community managers", cargadiseno:"Diseño gráfico", cargacm:"Community managers", plan:"Contenidos", pedidos:"Diseño gráfico", tv:"Equipo de diseño", historial:"Diseño gráfico", pauta:"Meta Ads", redes:"Audiencia", reportes:"Resultados del mes", usuarios:"Administración", perfil:"Tu cuenta", cumples:"Equipo", dashboard:"Visión general", tvredes:"Pantalla de oficina", staff:"Equipo", config:"Tu cuenta" };
+const EYEBROW = { influencers:"Community Manager", admpanel:"Administración de Marketing", admtab:"Administración de Marketing", admev:"Administración de Marketing", admfotos:"Administración de Marketing", admfact:"Administración de Marketing", adminf:"Administración de Marketing", postext:"Community Manager", gcm:"Community Manager", calact:"Community Manager", contenidos:"Community Manager", escraches:"Community Manager", bienvenida:"Edición beta", comercial:"Ofertas", reclamos:"Community Manager", ideas:"Community Manager", inbox:"Community Manager", noticias:"Community Manager", tendg:"Diseño gráfico", tencm:"Community Manager", paneldg:"Diseño gráfico", panelcm:"Community Manager", caldg:"Diseño gráfico", calcm:"Community Manager", web:"Diseño gráfico", pantallas:"Diseño gráfico", sabados:"Equipo", caldiseno:"Redes sociales", cartel:"Diseño gráfico", calcartel:"Cartelería", historialcm:"Community managers", gestioncm:"Community managers", avisos:"Comunicados del equipo", prompts:"Inteligencia artificial", guia:"Ayuda", archivos:"Diseños y archivos", encuestas:"La voz del equipo", planmes:"Hacia dónde vamos", notas:"Tu espacio", mensajes:"Comunicación interna", sugerencias:"Buzón confidencial", tvimpacto:"Pantalla de oficina", inicio:"Panel general", alertas:"Control", calendario:"Community managers", calhistoria:"Community managers", calcanales:"Community managers", cargadiseno:"Diseño gráfico", cargacm:"Community managers", plan:"Contenidos", pedidos:"Diseño gráfico", tv:"Equipo de diseño", historial:"Diseño gráfico", pauta:"Meta Ads", redes:"Audiencia", reportes:"Resultados del mes", usuarios:"Administración", perfil:"Tu cuenta", cumples:"Equipo", dashboard:"Visión general", tvredes:"Pantalla de oficina", staff:"Equipo", config:"Tu cuenta" };
 // ---------- Pedidos Comercial (v242) ----------
 // Los compradores (rol Comercial, ej. Gisella Aquino) cargan acá sus pedidos de activaciones para publicar en redes: nombre,
 // supermercados, marcas, qué piden, fecha de publicación deseada, vigencia, la hoja (textos y bocetos, como en Diseño gráfico)
@@ -17489,13 +17523,18 @@ function pcSetSt(p, st, note){
   const at = new Date().toISOString();
   Object.assign(p, { st, stNote:note || "", stAt:at, stBy:viewer.name }); (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st, at, by:viewer.name, ...(note ? { note } : {}) });
   if (st === "Finalizado") Object.assign(p, { pubAt:at, pubDay:TODAY, pubBy:viewer.name });
+  pcWatchTell(p, `👀 Pedido que seguís: ${st}`, `${pcFirst(viewer.name)} lo pasó a ${st}${note ? ": " + note : ""}`); // v460
 }
+// v460 · Seguimiento: quien carga una solicitud (ej.: Marlene) puede sumar a Patricia o a Emanuel para que la sigan (p.watch: ids).
+// Les llega el aviso al sumarlos y con cada cambio de estado; la ven en «Mis pedidos».
+const pcWatchPeople = p => PEOPLE.filter(pp => pp.active !== false && (pp.role === "Admin" || admIsLead(pp)) && pp.id !== (p?.by || viewer?.id));
+const pcWatchTell = (p, head, text) => { if (!p || p.demo || window.RMH?.previewing) return; (p.watch || []).map(personById).filter(pp => pp && pp.name !== viewer?.name).forEach(pp => notify({ to:pp.name, type:"nota", ped:p.id, head, title:p.title, text })); };
 // Pestañas de la tabla. Admin total y Admin: Nuevos, Aprobados (y con modificaciones), En curso, Finalizados, No ejecutables.
 // Comercial: En proceso (lo que no terminó), Finalizados y No ejecutables. En las dos, además “Todos”.
 const pcTabs = () => isComercial() ? [["abiertos", "En proceso", "#38bdf8"], ["Finalizado", "Finalizados", "#22c55e"], ["No ejecutable", "No ejecutables", "#ef4444"], ["todos", "Todos", "#94a3b8"]]
   : [...((viewer?.role === "Admin" || isAdmRole()) && pcScope() === "eq" ? [["mios", "Mis pedidos", "#22d3ee"]] : []), ["Enviado", "Nuevos", "#38bdf8"], ["Aprobado", "Aprobados", "#14b8a6"], ["En curso", "En curso", "#a855f7"], ["Finalizado", "Finalizados", "#22c55e"], ["No ejecutable", "No ejecutables", "#ef4444"], ["todos", "Todos", "#94a3b8"]];
 const pcTab = () => pcTabs().some(([k]) => k === pcUI.tab) ? pcUI.tab : isComercial() ? "todos" : (viewer?.role === "Admin" || isAdmRole()) && pcScope() === "eq" ? "mios" : "Enviado";
-const pcInTab = (p, k) => { const st = pcSt(p); return k === "mios" ? p.by === viewer?.id : k === "todos" || k === st || (k === "Aprobado" && st === "Con modificaciones") || (k === "abiertos" && !pcFinal(p)); };
+const pcInTab = (p, k) => { const st = pcSt(p); return k === "mios" ? p.by === viewer?.id || (p.watch || []).includes(viewer?.id) : k === "todos" || k === st || (k === "Aprobado" && st === "Con modificaciones") || (k === "abiertos" && !pcFinal(p)); };
 // A quién se derivó: la persona responsable del trabajo (Diseño gráfico o CM) y, si todavía no tiene, el área.
 const pcArea = p => p.area === "Contenidos" ? "CM" : "Diseño gráfico";
 const pcWho = p => { const o = p.job && jobById(p.job)?.owner; return o && o !== "Sin asignar" ? o : ""; };
@@ -17588,6 +17627,7 @@ function pcRead(){
   const ed = document.getElementById("pcBrief"); if (ed) p.brief = rtHtml(ed);
   cfSet(p, cfRead("pcCamp", p.brands)); // v344: campaña
   const pa = document.getElementById("pcAdm"); if (pa) p.admReq = pa.checked; // v405
+  const pw = document.querySelectorAll('#pcForm input[name="pcWatch"]'); if (pw.length){ p.watch = [...pw].filter(x => x.checked).map(x => x.value); if (!p.watch.length) delete p.watch; } // v460
   return p;
 }
 const pcFileRow = (p, f, i, edit) => `<div class="jfile"><span class="jfic">${icon(/^image\//.test(f.t) ? "image" : /pdf/.test(f.t) ? "file-text" : "file")}</span><div class="grow"><b>${esc(f.n)}</b><small>${fileSize(f.s || 0)}</small></div>
@@ -17606,6 +17646,7 @@ function pcFormPage(){
     <label>Si es “Otro”, ¿qué?<input class="base" id="pcOtro" maxlength="120" value="${esc(p.pedOtro || "")}" placeholder="Ej.: gráfica para pantallas"></label>
     ${eq ? `<fieldset class="pcw pcadm"><legend>¿Quién lo trabaja?</legend><label class="pcadmo"><input type="checkbox" checked disabled><span><b>Diseño gráfico</b> · le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico)</span></label>
       ${admTeam().length && !admOff() ? `<label class="pcadmo"><input type="checkbox" id="pcAdm" ${admReqOf(p) ? "checked" : ""}><span><b>También Administración de Marketing</b> · le llega a ${esc(admLeads().map(x => x.name.split(" ")[0]).join(" y ") || "Administración")} para el presupuesto y la impresión, en paralelo con el diseño</span></label>` : ""}</fieldset>` : ""}
+    ${eq && pcWatchPeople(p).length ? `<fieldset class="pcw pcwatch"><legend>¿Alguien más lo sigue? <span class="note">(opcional)</span></legend><div class="chips">${pcWatchPeople(p).map(pp => `<label class="pcchk"><input type="checkbox" name="pcWatch" value="${esc(pp.id)}" ${(p.watch || []).includes(pp.id) ? "checked" : ""}><span>${esc(pp.name)}</span></label>`).join("")}</div><span class="note">Le avisamos para que también haga el seguimiento: lo ve en «Mis pedidos» y le llega cada cambio.</span></fieldset>` : ""}
     <label>${eq ? "¿Para cuándo lo necesitás?" : "Fecha de publicación que te gustaría"} *<input class="base" type="date" id="pcDate" required value="${esc(p.date || "")}" min="${TODAY}"><span class="note">También podés tocar el día en el calendario.</span></label>
     <div class="pcvig"><label>Vigencia desde<input class="base" type="date" id="pcFrom" value="${esc(p.from || "")}"></label><label>Vigencia hasta<input class="base" type="date" id="pcUntil" value="${esc(p.until || "")}"></label></div>
     <div class="pcw">${cfPick("pcCamp", p, "pc")}</div>
@@ -17656,6 +17697,9 @@ const pcByName = p => personById(p?.by)?.name || p?.byName || "";
 const pcNeedsFinal = p => !!p && pcEq(p) && !p.demo && personById(p.by)?.role !== "Admin total" && pcJob(p)?.area === "Diseño";
 const pcFinalWait = p => pcNeedsFinal(p) && !pcFinal(p) && jobApproved(pcJob(p)) && !p.finalOk;
 const pcGateOk = j => { const p = j?.com && pcById(j.com); return !p || !pcNeedsFinal(p) || !!p.finalOk || pcFinal(p); };
+// v460 · Pedido para imprimir: la Solicitud que pidió también a Administración de Marketing (presupuesto e impresión). Con el diseño
+// aprobado no pasa a CM: el diseñador manda el material al proveedor que imprime y toca «Material enviado al proveedor» (p.provSent).
+const pcPrint = p => !!p && pcEq(p) && !p.admNo && (p.admReq === true || !!p.adm);
 const pcAdmOn = p => !admOff() && pcEq(p) && p.admReq !== false && !p.admNo && (!!p.adm || admTeam().length > 0);
 const pcWhen = iso => iso ? `${dm(String(iso).slice(0, 10))}${String(iso).length > 10 ? " " + axHM(iso) : ""}` : "";
 // Lo último que subió el diseñador (para mirarlo sin salir del pedido).
@@ -17693,6 +17737,11 @@ function pcFlow(p){
       txt:p.finalOk ? `${own ? "Lo aprobaste" : byN + " lo aprobó"} el ${pcWhen(p.finalOk.at)}${p.finalOk.note ? `: “${esc(p.finalOk.note)}”` : "."}` : pcFinalWait(p) ? (own ? "Te toca: mirá el diseño abajo y aprobalo, o pedí cambios." : `Esperando que ${byN} lo apruebe (el diseño ya lo aprobó ${coordN}).`)
         : `Cuando ${coordN} apruebe el diseño, ${own ? "te llega para que lo apruebes" : "le llega a " + byN + " para que lo apruebe"}: recién ahí se manda a imprimir o se publica.`,
       extra:fx.length ? `<small class="pcfn">${own ? "Pediste" : "Pidió"} cambios ${fx.length === 1 ? "1 vez" : fx.length + " veces"} · último: “${esc(fx[fx.length - 1].text)}”</small>` : "" }); }
+  if (pcPrint(p)){ const ok2 = !!j && appr && pcGateOk(j), sp = p.provSent, prov = sp?.prov || p.admProv || "", dgN = ow ? pcFirst(ow) : "el diseñador"; // v460
+    add({ ic:"printer", c:"#f97316", t:`${ow ? pcFirst(ow) + " · " : ""}Envío al proveedor que imprime`, who:pp(sp?.by) || pp(ow), s:sp ? "done" : ok2 ? "cur" : "todo",
+      txt:sp ? `${esc(pcFirst(sp.by) || sp.by)} mandó el material ${prov ? "a <b>" + esc(prov) + "</b>" : "al proveedor"} el ${pcWhen(sp.at || sp.d)}. Ahí termina el diseño.`
+        : ok2 ? `Diseño aprobado: ${esc(dgN)} manda el material ${prov ? "a <b>" + esc(prov) + "</b>" : "al proveedor que confirma Administración de Marketing"} (no pasa a CM).`
+        : `Cuando el diseño esté aprobado, se manda al proveedor que imprime${prov ? " (<b>" + esc(prov) + "</b>)" : ""}: no pasa a CM.` }); }
   if (pcEq(p) && !admOff() && p.admReq !== false && (p.adm || p.admNo || admTeam().length)){ // v433: a Alyssa no le sale Administración
     const a = p.adm && admById(p.adm), gate = !j || pcGateOk(j) && appr;
     if (p.admNo) add({ ic:"briefcase", c:"#94a3b8", t:"Administración de Marketing", who:null, s:"no", txt:`${esc(pcFirst(p.admNoBy) || pcAdmLeadN())} marcó que no necesita Administración (no hay compra ni producción).` });
@@ -17797,7 +17846,7 @@ function pcDetail(p){
   ${pcSt(p) === "No ejecutable" || pcEq(p) ? "" : pcTeam(p)}
   <section class="panel"><h2 class="pmh">${pmIco("clipboard-list")}El pedido</h2><dl class="pcdl">
     ${row(pcEq(p) ? "Para" : "Supermercados", (p.brands || []).map(brandTag).join(" "))}${row(pcEq(p) ? "Marcas o proveedores" : "Marcas", esc(p.marcas || ""))}${row("Qué necesita", esc(p.pedido === "Otro" ? p.pedOtro || "Otro" : p.pedido || ""))}${pcEq(p) ? row("Quién lo trabaja", `Diseño gráfico${admOff() ? "" : p.admReq !== false ? " + Administración de Marketing (presupuesto e impresión)" : " (sin Administración)"}`) : ""}
-    ${row("Publicar el", p.date ? `<b>${dm(p.date)}</b> (${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][new Date(p.date + "T12:00").getDay()]})` : "")}${row("Vigencia", esc(pcRange(p)))}${row("Cargado por", esc(p.byName || "") + (pcEq(p) ? "" : " · Comercial"))}</dl></section>
+    ${row("Publicar el", p.date ? `<b>${dm(p.date)}</b> (${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][new Date(p.date + "T12:00").getDay()]})` : "")}${row("Vigencia", esc(pcRange(p)))}${row("Cargado por", esc(p.byName || "") + (pcEq(p) ? "" : " · Comercial"))}${row("Lo siguen", (p.watch || []).map(personById).filter(Boolean).map(pp => esc(pp.name)).join(", "))}</dl></section>
   <section class="panel"><h2 class="pmh">${pmIco("file-text")}La hoja</h2><div class="rtview${rtBgCls(rtBgOf(html))}"${rtBgStyle(rtBgOf(html))}>${html || `<p class="rtempty">Sin texto.</p>`}</div></section>
   <section class="panel"><h2 class="pmh">${pmIco("paperclip")}Bocetos y archivos adjuntos</h2>${(p.files || []).length ? `<div class="jfiles">${p.files.map((x, i) => pcFileRow(p, x, i, false)).join("")}</div>` : `<p class="note" style="margin:0 0 8px">Todavía no hay archivos.</p>`}
     ${pcCanUp(p) ? `<div class="pcup"><label class="btn sm fup">${icon("upload")} ${pcUI.busy ? "Subiendo…" : "Subir boceto o archivo"}<input type="file" multiple data-pcdup="${esc(p.id)}" hidden></label><span class="note">Imágenes, PDF, Excel o textos · hasta 15 MB cada uno${j && viewer.role === "Admin total" ? " · también se suma al trabajo de " + (j.area === "Contenidos" ? "CM" : "Diseño") : ""}</span></div>` : ""}</section>
@@ -17924,9 +17973,12 @@ document.addEventListener("submit", e => {
   if (f.mode === "new" && p.date < TODAY) return toast("La fecha de publicación ya pasó: elegí una de hoy en adelante.");
   if (p.from && p.until && p.until < p.from) return toast("La vigencia termina antes de empezar: revisá las fechas.");
   if (p.pedido !== "Otro") delete p.pedOtro;
+  const prevW = f.mode === "new" ? [] : [...(pcById(p.id)?.watch || [])]; // v460: a quién ya le avisamos que lo siga
   const demo = !!window.RMH?.previewing; // v298: en “ver como”, queda de ejemplo: se ve como lo vería el comprador, pero no se guarda ni le llega a nadie
   if (f.mode === "new"){ PEDIDOS_COM.push({ ...p, by:viewer.id, byName:viewer.name, at:new Date().toISOString(), st:"Enviado", ...(eqNew ? { src:"eq" } : {}), ...(demo ? { demo:true } : {}) }); if (eqNew) pcUI.who = viewer.id; }
   else { const cur = pcById(p.id); if (!cur || !pcCanEdit(cur)) return toast("Este pedido ya no se puede cambiar."); Object.assign(cur, p, { edAt:new Date().toISOString() }); if (!p.camp) delete cur.camp; }
+  const nw = demo ? [] : (p.watch || []).filter(id => !prevW.includes(id)).map(personById).filter(pp => pp && pp.name !== viewer.name); // v460: los que se sumaron al seguimiento
+  nw.forEach(pp => notify({ to:pp.name, type:"nota", ped:p.id, head:"👀 Te sumaron al seguimiento", title:p.title, text:`${pcFirst(viewer.name)} te sumó para que también hagas el seguimiento del pedido${p.date ? " (para el " + dm(p.date) + ")" : ""}` }));
   const m = p.date.slice(0, 7); if (MONTHS_APP.some(x => x.v === m)) MONTH = m;
   pcUI.form = null; pcUI.open = null; pcUI.view = "tabla"; if (f.mode === "new") pcUI.tab = null; render(); window.RMH?.flushNow?.(); window.scrollTo(0, 0); // vuelve a la tabla, con el pedido como Enviado
   toast(demo ? `Pedido de ejemplo “${p.title}”: así le queda a ${firstName(viewer.name)}. Es vista previa: no se guarda ni le llega a nadie.` : f.mode === "new" ? `Listo: tu pedido “${p.title}” le llegó a ${eqNew ? "Admin total" + (p.admReq !== false && admLeads().some(x => x.id !== viewer.id) ? " y a " + admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y ") : "") : "Marketing"}.` : "Cambios guardados.");
@@ -17941,7 +17993,7 @@ function pcToJob(p, area){
   const sec = /carteler/i.test(p.pedido || "") ? "cartel" : /pantalla/i.test(p.pedido || "") ? "pantallas" : /^web$/i.test(p.pedido || "") ? "web" : "pedidos"; // v397: la sección de Diseño según lo que pidió
   const job = { id:nextJobId(area), area, requestDate:TODAY, requester:pcEq(p) ? p.byName || "Marketing" : "Comercial · " + (p.byName || ""), brand:brands[0], ...(brands.length > 1 ? { brands:[...brands] } : {}),
     ...(area === "Contenidos" ? { piece:CONT_TYPES[0] } : dgDefault(sec)), title:p.title, owner:"Sin asignar", status:"Pendiente", priority:"Media", complexity:"Media", due, link:"", notes:"", post:null,
-    brief:cleanRich(info + String(p.brief || "").replace(/^<!--bg:#[0-9a-f]{6}-->/i, "")), files:(p.files || []).map(x => ({ ...x })), pubDate:pd, com:p.id };
+    brief:cleanRich(info + (pcPrint(p) ? `<p><b>🖨️ Para imprimir:</b> con el diseño aprobado no pasa a CM; se manda al proveedor que confirma Administración de Marketing.</p>` : "") + String(p.brief || "").replace(/^<!--bg:#[0-9a-f]{6}-->/i, "")), files:(p.files || []).map(x => ({ ...x })), pubDate:pcPrint(p) ? "" : pd, com:p.id, ...(pcPrint(p) ? { print:true } : {}) }; // v460
   jobUI.ficha = null; jobUI.form = { mode:"new", job }; render(); window.scrollTo(0, 0);
   toast(`Completá lo que falte y tocá Guardar: queda en ${area === "Contenidos" ? "Gestión de Contenidos" : "Diseño gráfico"}.`);
 }
@@ -20394,7 +20446,7 @@ const ADM_SEED_EVENTS = [
 //    la líder de Administración, que lo pasa al Tablero y le avisa a quien sigue (ej.: Vivian, para los presupuestos).
 let ADM_JOBS = JSON.parse(JSON.stringify(ADM_SEED_JOBS)); // de arranque (si la base todavía no lo tiene): el Excel de Marlene
 let ADM_EVENTS = JSON.parse(JSON.stringify(ADM_SEED_EVENTS));
-const ADM_KEYS = ["admpanel", "admtab", "admev", "admfotos", "adminf"];
+const ADM_KEYS = ["admpanel", "admtab", "admev", "admfotos", "admfact", "adminf"]; // v460: + Facturas
 const isAdmRole = () => viewer?.role === "Administración";
 // v433 · Alyssa no ve nada de Administración de Marketing (pedido de Admin total): ni el menú, ni las alertas, ni el cuadro en los pedidos.
 const ADM_HIDE = ["alyssa"], admOff = () => ADM_HIDE.includes(viewer?.id);
@@ -20404,7 +20456,7 @@ const admTeam = () => PEOPLE.filter(pp => pp.active !== false && pp.role === "Ad
 // Quién recibe los pedidos nuevos: la líder (admLead en su ficha); si nadie está marcado, todo el equipo del área.
 const admLeads = () => { const t = admTeam(), l = t.filter(pp => pp.admLead); return l.length ? l : t; };
 const admIsLead = pp => !!pp && pp.role === "Administración" && admLeads().some(x => x.id === pp.id);
-const ADM_FUNCS = { lider:"Supervisora administrativa de marketing", medios:"Medios masivos y eventos", logistica:"Auxiliar de marketing · logística y operaciones (recepciones y materiales)", factura:"Auxiliar administrativa · registro de facturas y gestión de presupuesto" };
+const ADM_FUNCS = { lider:"Supervisora administrativa de marketing", medios:"Medios masivos y eventos · compras BIS (bienes, insumos y servicios): presupuestos y proveedores", logistica:"Auxiliar de marketing · logística y operaciones (recepciones y materiales)", factura:"Auxiliar administrativa · registro de facturas y entrada al sistema SAP" }; // v460: los presupuestos pasan a Diamela (compras BIS)
 const admByFunc = f => admTeam().find(pp => pp.admFunc === f);
 const admById = id => ADM_JOBS.find(j => j.id === id);
 const admEvById = id => ADM_EVENTS.find(e => e.id === id);
@@ -20420,7 +20472,7 @@ const ADM_APR = [["PCEO", "PC / EO"], ["EG", "EG"], ["OS", "OS"], ["LV", "LV"], 
 // El camino de cada trabajo (los bloques del Excel) y quién lo hace normalmente (la función de cada persona del área).
 const ADM_STEPS = [
   { k:"ped", t:"Pedido", ic:"clipboard-list", f:"lider", d:"Quién lo pide, qué es, el proceso y los locales" },
-  { k:"apr", t:"Presupuesto y aprobación", ic:"file-check", f:"factura", d:"Presupuestos, Compras ByS y las firmas" },
+  { k:"apr", t:"Presupuesto y aprobación", ic:"file-check", f:"medios", d:"Presupuestos de los proveedores (compras BIS: bienes, insumos y servicios) y las firmas" }, // v460: Diamela
   { k:"prov", t:"Proveedor y orden", ic:"truck", f:"medios", d:"Proveedor, orden de compra y orden de trabajo" },
   { k:"ent", t:"Entrega en los locales", ic:"store", f:"logistica", d:"Locales en regla, pendientes y relevamiento" },
   { k:"fac", t:"Factura y pago", ic:"receipt", f:"factura", d:"Factura, pago y observaciones" },
@@ -20457,7 +20509,7 @@ const admReqOf = p => p?.admReq !== undefined ? !!p.admReq : ADM_REQ_DEF.include
 const admPcNew = p => !!p && pcEq(p) && p.admReq !== false && !p.adm && !p.admNo && !pcFinal(p);
 document.addEventListener("change", e => { if (!pcUI.form) return; if (e.target.id === "pcAdm") pcUI.form.admT = true;
   if (e.target.id === "pcPedido" && !pcUI.form.admT){ const c = document.getElementById("pcAdm"); if (c) c.checked = ADM_REQ_DEF.includes(e.target.value); } });
-const admPcForMe = () => admIsLead(viewer) ? PEDIDOS_COM.filter(p => admPcNew(p) && p.by !== viewer.id) : [];
+const admPcForMe = own => admIsLead(viewer) ? PEDIDOS_COM.filter(p => admPcNew(p) && (own || p.by !== viewer.id)) : []; // own (v460): en su Panel también los que cargó ella, para pasarlos al Tablero (sin aviso)
 const admMine = () => ADM_JOBS.filter(j => j.resp && j.resp === viewer.name && !admClosed(j) && j.st !== "Suspendido");
 const admEvDays = e => e.date ? daysTo(e.date) : null;
 const admEvPend = e => (e.items || []).filter(x => x.st !== "Listo");
@@ -20466,7 +20518,7 @@ const admEvMine = (e, pp = viewer) => admEvPend(e).filter(x => x.resp && pp && (
 // Alertas del área (Inicio y ventanas): pedidos nuevos para la líder, eventos que se vienen y lo que le toca a cada uno.
 function admAlerts(){
   if (!viewer || admOff()) return []; // v433
-  const apr = admEvApprover() ? ADM_EVENTS.filter(e => admEvSt(e) === "Propuesta").map(e => ({ go:"admev:" + e.id, key:`admevap:${e.id}`, ic:"hourglass", sev:"#a855f7", rank:-4, t:`Evento para aprobar: ${e.name}`, m:`${(e.items || []).length} cosas elegidas${e.date ? " · " + dm(e.date) : ""} · al aprobarlo le avisamos a Vivian para los presupuestos` })) : []; // v416
+  const apr = admEvApprover() ? ADM_EVENTS.filter(e => admEvSt(e) === "Propuesta").map(e => ({ go:"admev:" + e.id, key:`admevap:${e.id}`, ic:"hourglass", sev:"#a855f7", rank:-4, t:`Evento para aprobar: ${e.name}`, m:`${(e.items || []).length} cosas elegidas${e.date ? " · " + dm(e.date) : ""} · al aprobarlo le avisamos a Diamela para los presupuestos` })) : []; // v416
   if (!(isAdmRole() || viewer.role === "Admin total")) return apr;
   const out = [...apr, ...admPcForMe().map(p => ({ go:"com:" + p.id, key:"admpc:" + p.id, ic:"clipboard-list", sev:"#38bdf8", rank:-5, t:`Nueva solicitud de pedido: ${p.title}`, m:`${p.byName || ""} · ${pcBrandTxt(p)}${p.date ? " · para el " + dm(p.date) : ""} · pasalo al Tablero de trabajos` }))];
   ADM_JOBS.filter(j => j.dsgOk && !j.fSolProv && !admClosed(j) && j.st !== "Suspendido" && (j.resp ? j.resp === viewer.name : admIsLead(viewer))).forEach(j => out.push({ go:"adm:" + j.id, key:`admdsg:${j.id}`, ic:"palette", sev:"#22c55e", rank:-4, t:`Diseño aprobado: ${j.title}`, m:`${j.prov ? `Ya se puede enviar a ${j.prov}` : "Falta elegir el proveedor"} · ${j.code || ""}` })); // v405
@@ -20480,19 +20532,21 @@ function admAlerts(){
 
 /* ----- Panel de Trabajo del área ----- */
 function pAdmPanel(){
-  const open = ADM_JOBS.filter(j => !admClosed(j)), mine = admMine(), newPc = admPcForMe();
+  const open = ADM_JOBS.filter(j => !admClosed(j)), mine = admMine(), newPc = admPcForMe(true);
   const evs = ADM_EVENTS.filter(e => admEvDays(e) === null || admEvDays(e) >= 0), evPend = evs.reduce((a, e) => a + admEvPend(e).length, 0);
   const tiles = [
     { k:"admtab", i:"table-2", t:"Tablero de trabajos", d:"Cada pedido de materiales, su camino y a quién le toca", m:`${open.length} sin terminar`, n:mine.length },
     { k:"admev", i:"calendar-check", t:"Eventos", d:"Lo que hace falta para cada evento, con su lista", m:`${evs.length} ${evs.length === 1 ? "evento" : "eventos"} · ${evPend} cosas pendientes${ADM_EVENTS.some(e => admEvSt(e) === "Propuesta") ? ` · ${ADM_EVENTS.filter(e => admEvSt(e) === "Propuesta").length} para aprobar` : ""}`, n:ADM_EVENTS.reduce((a, e) => a + admEvMine(e).length, 0) },
     { k:"admfotos", i:"camera", t:"Fotos en los locales", d:"Los productos en los supermercados, mes a mes", m:`${ADM_FOTOS.filter(x => x.month === CURRENT_MONTH).length} fotos en ${monthName(CURRENT_MONTH)}` },
+    (() => { const fm = ADM_FACT.filter(x => x.month === CURRENT_MONTH), fl = fm.filter(x => !x.sap).length, hb = admFactHab(CURRENT_MONTH).length, mine = viewer?.admFunc === "factura"; // v460
+      return { k:"admfact", i:"receipt", t:"Facturas", d:"Las facturas del mes: asiento y entrada al SAP", m:`${fm.length} en ${monthName(CURRENT_MONTH)}${fm.length ? " · " + admGs(admFactSum(fm)) : ""}${fl ? ` · ${fl} sin SAP` : ""}${hb ? ` · ${hb} habituales sin cargar` : ""}`, n:mine ? fl + hb : 0 }; })(),
     { k:"adminf", i:"file-text", t:"Informe del mes", d:"Todo lo que se hizo en el mes, para descargar", m:monthLabel(CURRENT_MONTH) },
     { k:"solped", i:"clipboard-list", t:"Solicitud de pedidos", d:"Lo que piden Patricia y Emanuel (y lo que pedís vos)", m:newPc.length ? `${newPc.length} para tomar` : "", n:newPc.length },
   ].filter(x => can(x.k));
   const icons = tiles.map((x, i) => `<button type="button" class="picon" data-page="${x.k}" style="--i:${i}" aria-label="Abrir ${esc(x.t)}"><span class="pring" aria-hidden="true">${icon(x.i)}${x.n ? `<span class="count ibc new">+${x.n > 99 ? 99 : x.n}</span>` : ""}</span><b>${x.t}</b><small>${x.d}</small><span class="pmeta">${esc(x.m || "")}</span></button>`).join("");
   const ed = admEdit();
   const pcList = newPc.length ? `<section class="panel admnew"><h2 class="pmh">${pmIco("clipboard-list")}Pedidos nuevos para Administración <span class="note">${newPc.length}</span></h2>
-    <p class="note" style="margin:0 0 10px">Le llegaron también a Admin total, que sigue con el diseño. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Vivian para los presupuestos).</p>
+    <p class="note" style="margin:0 0 10px">Le llegaron también a Admin total, que sigue con el diseño. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).</p>
     <div class="list">${newPc.map(p => `<div class="row"><span class="aico" style="--c:#38bdf8">${icon("clipboard-list")}</span><div class="grow"><div class="t">${esc(p.title)}</div><div class="m">${esc(p.byName || "")} · ${esc(pcBrandTxt(p))} · ${esc(pcAsk(p))}${p.date ? " · para el " + dm(p.date) : ""}</div></div>
       <div class="chips"><button type="button" class="btn sm" data-admpcview="${esc(p.id)}">${icon("eye")} Ver</button>${ed ? `<button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero</button>` : ""}</div></div>`).join("")}</div></section>` : "";
   const mineList = `<section class="panel"><h2 class="pmh">${pmIco("list-todo")}Lo que te toca${mine.length ? ` <span class="note">${mine.length}</span>` : ""}</h2>
@@ -20579,19 +20633,23 @@ function admDsg(j){
 // Cuando se aprueba el diseño de un pedido que está en el Tablero, le llega el aviso a quien lo tiene (o a la líder).
 function admDesignWatch(){
   if (!viewer || !admEdit() || !window.RMH?.me) return; let ch = false;
-  ADM_JOBS.forEach(j => { if (!j.ped || j.dsgOk || admClosed(j)) return; const d = admDsg(j); if (!d?.ok) return;
+  ADM_JOBS.forEach(j => { const p0 = j.ped && pcById(j.ped); // v460: el envío al proveedor y el proveedor confirmado, entre el Tablero y el pedido
+    if (p0){ if (j.prov && p0.admProv !== j.prov){ p0.admProv = j.prov; ch = true; }
+      if (p0.provSent && !j.fSolProv){ j.fSolProv = p0.provSent.d || TODAY; if (!j.st || j.st === "En gestión") j.st = "En producción"; admLog(j, `${pcFirst(p0.provSent.by) || p0.provSent.by} mandó el material a ${p0.provSent.prov || j.prov || "el proveedor"}`); ch = true; }
+      else if (j.fSolProv && !p0.provSent){ p0.provSent = { at:j.fSolProv + "T12:00:00", d:j.fSolProv, by:"Administración de Marketing", ...(j.prov ? { prov:j.prov } : {}) }; ch = true; } }
+    if (!j.ped || j.dsgOk || admClosed(j)) return; const d = admDsg(j); if (!d?.ok) return;
     j.dsgOk = TODAY; admLog(j, "El diseño quedó aprobado"); ch = true;
     const to = j.resp || admLeads()[0]?.name; if (to && to !== viewer.name) notify({ to, type:"nuevo", adm:j.id, title:j.title, text:`El diseño está aprobado: ya se puede enviar${j.prov ? " a " + j.prov : " al proveedor"}` }); });
   if (ch) window.RMH?.flushNow?.();
 }
 // El siguiente paso del camino, con su botón.
 function admNext(j){
-  const S = admVerStats(j), d = admDsg(j), fac = admByFunc("factura"), lg = admByFunc("logistica");
+  const S = admVerStats(j), d = admDsg(j), fac = admByFunc("factura"), lg = admByFunc("logistica"), med = admByFunc("medios"); // v460: presupuestos → Diamela
   if (j.st === "Cancelado") return { ic:"ban", c:"#ef4444", t:"Trabajo cancelado", d:"No sigue el camino." };
   if (admClosed(j)) return { ic:"badge-check", c:"#22c55e", t:"Trabajo terminado", d:"Tiene la factura y el pago cargados." };
   if (j.st === "Suspendido") return { ic:"pause", c:"#94a3b8", t:"Trabajo suspendido", d:"Cuando se retome, cambiá el estado." };
-  if (!j.prov) return (j.pres || []).length ? { ic:"file-check", c:"#38bdf8", t:"Elegí el presupuesto adjudicado", d:"En el paso 2, tocá “Elegido” en el presupuesto que gana: queda como proveedor confirmado." }
-    : { ic:"file-check", c:"#38bdf8", t:"Pedir los presupuestos", d:"Se cargan en el paso 2 (uno por proveedor) y se elige el adjudicado.", act:fac && j.resp !== fac.name ? [`resp|${fac.name}`, `Pedírselos a ${admFirst(fac)}`] : null };
+  if (!j.prov) return (j.pres || []).length ? { ic:"file-check", c:"#38bdf8", t:"Elegí el presupuesto adjudicado", d:`${med && j.resp === med.name ? admFirst(med) + " va cargando los presupuestos" : "Presupuestos cargados"} en el paso 2: tocá “Elegir” en el que gana y queda como proveedor confirmado.` }
+    : { ic:"file-check", c:"#38bdf8", t:"Pedir los presupuestos", d:`${med ? admFirst(med) + " (compras BIS) los busca y" : "Se"} los carga en el paso 2 (uno por proveedor), hasta elegir el adjudicado.`, act:med && j.resp !== med.name ? [`resp|${med.name}`, `Enviar a ${admFirst(med)} (presupuestos)`] : null };
   if (!j.fSolProv) return d && !d.ok ? { ic:"hourglass", c:"#a855f7", t:"Esperando el diseño", d:`${d.t}. Cuando lo aprueben les llega el aviso para mandarlo a ${j.prov}.`, act:["prov", `Ya lo enviamos a ${j.prov}`], soft:true }
     : { ic:"send", c:"#f59e0b", t:`Enviar a ${j.prov}`, d:d?.ok ? "El diseño está aprobado: ya se puede mandar a imprimir." : "Cuando lo mandes al proveedor confirmado, tocá el botón.", act:["prov", `Ya lo enviamos a ${j.prov}`] };
   if (!admStepDone(j, "ent")) return lg && j.resp !== lg.name ? { ic:"store", c:"#a855f7", t:"Verificar en los locales", d:`Se envió a ${j.prov} el ${dm(j.fSolProv)}. Cuando esté colocado, ${admFirst(lg)} lo verifica local por local (con foto).`, act:[`resp|${lg.name}|En entrega`, `Pasárselo a ${admFirst(lg)}`] }
@@ -20614,6 +20672,9 @@ function admFormPage(){
     <p class="admdsg" style="--c:${dsg.c}">${icon("palette")} ${esc(dsg.t)}${dsg.ok ? " · ya se puede producir" : ""}</p>
     <div class="chips"><button type="button" class="btn sm" data-admpcview="${esc(ped.id)}">${icon("eye")} Ver el pedido</button></div>` : `<p class="note" style="margin:0">El pedido ya no está en Solicitud de pedidos (lo borraron).</p>`}</section>` : "";
   const nx = nu ? null : admNext(j);
+  const ADM_SEND = { medios:"presupuestos y compras BIS", logistica:"verificar en los locales", factura:"factura y SAP" }; // v460
+  const sendTo = nu || !ed ? [] : Object.keys(ADM_SEND).map(k => [k, admByFunc(k)]).filter(([, pp]) => pp && pp.name !== j.resp);
+  const sendBox = sendTo.length ? `<div class="admsend"><span class="note">${icon("send")} Enviar a</span>${sendTo.map(([k, pp]) => `<button type="button" class="btn sm" data-admnext="resp|${esc(pp.name)}" title="Le toca a ${esc(pp.name)}: le llega el aviso">${avatarHTML(pp, "admav")}<b>${esc(admFirst(pp))}</b><small>${ADM_SEND[k]}</small></button>`).join("")}${j.resp ? `<span class="note">Ahora lo tiene <b>${esc(pcFirst(j.resp))}</b></span>` : ""}</div>` : "";
   const nextBox = nx ? `<section class="panel admnext" style="--c:${nx.c}"><span class="admsi">${icon(nx.ic)}</span><div class="grow"><small>Siguiente paso</small><b>${esc(nx.t)}</b><span>${esc(nx.d)}</span></div>${nx.act && ed ? `<button type="button" class="btn ${nx.soft ? "" : "primary"}" data-admnext="${esc(nx.act[0])}">${esc(nx.act[1])}</button>` : ""}</section>` : "";
   // Presupuestos (planilla comparativa): uno por proveedor; el elegido queda como proveedor confirmado.
   const pres = j.pres || [], selP = pres.find(x => x.id === j.presSel), niv = admNivel(+(selP?.monto || j.monto || 0));
@@ -20646,7 +20707,7 @@ function admFormPage(){
   return `<div class="jpage admpage"><div class="jp-top"><button class="btn pback" type="button" data-admclose>${icon("arrow-left")} Volver al tablero</button></div>
   <div class="jp-h"><span class="note">Administración de Marketing · Tablero de trabajos${nu ? "" : ` · N° ${esc(String(j.n || ""))}`}</span><h1 style="margin:4px 0 6px">${nu ? "Nuevo trabajo" : esc(j.title)}</h1>${nu ? "" : `<div class="chips">${admStPill(j)}${admDots(j)}<span class="note">${admDoneN(j)} de 5 pasos</span>${dsg ? `<span class="pcst" style="--c:${dsg.c}">${icon("palette")}${esc(dsg.ok ? "Diseño aprobado" : "Diseño en curso")}</span>` : ""}</div>`}</div>
   ${ed ? "" : `<div class="ro">👁 Solo para ver: lo cargan y lo cambian Administración, Admin y Admin total.</div>`}
-  ${nextBox}
+  ${nextBox}${sendBox}
   <form id="admForm" class="admform" autocomplete="off">
     <section class="panel admtop"><div class="admgrid">
       ${lab("ID del trabajo", inp("code", j.code, ` list="admCodes" maxlength="20" placeholder="${admNextCode()}"`) + `<datalist id="admCodes">${[...new Set(ADM_JOBS.map(x => x.code).filter(Boolean))].reverse().map(c => `<option value="${esc(c)}">`).join("")}</datalist><small class="note">Se arma solo (número*año). Si es parte de otro trabajo (varias piezas de la misma campaña), elegí su código.</small>`)}
@@ -20661,7 +20722,7 @@ function admFormPage(){
       <div class="admw"><span class="admlbl">Marcas y locales (tocá para marcar: ✔ va · ✖ no va · — no aplica)</span><div class="admmarks">${ADM_LOCS.map(([k, t]) => mark("loc", k, t, true)).join("")}</div></div>`)}
     ${step(ADM_STEPS[1], `${presBox}${lab("Compras ByS", sel("compras", ADM_COMPRAS))}${lab("Fecha de compromiso", date("fComp") + (j.fCompTxt ? `<small class="note">En el Excel: “${esc(j.fCompTxt)}”</small>` : ""))}
       <div class="admw"><span class="admlbl">Firmas de aprobación (✔ firmó · ✖ no corresponde)</span><div class="admmarks">${ADM_APR.map(([k, t]) => mark("apr", k, t, false)).join("")}</div></div>`)}
-    ${step(ADM_STEPS[2], `${lab("Proveedor confirmado", inp("prov", j.prov, ` list="admProvL" maxlength="120" placeholder="Ej.: Creando PY"`) + `<small class="note">Lo completan Marlene, Vivian o Patricia (o sale solo del presupuesto elegido).</small>`)}
+    ${step(ADM_STEPS[2], `${lab("Proveedor confirmado", inp("prov", j.prov, ` list="admProvL" maxlength="120" placeholder="Ej.: Creando PY"`) + `<small class="note">Lo completan Marlene, Diamela o Patricia (o sale solo del presupuesto elegido).</small>`)}
       ${lab("Fecha de envío al proveedor", date("fSolProv"))}${lab("Documento de referencia (OC)", inp("oc", j.oc, ` maxlength="80" placeholder="Ej.: Procesado o el N° de orden"`))}${lab("OT enviada", inp("ot", j.ot, ` maxlength="80" placeholder="Ej.: Procesado, No requerido"`))}${lab("Estado del trabajo", inp("stTrab", j.stTrab, ` maxlength="80" placeholder="Ej.: En gestión"`))}`)}
     ${step(ADM_STEPS[3], `${lab("Locales implicados", num("locImp", j.locImp))}${lab("Locales en regla", num("locOk", j.locOk))}${lab("Pendientes", `<output class="base admout">${admPend(j) ?? "—"}</output>`)}
       ${lab("Estado del relevamiento", sel("relev", ADM_REL))}${lab("Fecha de entrega real", date("fEnt"))}${verBox}`)}
@@ -20691,7 +20752,7 @@ function admSave(stay, noRead){ // noRead: la hoja ya se leyó y se le aplicaron
   if (!admEdit()){ toast("Solo Administración, Admin y Admin total cargan trabajos."); return null; }
   const f = admUI.form, j = noRead ? f?.j : admRead(); if (!j) return null;
   if (!j.title){ toast("Escribí el nombre del trabajo."); return null; }
-  const was = f.mode === "edit" ? admById(j.id) : null, prevResp = was ? was.resp || "" : null; // antes de actualizarlo (si no, el aviso a quien le toca no salía)
+  const was = f.mode === "edit" ? admById(j.id) : null, prevResp = was ? was.resp || "" : null, prevProv = was ? was.prov || "" : ""; // antes de actualizarlo (si no, el aviso a quien le toca no salía)
   if (was){ j.ver = was.ver ? JSON.parse(JSON.stringify(was.ver)) : undefined; if (!j.ver) delete j.ver; if (was.dsgOk && !j.dsgOk) j.dsgOk = was.dsgOk; } // la verificación de los locales se guarda al momento (no la pisa la hoja)
   if (j.at && (!was || was.at !== j.at)) j.month = j.at.slice(0, 7); if (!j.month) j.month = CURRENT_MONTH;
   if (!was){ admLog(j, "Cargó el trabajo"); j.byId = viewer.id; ADM_JOBS.push(j); }
@@ -20701,6 +20762,9 @@ function admSave(stay, noRead){ // noRead: la hoja ya se leyó y se le aplicaron
     Object.keys(was).forEach(k => delete was[k]); Object.assign(was, j); }
   const live = admById(j.id);
   if (live.ped){ const p = pcById(live.ped); if (p && p.adm !== live.id) Object.assign(p, { adm:live.id, admAt:new Date().toISOString(), admBy:viewer.name }); }
+  if (live.ped){ const p = pcById(live.ped); if (p && (p.admProv || "") !== (live.prov || "")){ if (live.prov) p.admProv = live.prov; else delete p.admProv; } } // v460: el diseñador ve a qué proveedor mandarlo
+  const lead0 = admLeads()[0]; if (was && live.prov && (prevProv || "") !== live.prov && lead0 && lead0.name !== viewer.name) // v460: Diamela eligió el proveedor → le avisa a Marlene
+    notify({ to:lead0.name, type:"nuevo", adm:live.id, title:live.title, text:`${pcFirst(viewer.name)} confirmó el proveedor: ${live.prov}${live.monto ? " · " + admGs(live.monto) : ""}${live.ped ? " · cuando el diseño esté aprobado, se le manda el material" : ""}` });
   const told = live.resp && live.resp !== viewer.name && prevResp !== live.resp;
   if (told) notify({ to:live.resp, type:"nuevo", adm:live.id, title:live.title, text:[live.code, admNext(live).t, live.by ? "lo pidió " + live.by : ""].filter(Boolean).join(" · ") });
   if (stay) admUI.form = { mode:"edit", j:JSON.parse(JSON.stringify(live)) };
@@ -20792,7 +20856,7 @@ function pcAdmBox(p){
   const j = p.adm && admById(p.adm), ed = admEdit();
   const body = j ? `<p style="margin:0 0 8px">En el Tablero de trabajos: <b>${esc(j.code || "Sin código")} · ${esc(j.title)}</b> · ${admStPill(j)} · ${admDoneN(j)} de 5 pasos${j.resp ? ` · le toca a ${esc(j.resp.split(" ")[0])}` : ""}${j.prov ? ` · proveedor: ${esc(j.prov)}` : ""}</p><div class="chips"><button type="button" class="btn sm" data-admgo="${esc(j.id)}">${icon("table-2")} Ver en el Tablero</button></div>`
     : p.admNo || p.admReq === false ? `<p class="note" style="margin:0 0 8px">${p.admNo ? `${esc(p.admNoBy ? p.admNoBy.split(" ")[0] : "Administración")} marcó que no necesita Administración (no hay compra ni producción).` : `${esc(String(p.byName || "Quien lo pidió").split(" ")[0])} lo pidió solo para Diseño gráfico (sin Administración).`}</p>${ed ? `<div class="chips"><button type="button" class="btn sm" data-admno="${esc(p.id)}">${icon("rotate-ccw")} Tomarlo igual</button></div>` : ""}`
-    : `<p class="note" style="margin:0 0 8px">${ed ? "Pasalo al Tablero de trabajos para seguir la compra en paralelo con el diseño: le avisás a quien sigue (por ejemplo, a Vivian para los presupuestos)." : `Le llegó a ${esc((admLeads()[0]?.name || "Administración").split(" ")[0])}: todavía no lo pasó al Tablero de trabajos.`}</p>${ed ? `<div class="chips"><button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero de trabajos</button><button type="button" class="btn sm" data-admno="${esc(p.id)}">${icon("ban")} No necesita Administración</button></div>` : ""}`;
+    : `<p class="note" style="margin:0 0 8px">${ed ? "Pasalo al Tablero de trabajos para seguir la compra en paralelo con el diseño: le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos)." : `Le llegó a ${esc((admLeads()[0]?.name || "Administración").split(" ")[0])}: todavía no lo pasó al Tablero de trabajos.`}</p>${ed ? `<div class="chips"><button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero de trabajos</button><button type="button" class="btn sm" data-admno="${esc(p.id)}">${icon("ban")} No necesita Administración</button></div>` : ""}`;
   return `<section class="panel admpcbox"><h2 class="pmh">${pmIco("briefcase")}Administración de Marketing</h2>${body}</section>`;
 }
 // Excel del tablero: las mismas columnas del Excel de Marlene (del mes que se ve, o de todo el año).
@@ -20875,14 +20939,14 @@ function pAdmEv(){
   const card = e => { const it = e.items || [], ok = it.filter(x => x.st === "Listo").length, pct = it.length ? Math.round(ok / it.length * 100) : 0, d = admEvDays(e), mine = admEvMine(e), tot = admEvTotal(e);
     return `<button type="button" class="panel admev${admEvSt(e) === "Cancelado" ? " off" : ""}" data-admev="${esc(e.id)}" style="--p:${pct}%;--c:${admEvSt(e) === "Propuesta" ? "#a855f7" : d !== null && d >= 0 && d <= 3 && ok < it.length ? "#f97316" : pct === 100 ? "#22c55e" : "#22d3ee"}"><span class="admevd">${e.date ? `<b>${e.date.slice(8, 10)}</b><small>${MONTHS_ES[+e.date.slice(5, 7) - 1].slice(0, 3)}</small>` : `<b>?</b><small>fecha</small>`}</span>
       <span class="grow"><span class="admevt"><b>${esc(e.name)}</b>${admEvPill(e)}</span><small>${esc(admEvWhen(e))}${e.place ? " · " + esc(e.place) : ""}${e.tipo ? " · " + esc(e.tipo.split(" (")[0]) : ""}</small><span class="admbar2"><i></i></span><small>${ok} de ${it.length} listas${it.length - ok ? ` · faltan ${it.length - ok}` : ""}${tot ? ` · ${admGs(tot)}` : ""}${mine.length ? ` · ${mine.length} ${mine.length === 1 ? "es tuya" : "son tuyas"}` : ""}</small></span>${icon("chevron-right")}</button>`; };
-  return `<div class="head"><div><h1 class="pmh">${pmIco("calendar-check")}Eventos</h1><p class="sub">Cargá el evento y elegí lo que va a necesitar (Sí / No). Cuando se aprueba, le avisamos a Vivian para los presupuestos. Se marca cada cosa cuando está lista; unos días antes llega el recordatorio.</p></div>
+  return `<div class="head"><div><h1 class="pmh">${pmIco("calendar-check")}Eventos</h1><p class="sub">Cargá el evento y elegí lo que va a necesitar (Sí / No). Cuando se aprueba, le avisamos a Diamela para los presupuestos. Se marca cada cosa cuando está lista; unos días antes llega el recordatorio.</p></div>
     ${ed ? `<button type="button" class="btn primary" data-admevnew>${icon("plus")} Nuevo evento</button>` : ""}</div>
   ${prop.length && admEvApprover() ? `<div class="panel admevprop">${icon("hourglass")}<span><b>${prop.length === 1 ? "1 evento para aprobar" : `${prop.length} eventos para aprobar`}:</b> ${prop.map(e => `<button type="button" class="linkish" data-admev="${esc(e.id)}">${esc(e.name)}</button>`).join(", ")}</span></div>` : ""}
   ${viewTabs([["prox", "Próximos", "calendar-days"], ["pas", "Pasados", "history"], ["todos", "Todos", "list"]], tab, "data-admevtab")}
   ${list.length ? `<div class="admevs">${list.map(card).join("")}</div>` : `<div class="panel"><div class="empty">${tab === "pas" ? "No hay eventos pasados." : `No hay eventos cargados.${ed ? " Tocá <b>Nuevo evento</b>." : ""}`}</div></div>`}`;
 }
 function admEvPage(e){
-  const ed = admEdit(), it = e.items || [], ok = it.filter(x => x.st === "Listo").length, groups = admEvGroups(e), st = admEvSt(e), tot = admEvTotal(e), niv = admNivel(tot), fac = admByFunc("factura");
+  const ed = admEdit(), it = e.items || [], ok = it.filter(x => x.st === "Listo").length, groups = admEvGroups(e), st = admEvSt(e), tot = admEvTotal(e), niv = admNivel(tot), fac = admByFunc("medios") || admByFunc("factura"); // v460: los presupuestos, Diamela
   const people = [...new Set([...admTeam(), ...PEOPLE.filter(pp => pp.active !== false && ["Admin", "Admin total"].includes(pp.role))].map(pp => pp.name))];
   const row = x => { const S = ADM_EV_ST[x.st] || ADM_EV_ST.Pendiente;
     if (admUI.evItem === x.id && ed) return `<li class="admit edit"><form class="admitf" data-admitform="${esc(x.id)}">
@@ -20921,7 +20985,7 @@ function admEvFormPage(){
   const f = admUI.evForm, e = f.e, nu = f.mode === "new";
   if (nu && !f.pk) f.pk = { sel:{}, qty:{}, extra:[] };
   return `<div class="jpage admpage"><div class="jp-top"><button class="btn pback" type="button" data-admevcancel>${icon("arrow-left")} Volver</button></div>
-  <div class="jp-h"><span class="note">${f.from === "solped" ? `Solicitud de pedido · ${esc(viewer.name)}` : "Administración de Marketing · Eventos"}</span><h1 style="margin:4px 0 0">${nu ? (f.from === "solped" ? "Nueva solicitud: evento" : "Nuevo evento") : "Editar evento"}</h1>${nu ? `<p class="note" style="margin:6px 0 0">${f.from === "solped" ? `Elegí el tipo y marcá Sí o No en todo lo que va a hacer falta. Le llega a <b>${esc((admLeads()[0]?.name || "Administración de Marketing").split(" ")[0])}</b> para que lo tenga en cuenta. Queda <b>para aprobar</b>; cuando se aprueba, Vivian pide los presupuestos.` : `Elegí el tipo y marcá Sí o No en lo que va a necesitar. Queda <b>para aprobar</b>; cuando se aprueba, le avisamos a Vivian para los presupuestos.`}</p>` : ""}</div>
+  <div class="jp-h"><span class="note">${f.from === "solped" ? `Solicitud de pedido · ${esc(viewer.name)}` : "Administración de Marketing · Eventos"}</span><h1 style="margin:4px 0 0">${nu ? (f.from === "solped" ? "Nueva solicitud: evento" : "Nuevo evento") : "Editar evento"}</h1>${nu ? `<p class="note" style="margin:6px 0 0">${f.from === "solped" ? `Elegí el tipo y marcá Sí o No en todo lo que va a hacer falta. Le llega a <b>${esc((admLeads()[0]?.name || "Administración de Marketing").split(" ")[0])}</b> para que lo tenga en cuenta. Queda <b>para aprobar</b>; cuando se aprueba, Diamela pide los presupuestos.` : `Elegí el tipo y marcá Sí o No en lo que va a necesitar. Queda <b>para aprobar</b>; cuando se aprueba, le avisamos a Diamela para los presupuestos.`}</p>` : ""}</div>
   ${nu && f.from === "solped" ? pcKindPick("ev") : ""}
   <form id="admEvForm" class="panel admform"><div class="admgrid">
     <label class="admw"><span>Nombre del evento *</span><input class="base" name="name" value="${esc(e.name || "")}" maxlength="140" required placeholder="Ej.: Día de la Madre en Superseis España"></label>
@@ -20955,9 +21019,9 @@ document.addEventListener("click", e => {
   const re = t.closest("[data-admevre]"); if (re){ if (!admEvApprover()) return; const ev = admEvById(re.dataset.admevre); if (!ev) return; ev.st = "Propuesta"; delete ev.apAt; delete ev.apBy; render(); window.RMH?.flushNow?.(); return; }
 });
 document.addEventListener("change", e => { if (!e.target.closest?.("[data-admevtipo]") || !admUI.evForm) return; admEvRead(); render(); });
-// Aprobar: lo que va y todavía no tiene proveedor queda a nombre de Vivian (“Pedir presupuesto”) y le llega el aviso (también a la líder).
+// Aprobar: lo que va y todavía no tiene proveedor queda a nombre de Diamela (“Pedir presupuesto”: compras BIS, v460; antes Vivian) y le llega el aviso (también a la líder).
 function admEvApprove(ev){
-  const fac = admByFunc("factura"), lead = admLeads()[0], open = (ev.items || []).filter(x => x.st !== "Listo" && !x.prov);
+  const fac = admByFunc("medios") || admByFunc("factura"), lead = admLeads()[0], open = (ev.items || []).filter(x => x.st !== "Listo" && !x.prov);
   if (fac) open.forEach(x => { if (!x.resp) x.resp = fac.name; if (!/presupuesto/i.test(x.note || "")) x.note = "Pedir presupuesto" + (x.note ? " · " + x.note : ""); });
   Object.assign(ev, { st:"Aprobado", apAt:new Date().toISOString(), apBy:viewer.name });
   const text = `Evento aprobado${ev.date ? " para el " + dm(ev.date) : ""} · pedí los presupuestos de ${open.length} ${open.length === 1 ? "cosa" : "cosas"}`;
@@ -21002,7 +21066,7 @@ document.addEventListener("submit", e => {
       ADM_EVENTS.push(x); if (!fromSol) admUI.ev = x.id; admUI.evPick = null;
       const lead = admLeads()[0], told = lead && lead.name !== viewer.name; // v432: le llega a Marlene para que lo tenga en cuenta
       if (told) notify({ to:lead.name, type:"nuevo", admev:x.id, evNew:1, title:x.name, text:`Nuevo evento de ${String(viewer.name).split(" ")[0]}${x.date ? " para el " + dm(x.date) : ""} · ${x.items.length} ${x.items.length === 1 ? "cosa" : "cosas"} para tener en cuenta` });
-      toast(`Evento creado: “${x.name}” con ${x.items.length} ${x.items.length === 1 ? "cosa" : "cosas"}.${told ? ` Le avisamos a ${admFirst(lead)}.` : ""} Queda para aprobar${admEvApprover() ? (fromSol ? ": lo aprobás en Administración de Marketing → Eventos." : ": tocá “Aprobar el evento” para avisarle a Vivian.") : "."}`); }
+      toast(`Evento creado: “${x.name}” con ${x.items.length} ${x.items.length === 1 ? "cosa" : "cosas"}.${told ? ` Le avisamos a ${admFirst(lead)}.` : ""} Queda para aprobar${admEvApprover() ? (fromSol ? ": lo aprobás en Administración de Marketing → Eventos." : ": tocá “Aprobar el evento” para avisarle a Diamela.") : "."}`); }
     else { const x = admEvById(f.e.id); if (x) Object.assign(x, data); toast("Guardado."); }
     admUI.evForm = null; render(); window.RMH?.flushNow?.(); return; }
   if (fm.matches?.("[data-admitform]")){ e.preventDefault(); if (!admEdit()) return; const x = admEvById(admUI.ev), y = x && (x.items || []).find(z => z.id === fm.dataset.admitform); if (!y) return;
@@ -21022,6 +21086,149 @@ const ADM_LOCALES = {"S6":[{"id":"S6-1","n":"3 De Febrero","a":"Avda. Gral. Bern
 // Las fotos de los productos en los supermercados, guardadas mes a mes (s:ADM_FOTOS; los archivos, en el almacenamiento
 // privado del equipo: material/adm/AAAA-MM/). Joel las sube desde el celular al verificar cada local (quedan unidas al
 // trabajo y al local) o acá, sueltas. Se achican antes de subir (1600 px y una miniatura de 420 px).
+// ---------- v460 · Facturas del mes (Vivian) ----------
+// Cada factura con su archivo (PDF o foto), el proveedor (habitual con el mismo monto, habitual con monto que cambia u ocasional),
+// el tipo de gasto (servicios generales, impresión, influencers…), el número, el monto, el detalle, el número de asiento y si ya
+// entró al sistema SAP. Se guarda en s:ADM_FACT (solo Admin total, Admin y Administración, también en la base); los archivos, en el
+// bucket privado “material” (adm/fact/AAAA-MM/…). Los proveedores habituales que todavía no tienen la factura del mes salen arriba.
+let ADM_FACT = []; // { id, month, fecha, prov, provTipo:"fijo"|"variable"|"ocasional", cat, nro, monto, det, asiento, sap, sapAt, sapBy, job, files:[{ p, n, s, t }], by, at }
+const ADM_FACT_CAT = ["Servicios generales", "Impresión", "Influencers", "Eventos", "Medios y publicidad", "Otros"];
+const ADM_FACT_C = { "Servicios generales":"#38bdf8", "Impresión":"#f97316", "Influencers":"#e879f9", "Eventos":"#a855f7", "Medios y publicidad":"#22c55e", "Otros":"#94a3b8" };
+const ADM_PROV_TIPO = { fijo:["Habitual · mismo monto", "#22c55e"], variable:["Habitual · monto que cambia", "#f59e0b"], ocasional:["Ocasional", "#94a3b8"] };
+const admFactById = id => ADM_FACT.find(x => x.id === id);
+const admFactMonths = () => [...new Set([CURRENT_MONTH, admUI.factMonth || CURRENT_MONTH, ...ADM_FACT.map(x => x.month).filter(Boolean)])].sort();
+const admFactSum = l => l.reduce((a, x) => a + (+x.monto || 0), 0);
+const admFactTipo = x => ADM_PROV_TIPO[x.provTipo] || ["Sin tipo", "#64748b"];
+// Los habituales (con factura en alguno de los 3 meses anteriores) que todavía no tienen la de este mes.
+function admFactHab(m){
+  const prev = [1, 2, 3].map(k => monthAdd(m, -k)), have = new Set(ADM_FACT.filter(x => x.month === m).map(x => gsNorm(x.prov))), last = new Map();
+  ADM_FACT.filter(x => prev.includes(x.month) && ["fijo", "variable"].includes(x.provTipo) && x.prov).sort((a, b) => String(a.month + (a.fecha || "")).localeCompare(String(b.month + (b.fecha || "")))).forEach(x => last.set(gsNorm(x.prov), x));
+  return [...last.values()].filter(x => !have.has(gsNorm(x.prov)));
+}
+const admFactProvs = () => [...new Set([...ADM_FACT.map(x => x.prov), ...ADM_JOBS.map(j => j.prov)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+function pAdmFact(){
+  if (admUI.factForm) return admFactFormPage();
+  const m = admUI.factMonth = admUI.factMonth || CURRENT_MONTH, ed = admEdit(), ms = admFactMonths(), i = ms.indexOf(m), all = ADM_FACT.filter(x => x.month === m);
+  const cat = admUI.factCat || "Todas", sf = admUI.factSap || "todas", q = gsNorm(admUI.factQ || "");
+  const list = all.filter(x => (cat === "Todas" || x.cat === cat) && (sf === "todas" || (sf === "falta" ? !x.sap : !!x.sap)) && (!q || gsNorm([x.prov, x.nro, x.det, x.asiento, x.cat].join(" ")).includes(q)))
+    .sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || String(b.at || "").localeCompare(String(a.at || "")));
+  const tot = admFactSum(all), sapN = all.filter(x => x.sap).length, falta = all.length - sapN, cats = ADM_FACT_CAT.filter(c => all.some(x => x.cat === c)), hab = admFactHab(m);
+  const kpi = (n, l, d, c = "") => `<div class="panel kpi"><div class="l">${l}</div><div class="n ${c}">${n}</div><div class="d">${d}</div></div>`;
+  const bars = (rows, totAll) => rows.length ? `<div class="admbars">${rows.map(([k, n, c, cnt]) => `<div class="admb"><span title="${esc(k)} · ${cnt} ${cnt === 1 ? "factura" : "facturas"}">${esc(k)} <small class="note">(${cnt})</small></span><i style="--w:${totAll ? Math.max(3, Math.round(n / totAll * 100)) : 0}%;--c:${c}"></i><b>${admGs(n)}</b></div>`).join("")}</div>` : `<div class="empty">Sin facturas.</div>`;
+  const byCat = ADM_FACT_CAT.map(c => { const l = all.filter(x => x.cat === c); return [c, admFactSum(l), ADM_FACT_C[c], l.length]; }).filter(x => x[3]);
+  const byTipo = Object.entries(ADM_PROV_TIPO).map(([k, [t, c]]) => { const l = all.filter(x => x.provTipo === k); return [t, admFactSum(l), c, l.length]; }).filter(x => x[3]);
+  const row = x => { const T = admFactTipo(x), j = x.job && admById(x.job);
+    return `<tr><td class="num">${x.fecha ? dm(x.fecha) : "—"}</td><td><b>${esc(x.prov || "—")}</b><small class="pcby" style="color:${T[1]}">${esc(T[0])}</small></td>
+      <td><span class="pcst sm" style="--c:${ADM_FACT_C[x.cat] || "#64748b"}">${esc(x.cat || "Sin tipo")}</span></td><td>${esc(x.nro || "—")}</td><td class="admfdet">${esc(x.det || "")}${j ? `<small class="note">${esc(j.code || "")} · ${esc(j.title)}</small>` : ""}</td>
+      <td class="num"><b>${x.monto ? admGs(x.monto) : "—"}</b></td><td>${esc(x.asiento || "—")}</td>
+      <td>${ed ? `<button type="button" class="admsap${x.sap ? " on" : ""}" data-admfsap="${esc(x.id)}" aria-pressed="${!!x.sap}" title="${x.sap ? `Entró al SAP${x.sapAt ? " el " + dm(String(x.sapAt).slice(0, 10)) : ""}${x.sapBy ? " · " + esc(x.sapBy) : ""}` : "Tocá cuando entre al SAP"}">${icon(x.sap ? "check" : "minus")}${x.sap ? "Sí" : "No"}</button>` : x.sap ? "Sí" : "No"}</td>
+      <td>${(x.files || []).map((f, k) => `<button type="button" class="btn ib sm" data-admffile="${esc(x.id)}|${k}" title="Ver ${esc(f.n)}" aria-label="Ver ${esc(f.n)}">${icon(/pdf/.test(f.t) ? "file-text" : /^image\//.test(f.t) ? "image" : "paperclip")}</button>`).join("") || `<span class="note">—</span>`}</td>
+      <td>${ed ? `<button type="button" class="btn ib sm" data-admfedit="${esc(x.id)}" aria-label="Editar la factura de ${esc(x.prov || "")}">${icon("pencil")}</button>` : ""}</td></tr>`; };
+  return `<div class="head"><div><h1 class="pmh">${pmIco("receipt")}Facturas</h1><p class="sub">Las facturas del mes con su archivo: proveedor, tipo de gasto, monto, número de asiento y si ya entró al sistema SAP. Las carga ${esc(admFirst(admByFunc("factura")) || "Vivian")}; los proveedores habituales que todavía no tienen la factura del mes salen arriba.</p></div>
+    <div class="chips">${ed ? `<button type="button" class="btn primary" data-admfnew>${icon("plus")} Nueva factura</button>` : ""}${all.length ? `<button type="button" class="btn" data-admfxls>${icon("download")} Excel del mes</button>` : ""}</div></div>
+  <div class="admbar"><div class="admmonth"><button type="button" class="btn ib" data-admfm="-1" ${i <= 0 ? "disabled" : ""} aria-label="Mes anterior">${icon("chevron-left")}</button><b>${monthLabel(m)}</b><button type="button" class="btn ib" data-admfm="1" ${i >= ms.length - 1 ? "disabled" : ""} aria-label="Mes siguiente">${icon("chevron-right")}</button></div>
+    <div class="chips">${[["todas", `Todas <b>${all.length}</b>`], ["falta", `Falta SAP <b>${falta}</b>`], ["sap", `En SAP <b>${sapN}</b>`]].map(([k, l]) => `<button type="button" class="chip ${sf === k ? "on" : ""}" data-admfsapf="${k}">${l}</button>`).join("")}</div>
+    <label class="admq">${icon("search")}<input class="base" type="search" id="admFactQ" value="${esc(admUI.factQ || "")}" placeholder="Buscar proveedor, número o detalle" aria-label="Buscar facturas"></label></div>
+  <div class="grid kpis admkpis">${kpi(admGs(tot), "Total del mes", `${all.length} ${all.length === 1 ? "factura" : "facturas"}`)}${kpi(`${sapN} de ${all.length}`, "Entraron al SAP", falta ? `${falta} ${falta === 1 ? "falta" : "faltan"}` : all.length ? "todas" : "—", falta ? "down" : "")}
+    ${kpi(admGs(admFactSum(all.filter(x => x.provTipo !== "ocasional"))), "Proveedores habituales", `${all.filter(x => x.provTipo !== "ocasional").length} facturas`)}${kpi(admGs(admFactSum(all.filter(x => x.provTipo === "ocasional"))), "Ocasionales", `${all.filter(x => x.provTipo === "ocasional").length} facturas`)}</div>
+  ${hab.length && ed ? `<section class="panel admhab"><h2 class="pmh">${pmIco("repeat")}Habituales sin la factura de ${monthName(m)} <span class="note">${hab.length}</span></h2><div class="list">${hab.map(x => `<div class="row"><span class="aico" style="--c:${admFactTipo(x)[1]}">${icon("repeat")}</span><div class="grow"><div class="t">${esc(x.prov)}</div><div class="m">${esc(x.cat || "")} · ${esc(admFactTipo(x)[0])} · la última: ${monthLabel(x.month)}${x.monto ? " · " + admGs(x.monto) : ""}</div></div><button type="button" class="btn sm primary" data-admfhab="${esc(x.id)}">${icon("plus")} Cargar la de ${monthName(m)}</button></div>`).join("")}</div></section>` : ""}
+  ${all.length ? `<div class="grid two"><section class="panel"><h2 class="pmh">${pmIco("chart-column")}Por tipo de gasto</h2>${bars(byCat, tot)}</section><section class="panel"><h2 class="pmh">${pmIco("users")}Por tipo de proveedor</h2>${bars(byTipo, tot)}</section></div>` : ""}
+  ${cats.length > 1 ? `<div class="chips" style="margin:4px 0 10px">${["Todas", ...cats].map(c => `<button type="button" class="chip ${cat === c ? "on" : ""}" data-admfcat="${esc(c)}">${esc(c)} <b>${c === "Todas" ? all.length : all.filter(x => x.cat === c).length}</b></button>`).join("")}</div>` : ""}
+  ${list.length ? `<div class="tw admtw admftw"><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Tipo de gasto</th><th>N° de factura</th><th>Detalle</th><th>Monto</th><th>N° de asiento</th><th>SAP</th><th>Archivo</th><th></th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`
+    : `<div class="panel"><div class="empty">${all.length ? "No hay facturas con ese filtro." : `Todavía no hay facturas de ${monthName(m)}.${ed ? " Tocá <b>Nueva factura</b>." : ""}`}</div></div>`}`;
+}
+function admFactFormPage(){
+  const f = admUI.factForm, x = f.x, nu = f.mode === "new", provs = admFactProvs(), open = ADM_JOBS.filter(j => !admClosed(j) || j.id === x.job).sort((a, b) => (+b.n || 0) - (+a.n || 0));
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+  return `<div class="jpage admpage"><div class="jp-top"><button class="btn pback" type="button" data-admfcancel>${icon("arrow-left")} Volver a Facturas</button></div>
+  <div class="jp-h"><span class="note">Administración de Marketing · Facturas</span><h1 style="margin:4px 0 0">${nu ? "Nueva factura" : "Editar factura"}</h1></div>
+  <form id="admFactForm" class="panel admform"><div class="admgrid">
+    <label><span>Mes del registro</span><input class="base" type="month" name="month" value="${esc(x.month || admUI.factMonth || CURRENT_MONTH)}" required></label>
+    <label><span>Fecha de la factura</span><input class="base" type="date" name="fecha" value="${esc(x.fecha || "")}"></label>
+    <label class="admw"><span>Proveedor *</span><input class="base" name="prov" value="${esc(x.prov || "")}" list="admFactProvL" maxlength="120" required placeholder="Ej.: Creando PY"><datalist id="admFactProvL">${provs.map(p => `<option value="${esc(p)}">`).join("")}</datalist></label>
+    <label><span>Tipo de proveedor</span><select class="base" name="provTipo">${Object.entries(ADM_PROV_TIPO).map(([k, [t]]) => opt(k, t, x.provTipo || "ocasional")).join("")}</select></label>
+    <label><span>Tipo de gasto</span><select class="base" name="cat">${ADM_FACT_CAT.map(c => opt(c, c, x.cat || "Servicios generales")).join("")}</select></label>
+    <label><span>N° de factura</span><input class="base" name="nro" value="${esc(x.nro || "")}" maxlength="40" placeholder="Ej.: 001-001-0001234"></label>
+    <label><span>Monto (Gs., con IVA)</span><input class="base" type="number" min="0" step="1" name="monto" value="${x.monto ?? ""}"></label>
+    <label class="admw"><span>Detalle</span><textarea class="base" name="det" rows="2" maxlength="600" placeholder="Ej.: impresión de 60 banners roll up para la Corrida San Bernardino">${esc(x.det || "")}</textarea></label>
+    <label><span>N° de asiento</span><input class="base" name="asiento" value="${esc(x.asiento || "")}" maxlength="40" placeholder="Ej.: 4512"></label>
+    <fieldset class="admsapf"><legend>¿Entró al sistema SAP?</legend><label><input type="radio" name="sap" value="1" ${x.sap ? "checked" : ""}> Sí</label><label><input type="radio" name="sap" value="0" ${x.sap ? "" : "checked"}> No, todavía</label></fieldset>
+    <label class="admw"><span>Trabajo del Tablero <small class="note">(opcional: si la factura es de un trabajo, se anota en su paso 5)</small></span><select class="base" name="job"><option value="">Ninguno</option>${open.map(j => opt(j.id, (j.code ? j.code + " · " : "") + j.title, x.job || "")).join("")}</select></label>
+    <div class="admw"><span class="admlbl">La factura (PDF o foto)</span>${(x.files || []).length ? `<div class="jfiles">${x.files.map((fl, k) => `<div class="jfile"><span class="jfic">${icon(/pdf/.test(fl.t) ? "file-text" : "image")}</span><div class="grow"><b>${esc(fl.n)}</b><small>${fileSize(fl.s || 0)}</small></div><button type="button" class="btn sm" data-admffile="form|${k}">${icon("eye")} Ver</button><button type="button" class="btn ib sm" data-admffdel="${k}" aria-label="Quitar ${esc(fl.n)}">${icon("x")}</button></div>`).join("")}</div>` : ""}
+      <label class="btn sm fup${admUI.factBusy ? " disabled" : ""}">${icon("upload")} ${admUI.factBusy ? "Subiendo…" : "Subir la factura"}<input type="file" accept="application/pdf,image/*" multiple hidden data-admffup ${admUI.factBusy ? "disabled" : ""}></label><span class="note"> Hasta 15 MB cada archivo.</span></div>
+  </div><div class="chips" style="justify-content:space-between;margin-top:12px">${!nu && admDelOk() ? `<button type="button" class="btn danger" data-admfdel="${esc(x.id)}">${icon("trash-2")} Borrar la factura</button>` : "<span></span>"}<span class="chips"><button type="button" class="btn" data-admfcancel>Cancelar</button><button type="submit" class="btn primary">${icon("check")} ${nu ? "Guardar la factura" : "Guardar"}</button></span></div></form></div>`;
+}
+function admFactRead(){
+  const fm = document.getElementById("admFactForm"), x = admUI.factForm?.x; if (!fm || !x) return x;
+  const v = n => String(fm.elements[n]?.value || "").trim();
+  Object.assign(x, { month:v("month") || CURRENT_MONTH, fecha:v("fecha"), prov:v("prov"), provTipo:v("provTipo") || "ocasional", cat:v("cat"), nro:v("nro"), det:v("det"), asiento:v("asiento"), job:v("job"), sap:fm.querySelector('[name="sap"]:checked')?.value === "1" });
+  const mv = v("monto"); if (mv === "") delete x.monto; else x.monto = Math.max(0, Math.round(+mv) || 0);
+  ["fecha", "nro", "det", "asiento", "job"].forEach(k => { if (!x[k]) delete x[k]; });
+  return x;
+}
+function admFactSave(){
+  const f = admUI.factForm, x = admFactRead(); if (!x) return;
+  if (!x.prov){ toast("Escribí el proveedor."); return; }
+  const was = f.mode === "edit" ? admFactById(x.id) : null;
+  if (x.sap && !(was && was.sap)) Object.assign(x, { sapAt:new Date().toISOString(), sapBy:viewer.name }); if (!x.sap){ delete x.sapAt; delete x.sapBy; }
+  if (was){ Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:new Date().toISOString(), edBy:viewer.name }); }
+  else ADM_FACT.push({ ...x, by:viewer.name, at:new Date().toISOString() });
+  const j = x.job && admById(x.job); if (j && x.nro && (!j.fact || !was || was.job !== x.job)){ if (!j.fact) j.fact = x.nro; admLog(j, `Factura ${x.nro} de ${x.prov}${x.monto ? " · " + admGs(x.monto) : ""} (cargada en Facturas)`); }
+  admUI.factForm = null; admUI.factMonth = x.month; render(); window.RMH?.flushNow?.();
+  toast(`${was ? "Guardada" : "Cargada"}: factura de ${x.prov}${x.monto ? " · " + admGs(x.monto) : ""}${x.sap ? " · en SAP" : " · falta el SAP"}.`);
+}
+function admFactSheets(m){
+  const l = ADM_FACT.filter(x => x.month === m).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || ""))), H = a => a.map(v => ({ v, s:1 }));
+  const d = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : "";
+  return [{ name:"Facturas", cols:[12, 30, 24, 18, 18, 44, 16, 14, 10, 30, 18], rows:[[{ v:`Facturas de Administración de Marketing · ${monthLabel(m)}`, s:1 }], [], H(["Fecha", "Proveedor", "Tipo de proveedor", "Tipo de gasto", "N° de factura", "Detalle", "Monto (Gs.)", "N° de asiento", "SAP", "Trabajo", "Cargó"]),
+    ...l.map(x => { const j = x.job && admById(x.job); return [d(x.fecha), x.prov || "", admFactTipo(x)[0], x.cat || "", x.nro || "", x.det || "", +x.monto || "", x.asiento || "", x.sap ? "Sí" : "No", j ? `${j.code || ""} ${j.title}`.trim() : "", x.by || ""]; }),
+    [], ["", "Total", "", "", "", "", admFactSum(l), "", `${l.filter(x => x.sap).length} de ${l.length}`, "", ""]] }];
+}
+// En el Informe del mes: el resumen de las facturas.
+function admFactInfBox(m){
+  const all = ADM_FACT.filter(x => x.month === m); if (!all.length) return "";
+  const tot = admFactSum(all), sapN = all.filter(x => x.sap).length;
+  return `<section class="panel"><h2 class="pmh">${pmIco("receipt")}Facturas del mes <span class="note">${all.length} · ${admGs(tot)} · ${sapN} de ${all.length} en SAP</span></h2><div class="admbars">${ADM_FACT_CAT.map(c => { const l = all.filter(x => x.cat === c); return l.length ? `<div class="admb"><span>${esc(c)} <small class="note">(${l.length})</small></span><i style="--w:${Math.max(3, Math.round(admFactSum(l) / (tot || 1) * 100))}%;--c:${ADM_FACT_C[c]}"></i><b>${admGs(admFactSum(l))}</b></div>` : ""; }).join("")}</div></section>`;
+}
+document.addEventListener("click", async e => {
+  if (!viewer || page !== "admfact" || !admSees()) return; const t = e.target;
+  const mm = t.closest("[data-admfm]"); if (mm){ const ms = admFactMonths(), i = ms.indexOf(admUI.factMonth || CURRENT_MONTH) + +mm.dataset.admfm; if (ms[i]) admUI.factMonth = ms[i]; render(); return; }
+  const sf = t.closest("[data-admfsapf]"); if (sf){ admUI.factSap = sf.dataset.admfsapf; render(); return; }
+  const fc = t.closest("[data-admfcat]"); if (fc){ admUI.factCat = fc.dataset.admfcat; render(); return; }
+  if (t.closest("[data-admfxls]")){ const m = admUI.factMonth || CURRENT_MONTH; admDownload(xlsxBlob(admFactSheets(m)), `Facturas_Administracion_${m}.xlsx`); return; }
+  const ff = t.closest("[data-admffile]"); if (ff){ const [id, k] = ff.dataset.admffile.split("|"), x = id === "form" ? admUI.factForm?.x : admFactById(id), fl = x?.files?.[+k]; if (!fl) return;
+    const w = window.open("", "_blank"); const u = await admUrl(fl.p); if (u && w) w.location = u; else { w?.close(); toast("No se pudo abrir el archivo."); } return; }
+  if (!admEdit()) return;
+  if (t.closest("[data-admfnew]")){ admUI.factForm = { mode:"new", x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:admUI.factMonth || CURRENT_MONTH, fecha:TODAY, files:[] } }; render(); window.scrollTo(0, 0); return; }
+  const fh = t.closest("[data-admfhab]"); if (fh){ const s0 = admFactById(fh.dataset.admfhab); if (!s0) return; const m = admUI.factMonth || CURRENT_MONTH;
+    admUI.factForm = { mode:"new", x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:m, fecha:m === CURRENT_MONTH ? TODAY : m + "-01", prov:s0.prov, provTipo:s0.provTipo, cat:s0.cat, ...(s0.provTipo === "fijo" && s0.monto ? { monto:s0.monto } : {}), ...(s0.det ? { det:s0.det } : {}), files:[] } };
+    render(); window.scrollTo(0, 0); toast(s0.provTipo === "fijo" ? "Con el mismo monto del mes anterior: revisalo, subí la factura y guardala." : "Completá el monto de este mes, subí la factura y guardala."); return; }
+  const fe = t.closest("[data-admfedit]"); if (fe){ const x = admFactById(fe.dataset.admfedit); if (x){ admUI.factForm = { mode:"edit", x:JSON.parse(JSON.stringify(x)) }; render(); window.scrollTo(0, 0); } return; }
+  if (t.closest("[data-admfcancel]")){ admUI.factForm = null; render(); return; }
+  const fs = t.closest("[data-admfsap]"); if (fs){ const x = admFactById(fs.dataset.admfsap); if (!x) return; x.sap = !x.sap;
+    if (x.sap) Object.assign(x, { sapAt:new Date().toISOString(), sapBy:viewer.name }); else { delete x.sapAt; delete x.sapBy; }
+    render(); window.RMH?.flushNow?.(); toast(x.sap ? `Listo: la factura de ${x.prov} entró al SAP.` : `La factura de ${x.prov} quedó sin SAP.`); return; }
+  const fd = t.closest("[data-admffdel]"); if (fd && admUI.factForm){ const x = admFactRead(), k = +fd.dataset.admffdel, fl = x.files?.[k]; if (!fl || !confirmTap(fd, "admffdel:" + fl.p, "¿Quitar?")) return;
+    x.files.splice(k, 1); if (!admFactById(x.id)?.files?.some(y => y.p === fl.p) && window.RMH?.fileDel) RMH.fileDel(fl.p); render(); return; }
+  const dl = t.closest("[data-admfdel]"); if (dl){ const x = admFactById(dl.dataset.admfdel); if (!x || !admDelOk() || !confirmTap(dl, "admfdel:" + x.id, "¿Borrar? Tocá de nuevo")) return;
+    ADM_FACT = ADM_FACT.filter(y => y.id !== x.id); admUI.factForm = null; render(); window.RMH?.flushNow?.(); toast(`Borrada la factura de ${x.prov}.`); }
+});
+document.addEventListener("submit", e => { if (e.target.id !== "admFactForm") return; e.preventDefault(); if (admEdit()) admFactSave(); });
+document.addEventListener("input", e => { if (e.target.id !== "admFactQ") return; admUI.factQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById("admFactQ"); if (el){ el.focus(); el.setSelectionRange(pos, pos); } });
+document.addEventListener("change", async e => {
+  const inp = e.target.closest?.("[data-admffup]"); if (!inp || !admUI.factForm || !admEdit()) return;
+  const files = [...(inp.files || [])]; inp.value = ""; if (!files.length) return;
+  if (window.RMH?.previewing){ toast("En la vista previa no se suben archivos."); return; }
+  const x = admFactRead(); admUI.factBusy = (admUI.factBusy || 0) + 1; render(); let n = 0;
+  for (const fl of files){
+    if (fl.size > 15 * 1048576){ toast(`“${fl.name}” supera 15 MB.`); continue; }
+    const p = `adm/fact/${x.month || CURRENT_MONTH}/${x.id}-${Date.now().toString(36)}-${admFileName(fl.name).slice(-80) || "factura"}`;
+    toast(`Subiendo “${fl.name}”…`); const r = window.RMH?.upload ? await RMH.upload(p, fl) : { ok:false, error:"Sin conexión" };
+    if (!r?.ok){ toast(`${r?.error || "No se pudo subir"}: ${fl.name}`); continue; }
+    (x.files = x.files || []).push({ p, n:fl.name, s:fl.size, t:fl.type || "" }); n++;
+  }
+  admUI.factBusy = Math.max(0, admUI.factBusy - 1); render(); if (n) toast(n === 1 ? "Listo: el archivo quedó en la factura (tocá Guardar)." : `Listo: ${n} archivos (tocá Guardar).`);
+});
 let ADM_FOTOS = []; // { id, p, t, w, h, month, date, at, by, marca, local, localName, job, note }
 const admFotoById = id => ADM_FOTOS.find(x => x.id === id);
 const admLocById = id => { const k = String(id || "").split("-")[0]; return (ADM_LOCALES[k] || []).find(x => x.id === id); };
@@ -21194,6 +21401,7 @@ function pAdmInf(){
     <section class="panel"><h2 class="pmh">${pmIco("shopping-bag")}Solicitud de pedidos del equipo</h2>${r.peds.n ? `<div class="admtimes"><div><b>${r.peds.n}</b><span>pedidos que llegaron en ${monthName(m)}</span></div><div><b>${r.peds.tab}</b><span>pasados al Tablero</span></div><div><b>${r.peds.no}</b><span>no necesitaban Administración</span></div><div><b>${r.peds.pend}</b><span>todavía para tomar</span></div></div>` : `<div class="empty">No llegaron pedidos del equipo en ${monthName(m)}.</div>`}</section>
     <section class="panel"><h2 class="pmh">${pmIco("chart-column")}Últimos meses</h2>${r.hist.length ? `<div class="admhist">${r.hist.map(h => `<div class="admhm"><div class="admhb"><i style="--h:${Math.round(h.nuevos / maxH * 100)}%;--c:#38bdf8" title="Entraron: ${h.nuevos}"></i><i style="--h:${Math.round(h.ent / maxH * 100)}%;--c:#22c55e" title="Entregados: ${h.ent}"></i><i style="--h:${Math.round(h.pag / maxH * 100)}%;--c:#f59e0b" title="Pagados: ${h.pag}"></i></div><small>${esc(monthName(h.m).slice(0, 3))}</small><span>${h.nuevos} · ${h.ent} · ${h.pag}</span></div>`).join("")}</div>
       <p class="note admleg"><i style="--c:#38bdf8"></i>Entraron <i style="--c:#22c55e"></i>Entregados <i style="--c:#f59e0b"></i>Pagados</p>` : ""}</section></div>
+  ${admFactInfBox(m)}
   <section class="panel"><h2 class="pmh">${pmIco("calendar-check")}Eventos del mes</h2>${r.evs.length ? `<div class="list">${r.evs.map(e => { const it = e.items || [], ok = it.filter(x => x.st === "Listo").length; return `<div class="row arow ago" data-ago="admev:${e.id}" role="button" tabindex="0"><span class="aico" style="--c:${ok === it.length ? "#22c55e" : "#f59e0b"}">${icon("calendar-check")}</span><div class="grow"><div class="t">${esc(e.name)}</div><div class="m">${esc(admEvWhen(e))} · ${ok} de ${it.length} listas${it.length - ok ? ` · faltan ${it.length - ok}` : ""}</div></div></div>`; }).join("")}</div>${r.ev.pendPor.length ? `<p class="note" style="margin:10px 0 0">Pendientes por persona: ${r.ev.pendPor.map(([k, n]) => `${esc(k.split(" ")[0])} ${n}`).join(" · ")}</p>` : ""}` : `<div class="empty">No hay eventos con fecha en ${monthName(m)}.</div>`}</section>
   <section class="panel"><h2 class="pmh">${pmIco("table-2")}Trabajos que entraron en ${monthName(m)} <span class="note">${r.nuevos.length}</span></h2>${r.nuevos.length ? `<div class="tw admtw" style="box-shadow:none"><table><thead><tr><th>ID</th><th>Trabajo</th><th>Proceso</th><th>Estado</th><th>Camino</th><th>Proveedor</th><th>Locales</th><th>Factura</th></tr></thead><tbody>${r.nuevos.map(row).join("")}</tbody></table></div>` : `<div class="empty">No entraron trabajos en ${monthName(m)}.</div>`}</section>
   ${r.entregados.length || r.pagados.length ? `<section class="panel"><h2 class="pmh">${pmIco("badge-check")}Entregados y pagados en ${monthName(m)}</h2><div class="list">${[...new Set([...r.entregados, ...r.pagados])].map(j => `<div class="row arow ago" data-ago="adm:${j.id}" role="button" tabindex="0"><span class="aico" style="--c:#22c55e">${icon("badge-check")}</span><div class="grow"><div class="t">${esc(j.title)}</div><div class="m">${esc(j.code || "")}${r.entregados.includes(j) ? ` · entregado${j.fEnt ? " el " + dm(j.fEnt) : ""}${j.fComp && j.fEnt ? (j.fEnt <= j.fComp ? " (a tiempo)" : ` (${admDays(j.fComp, j.fEnt)} días tarde)`) : ""}` : ""}${r.pagados.includes(j) ? ` · pagado el ${dm(j.fPago)}` : ""}${j.prov ? " · " + esc(j.prov) : ""}</div></div></div>`).join("")}</div></section>` : ""}
@@ -21241,7 +21449,7 @@ function admInfPdf(m){
 document.addEventListener("click", e => { const b = e.target.closest("[data-admtabm]"); if (!b || !viewer || !admSees()) return; admUI.month = b.dataset.admtabm; admUI.all = false; admUI.carry = false; admUI.st = "Todos"; admUI.q = ""; admUI.form = null; page = "admtab"; render(); window.scrollTo(0, 0); });
 document.addEventListener("click", e => {
   if (!viewer || !admSees()) return;
-  if (e.target.closest("[data-adminfxls]")){ admDownload(xlsxBlob(admInfSheets(admUI.infMonth)), `Informe_Administracion_${admUI.infMonth}.xlsx`); return; }
+  if (e.target.closest("[data-adminfxls]")){ admDownload(xlsxBlob([...admInfSheets(admUI.infMonth), ...(ADM_FACT.some(x => x.month === admUI.infMonth) ? admFactSheets(admUI.infMonth) : [])]), `Informe_Administracion_${admUI.infMonth}.xlsx`); return; }
   if (e.target.closest("[data-adminfpdf]")) admInfPdf(admUI.infMonth);
 });
 // v401 · Una sola vez (en la app de Admin total): las fichas de las 4 personas del área (con el rol Administración, para darles
@@ -22022,7 +22230,7 @@ const IFL_DEF = [ // la lista de arranque (pedido de Admin total, noviembre 2026
 ];
 let INFLU_PLAN = JSON.parse(JSON.stringify(IFL_DEF)), INFLU_MARKS = [], META_INFLU = {};
 let iflUI = { open:null, more:new Set() };
-const iflCan = () => ["Admin total", "Admin", "CM"].includes(viewer?.role);
+const iflCan = () => ["Admin total", "Admin", "CM", "Administración"].includes(viewer?.role); // v460: Administración de Marketing también la ve (solo para ver: marcar y verificar siguen siendo de CM y Admin total)
 const iflCanMark = () => ["Admin total", "CM"].includes(viewer?.role);
 const iflCanVer = () => viewer?.role === "Admin total";
 const iflU = u => String(u || "").trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").toLowerCase();
@@ -22201,7 +22409,7 @@ function iflCard(r, past, i){
       <span class="chips">${iflCanMark() && MONTH <= CURRENT_MONTH ? `<button type="button" class="btn sm" data-ifladd="${esc(x.id)}" title="Sumar algo que subió y la app no tomó sola (aunque las casillas estén llenas)">${icon("plus")} Agregar</button>` : ""}${iflCanVer() && r.pend ? `<button type="button" class="btn sm" data-iflverall="${esc(x.id)}">${icon("check-check")} Verificar ${r.pend === 1 ? "la subida" : `las ${r.pend}`}</button>` : ""}${iflCanVer() ? `<button type="button" class="btn sm ib" data-iflpe="${esc(x.id)}" aria-label="Editar a ${esc(x.name)}" title="Editar">${icon("pencil")}</button>` : ""}</span></footer></article>`;
 }
 function pInflu(){
-  if (!iflCan()) return `<div class="panel empty">${icon("lock")} Influencers lo ven CM, Admin total y Admin.</div>`;
+  if (!iflCan()) return `<div class="panel empty">${icon("lock")} Influencers lo ven CM, Admin total, Admin y Administración de Marketing.</div>`;
   const past = MONTH < CURRENT_MONTH, R = iflRows(), tot = R.reduce((a, r) => a + r.tot, 0), up = R.reduce((a, r) => a + r.up, 0);
   const ver = R.reduce((a, r) => a + r.ver, 0), pend = R.reduce((a, r) => a + r.pend, 0), eng = R.reduce((a, r) => a + r.likes + r.comments, 0), views = R.reduce((a, r) => a + r.views, 0), reachT = R.reduce((a, r) => a + r.reach, 0);
   const upd = META_INFLU?.updated, err = META_INFLU?.error && (!upd || String(META_INFLU.errorAt || "") > upd) ? META_INFLU.error : "";
@@ -22282,7 +22490,7 @@ function iflPlanModal(id){
       <div class="chips"><button type="submit" class="btn primary">${icon("check")} Guardar</button><button type="button" class="btn" data-iflclose>Cancelar</button>${x ? `<button type="button" class="btn danger" data-iflrm="${esc(x.id)}">${icon("trash-2")} Sacar de la lista</button>` : ""}</div></form></div>`;
 }
 async function iflKeep(){
-  if (iflKeep.busy || !enterApp.done || !iflCan() || window.RMH?.previewing || !window.RMH?.integ || iflKeep.off || storyKeep.off || /^(localhost|127\.)/.test(location.hostname)) return;
+  if (iflKeep.busy || !enterApp.done || !["Admin total", "Admin", "CM"].includes(viewer?.role) || window.RMH?.previewing || !window.RMH?.integ || iflKeep.off || storyKeep.off || /^(localhost|127\.)/.test(location.hostname)) return;
   if (Date.now() - (iflKeep.t || 0) < 5 * 60e3) return; iflKeep.t = Date.now();
   const fail = iflKeep.fail || (iflKeep.fail = new Set()), want = [], seen = new Set();
   for (const m of [CURRENT_MONTH, prevMonth(CURRENT_MONTH)]) iflList(m).forEach(x => iflDeliv(x, m).forEach(d => { const k = iflImgKey(d);
@@ -22442,7 +22650,7 @@ function iflPdf(){
     <script>setTimeout(function(){ window.print(); }, 500);<\/script></body></html>`);
   w.document.close();
 }
-const PAGES = { solped:pPedCom, compnac:pCompNac, influencers:pInflu, admpanel:pAdmPanel, admtab:pAdmTab, admev:pAdmEv, admfotos:pAdmFotos, adminf:pAdmInf, resumen:pResumen, seguimiento:pSeguimiento, videohub:pVideoHub, borradoresdg:() => pBorradores("Diseño"), borradorescm:() => pBorradores("CM"), copys:pCopys, cronograma:pCronograma, oficina:pOficina, tvpant:pTvPant, tvjunto:pTvJunto, tvconf:pTvConf, postext:pPlanTxt, pedcom:pPedCom, gcm:pGestCM, calact:pCalAct, contenidos:pContenidos, escraches:pEscraches, bienvenida:pBienvenida, ideas:pIdeas, inbox:pInbox, reclamos:pReclamos, noticias:pNoticias, comercial:pComercial, tendg:() => pTend("dg"), tencm:() => pTend("cm"), paneldg:() => pPanel("dg"), panelcm:() => pPanel("cm"), caldg:pCalDG, calcm:pPlan, web:pPedidos, pantallas:pPedidos, sabados:pSabados, caldiseno:pCalDiseno, cartel:pPedidos, calcartel:pMateriales, historialcm:pHistorialCM, gestioncm:pGestionCM, avisos:pAvisos, aviso:pAviso, prompts:pPrompts, guia:pGuia, archivos:pArchivos, encuestas:pEncuestas, planmes:pPlanMes, notas:pNotas, mensajes:pMensajes, sugerencias:pSugerencias, tvimpacto:pTVImpacto, tvredes:pTVRedes, dashboard:pDashboard, staff:pStaff, perfil:pPerfil, cumples:pCumples, inicio:pInicio, alertas:pAlertas, calendario:pCalendario, calhistoria:pCalHistoria, calcanales:pCalCanales, cargadiseno:() => pCarga("Diseño"), cargacm:() => pCarga("CM"), plan:pPlan, pedidos:pPedidos, tv:pTV, historial:pHistorial, pauta:pPauta, redes:pRedes, reportes:pReportes, usuarios:pUsuarios, config:pConfig };
+const PAGES = { solped:pPedCom, compnac:pCompNac, influencers:pInflu, admpanel:pAdmPanel, admtab:pAdmTab, admev:pAdmEv, admfotos:pAdmFotos, admfact:pAdmFact, adminf:pAdmInf, resumen:pResumen, seguimiento:pSeguimiento, videohub:pVideoHub, borradoresdg:() => pBorradores("Diseño"), borradorescm:() => pBorradores("CM"), copys:pCopys, cronograma:pCronograma, oficina:pOficina, tvpant:pTvPant, tvjunto:pTvJunto, tvconf:pTvConf, postext:pPlanTxt, pedcom:pPedCom, gcm:pGestCM, calact:pCalAct, contenidos:pContenidos, escraches:pEscraches, bienvenida:pBienvenida, ideas:pIdeas, inbox:pInbox, reclamos:pReclamos, noticias:pNoticias, comercial:pComercial, tendg:() => pTend("dg"), tencm:() => pTend("cm"), paneldg:() => pPanel("dg"), panelcm:() => pPanel("cm"), caldg:pCalDG, calcm:pPlan, web:pPedidos, pantallas:pPedidos, sabados:pSabados, caldiseno:pCalDiseno, cartel:pPedidos, calcartel:pMateriales, historialcm:pHistorialCM, gestioncm:pGestionCM, avisos:pAvisos, aviso:pAviso, prompts:pPrompts, guia:pGuia, archivos:pArchivos, encuestas:pEncuestas, planmes:pPlanMes, notas:pNotas, mensajes:pMensajes, sugerencias:pSugerencias, tvimpacto:pTVImpacto, tvredes:pTVRedes, dashboard:pDashboard, staff:pStaff, perfil:pPerfil, cumples:pCumples, inicio:pInicio, alertas:pAlertas, calendario:pCalendario, calhistoria:pCalHistoria, calcanales:pCalCanales, cargadiseno:() => pCarga("Diseño"), cargacm:() => pCarga("CM"), plan:pPlan, pedidos:pPedidos, tv:pTV, historial:pHistorial, pauta:pPauta, redes:pRedes, reportes:pReportes, usuarios:pUsuarios, config:pConfig };
 
 /* ---------- render ---------- */
 // Barra de pestañas abajo (celular), como en cualquier app: lo que más usa cada rol + “Más” para el menú completo.
@@ -23829,7 +24037,8 @@ function render(){
   if (render.prevPage && page !== render.prevPage) lpFull = null;
   if (render.prevPage === "admtab" && page !== "admtab") admUI.form = null; // v401: al salir del tablero se cierra el trabajo abierto
   if (render.prevPage === "admev" && page !== "admev"){ admUI.ev = null; admUI.evForm = null; admUI.evItem = null; admUI.evPick = null; admUI.evBack = null; }
-  if (render.prevPage === "solped" && page !== "solped" && admUI.evForm?.from === "solped") admUI.evForm = null; // v432
+  if (render.prevPage === "solped" && page !== "solped" && admUI.evForm?.from === "solped") admUI.evForm = null;
+  if (render.prevPage === "admfact" && page !== "admfact") admUI.factForm = null; // v460 // v432
   if ((render.prevPage === "pedcom" || render.prevPage === "solped") && page !== render.prevPage){ pcUI.form = null; pcUI.open = null; pcUI.view = "tabla"; } // Pedidos Comercial: al salir se cierra el pedido abierto y se vuelve a entrar por la tabla
   if (render.prevPage && page !== render.prevPage){ if (!render.goingBack){ navHist.push(render.prevPage); if (navHist.length > 30) navHist.shift(); } if (jobUI.ficha && jobUI.ficha === render.prevFicha) jobUI.ficha = null; if (jobUI.form && jobUI.form === render.prevForm) jobUI.form = null; }
   if (page === "seguimiento" && render.prevPage !== "seguimiento"){ segUI.acc = false; segUI.fx = "open"; } // v375: al entrar al panel, “Quién lo ve” cerrado (lo demás queda donde estaba) · v380: con animación de entrada
@@ -23861,7 +24070,7 @@ function render(){
   const demo = window.RMH?.previewing ? `<div class="panel demo">${icon("info")}<div><b>Vista previa como ${esc(viewer.name)}.</b> <span>Lo que cambies acá no se guarda. Volvé a tu usuario en “ver como” (abajo a la izquierda).</span></div></div>` : "";
   const i = MONTHS_APP.findIndex(m => m.v === MONTH);
   const est = isClosed() ? (isLocked() ? pill("🔒 Cerrado", "#334155") : pill(`🔓 ${monthOpenN()} sin terminar`, "#0e7490")) : isFuture() ? pill("En planificación", "#d946ef") : "";
-  const bar = ["compnac","admpanel","admtab","admev","admfotos","adminf","seguimiento","resumen","videohub","borradoresdg","borradorescm","copys","oficina","cronograma","tvpant","tvjunto","tvconf","gcm","calact","usuarios","config","tv","perfil","staff","tvredes","tvimpacto","sugerencias","mensajes","inbox","noticias","notas","prompts","guia","avisos","tendg","tencm","ideas"].includes(page) || ((page === "pedcom" || page === "solped") && (pcUI.form || pcUI.open || pcUI.view !== "calendario")) ? "" : `<div class="monthbar"><div class="mb-c"><b>${monthLabel(MONTH)}</b>${est}</div><div class="mb-n"><button class="btn" data-month="-1" ${i === 0 ? "disabled" : ""}>‹ Anterior</button><button class="btn" data-month="1" ${i === MONTHS_APP.length-1 ? "disabled" : ""}>Siguiente ›</button></div></div>`;
+  const bar = ["compnac","admpanel","admtab","admev","admfotos","admfact","adminf","seguimiento","resumen","videohub","borradoresdg","borradorescm","copys","oficina","cronograma","tvpant","tvjunto","tvconf","gcm","calact","usuarios","config","tv","perfil","staff","tvredes","tvimpacto","sugerencias","mensajes","inbox","noticias","notas","prompts","guia","avisos","tendg","tencm","ideas"].includes(page) || ((page === "pedcom" || page === "solped") && (pcUI.form || pcUI.open || pcUI.view !== "calendario")) ? "" : `<div class="monthbar"><div class="mb-c"><b>${monthLabel(MONTH)}</b>${est}</div><div class="mb-n"><button class="btn" data-month="-1" ${i === 0 ? "disabled" : ""}>‹ Anterior</button><button class="btn" data-month="1" ${i === MONTHS_APP.length-1 ? "disabled" : ""}>Siguiente ›</button></div></div>`;
   const viewKey = [page, MONTH, viewer.id, calCM, reportTab, redesBrand, brandFilter, jobUI.view, cmUI.tview, cartUI.view, soloYo].join("|");
   if (animate0(page)) { jobUI.owner = "Todos"; jobUI.q = ""; if (!stagesOf(jobArea()).includes(jobUI.status)) jobUI.status = jobUI.status === "Todos" ? "Todos" : "Activos"; }
   const animate = viewKey !== render.lastKey; render.lastKey = viewKey; if (animate) render.visit = (render.visit || 0) + 1;
