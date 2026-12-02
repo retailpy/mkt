@@ -4677,7 +4677,11 @@ html.reshow .main{padding:22px clamp(36px,5vw,110px)!important;max-width:none!im
 html.reshow .reexec{max-width:none;margin:0 auto}
 /* v457 · TV Impacto: las páginas Resumen e Impacto del Resumen ejecutivo en la TV (sin botones; se achica para entrar entera) */
 .retvbox{position:relative;width:100%;overflow:hidden;flex:none}.retvbox > .retv{position:absolute;top:0;left:0;width:1760px;max-width:none;-webkit-transform-origin:0 0;transform-origin:0 0}
-.retv{gap:14px}.retv .btn,.retv .resh-act,.retv .refoot,.retv .reday{display:none!important}.retv a,.retv button{pointer-events:none}
+.retv{gap:14px}
+.retv.fill > .repage{flex:1;min-height:0;display:flex;flex-direction:column}
+.retv.fill .re-p1 > .rep1g{flex:1;min-height:0;align-items:stretch}.retv.fill .rep1l > .rewk{flex:1;min-height:0}.retv.fill .rewk > .rewkt{flex:1;display:flex;flex-direction:column}.retv.fill .rewkt > .rewkr:not(.rewkth){flex:1}
+.retv.fill .rep1r{display:flex;flex-direction:column}.retv.fill .rep1r > .retopb{flex:1;grid-auto-rows:1fr}.retv.fill .retopbb{justify-content:center}
+.retv.fill .re-pb > .rebrands{flex:1;min-height:0;align-items:stretch}.retv.fill .rebrand > .rebarw{flex:1;min-height:0;display:flex;flex-direction:column}.retv.fill .rebarw > .rebars{flex:1;height:auto;min-height:80px}.retv .btn,.retv .resh-act,.retv .refoot,.retv .reday{display:none!important}.retv a,.retv button{pointer-events:none}
 .retvh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.retvh h1{margin:0;font-size:26px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.retvh .rewarn{font-size:13px}
 .retvh .retvpg{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:6px 14px;border-radius:99px;background:var(--racbg);color:var(--racs);border:1px solid var(--racln)}.retvh .retvpg svg{width:18px;height:18px}
 /* En la TV siempre el armado de compu (columnas), aunque el televisor diga que mide 960 px: después reTvFit lo achica para que entre */
@@ -6395,7 +6399,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v462";
+const APP_VER = "v463";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7673,13 +7677,18 @@ function reTvSlide(sl){ const k = sl.t + "|" + sl.pg, c = reTvCache[k];
 // distinto: la hoja quedaba chiquita y todo encimado arriba. Las medidas (offsetHeight, offsetTop) no dependen de la escala.
 const RE_TV_W = 1760;
 const reAbsTop = e => { let t = 0; while (e){ t += e.offsetTop; e = e.offsetParent; } return t; };
+// v463 · Sin espacio negro abajo: si a lo ancho la hoja entra y sobra alto, se estira hasta abajo (clase .fill): crecen las filas de
+// “Lo que publicamos”, los cuadros de cada súper y las barras de Impacto. Si ni así entra, se achica para que entre entera.
 function reTvFit(){ const box = document.querySelector("#impStage .retvbox, #tvStage .retvbox"), el = box?.querySelector(".retv"); if (!box || !el) return;
-  el.style.transform = el.style.webkitTransform = ""; el.style.zoom = "";
+  el.style.transform = el.style.webkitTransform = ""; el.style.zoom = ""; el.style.height = ""; el.classList.remove("fill");
   const H0 = el.offsetHeight, bw = box.clientWidth, bh = Math.max(160, innerHeight - (reAbsTop(box) - scrollY) - 8);
   if (!H0 || !bw) return;
-  const k = Math.min(bw / RE_TV_W, bh / H0, 1.4);
+  let k = Math.min(bw / RE_TV_W, 1.4), H = H0;
+  if (H0 * k <= bh){ H = Math.floor(bh / k); el.classList.add("fill"); el.style.height = H + "px";
+    if (el.scrollHeight > H + 14){ el.classList.remove("fill"); el.style.height = ""; H = H0; k = Math.min(k, bh / H0); } }
+  else k = bh / H0;
   el.style.transform = el.style.webkitTransform = `scale(${k.toFixed(4)})`;
-  el.style.left = Math.max(0, Math.round((bw - RE_TV_W * k) / 2)) + "px"; box.style.height = Math.ceil(H0 * k) + "px"; box.dataset.k = k.toFixed(3); }
+  el.style.left = Math.max(0, Math.round((bw - RE_TV_W * k) / 2)) + "px"; box.style.height = Math.ceil(H * k) + "px"; box.dataset.k = k.toFixed(3); box.dataset.fill = el.classList.contains("fill") ? "1" : "0"; }
 document.addEventListener("load", e => { if ((page === "tvimpacto" || page === "tvredes") && e.target?.tagName === "IMG" && e.target.closest?.(".retv")){ clearTimeout(reTvFit.t); reTvFit.t = setTimeout(reTvFit, 150); } }, true);
 addEventListener("resize", () => { if (page === "tvimpacto" || page === "tvredes") reTvFit(); });
 function impStop(){ clearTimeout(imp.t); imp.t = null; }
