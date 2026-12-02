@@ -5730,7 +5730,7 @@ const ROLE_DEFAULTS = {
   "Revisor": ["inbox"],
   "Comercial": ["dashboard","pedcom"], // v423
   "TV": ["tvpant"],
-  "Administración": ["dashboard","inicio","planmes","mensajes","comercial","notas","redes"], // v421: lo general, su área (siempre), la Solicitud de pedidos (siempre) e Informe Redes; sin Informe mensual, Pauta Meta Ads, Recursos ni Equipo
+  "Administración": ["dashboard","inicio","planmes","mensajes","comercial","notas","redes","reportes"], // v464: + el Informe mensual, solo la parte de Redes sociales // v421: lo general, su área (siempre), la Solicitud de pedidos (siempre) e Informe Redes; sin Informe mensual, Pauta Meta Ads, Recursos ni Equipo
 };
 const PEOPLE = [
   { id:"alyssa", username:"Alesme", workPhone:"+595 21 618 1001", phone:"+595 981 111 222", mainBrand:"Varias", skills:["Planificación estratégica","Gestión de equipos","Análisis de datos"], birthday:"11-08", brandsHandled:["Superseis","Stock","Delimarket"], quote:"Mi idea es cambiar las cosas", name:"Alyssa Lesme", cargo:"Jefa de Marketing", email:"alyssa.lesme@empresa.com.py", role:"Admin total", brands:null, last:"hoy 08:12" },
@@ -5745,7 +5745,8 @@ const PEOPLE = [
 PEOPLE.forEach(p => { p.perms = new Set(p.perms || ROLE_DEFAULTS[p.role]); p.active = true; p.mustChange = false; if (p.role !== "Diseñador" && p.perms.has("pedidos")) { p.perms.add("gestioncm"); p.perms.add("historialcm"); } if (p.perms.has("calendario")) p.perms.add("caldiseno"); upgradePerms(p); });
 // Secciones que se agregaron después: quien ya veía la sección de origen, ve también la nueva (una sola vez;
 // después cada permiso se prende o apaga por separado en Usuarios y permisos).
-function upgradePerms(p){ const v = p.permsV || 1; if (v >= 11) return;
+function upgradePerms(p){ const v = p.permsV || 1; if (v >= 12) return;
+  if (v >= 11){ if (p.role === "Administración") p.perms.add("reportes"); p.permsV = 12; return; } // v464: Administración ve el Informe mensual (solo Redes sociales). Una sola vez.
   if (v < 10){
   if (v < 9){
   if (v < 6) [[2,"pedidos","cargadiseno"],[2,"gestioncm","cargacm"],[2,"calendario","calhistoria"],[3,"calendario","calcanales"],[4,"pedidos","cartel"],[4,"caldiseno","calcartel"],[5,"cartel","web"],[6,"cartel","pantallas"]].forEach(([ver, from, to]) => { if (v < ver && p.perms.has(from)) p.perms.add(to); });
@@ -5758,7 +5759,7 @@ function upgradePerms(p){ const v = p.permsV || 1; if (v >= 11) return;
   if (p.perms.has("inbox")) p.perms.add("escraches"); }
   // v11 (v421): Administración ve lo general, su área, la Solicitud de pedidos e Informe Redes (sin Informe mensual, Pauta, Recursos ni Equipo). Una sola vez.
   if (p.role === "Administración") p.perms = new Set(ROLE_DEFAULTS["Administración"]);
-  p.permsV = 11; }
+  p.permsV = 12; }
 let DESIGNERS = [];
 const ROLES = ["Admin total","Admin","Diseñador","CM","Administración","Revisor","Comercial","TV"]; // v401: Administración (Administración de Marketing)
 // Revisor: el usuario de la revisión de Meta. Solo Mensajes de las cuentas (DM, comentarios y menciones, y contestar),
@@ -6399,7 +6400,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v464";
+const APP_VER = "v465";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7576,7 +7577,7 @@ const impMonths = () => { const m0 = impMonth(), m1 = prevMonth(m0); return [m0,
 // v298: la TV 3 no pasa publicaciones (ni “Lo mejor de cada marca” ni el Top 10): solo la portada, los avisos y las campañas.
 // El Top 10 de cada marca sigue armado abajo: para volver a mostrarlo, IMP_POSTS = true.
 let IMP_POSTS = false;
-// v464 · En las TV, el tiempo de cada pantalla (y su barrita) corre recién cuando cargaron todas sus imágenes, así se ve toda la
+// v465 · En las TV, el tiempo de cada pantalla (y su barrita) corre recién cuando cargaron todas sus imágenes, así se ve toda la
 // info. Si alguna tarda mucho o falla, a los 25 s arranca igual (para que el televisor no se quede trabado en una pantalla).
 const TV_IMG_MAX = 25000;
 function tvWhenImgs(root, cb){ const imgs = [...(root?.querySelectorAll("img") || [])].filter(i => !i.complete && i.getClientRects().length);
@@ -7671,10 +7672,10 @@ function impShow(n){
   st.closest(".tvredes")?.classList.toggle("cvon", !!(sl[imp.i].cover || sl[imp.i].full));
   document.querySelectorAll("[data-impgo]").forEach((d, k) => d.classList.toggle("on", k === imp.i));
   impFit(); tviFit(); reTvFit(); setTimeout(reTvFit, 400); // v457: las imágenes del resumen pueden tardar
-  tvBarSet(document.getElementById("impBar"), impSecs(), false); // v464: la barrita espera a que carguen las imágenes (impLoop)
+  tvBarSet(document.getElementById("impBar"), impSecs(), false); // v465: la barrita espera a que carguen las imágenes (impLoop)
 }
 const impSecs = () => impSlides()[imp.i]?.re ? RE_TV_SECS : IMP_SECS;
-function impLoop(){ clearTimeout(imp.t); imp.t = null; imp.w?.(); // v457: cada pantalla con su tiempo · v464: desde que cargaron las imágenes
+function impLoop(){ clearTimeout(imp.t); imp.t = null; imp.w?.(); // v457: cada pantalla con su tiempo · v465: desde que cargaron las imágenes
   imp.w = tvWhenImgs(document.getElementById("impStage"), () => { imp.w = null; tvBarSet(document.getElementById("impBar"), impSecs(), !imp.paused);
     imp.t = setTimeout(() => { imp.t = null;
       if (!imp.paused && page === "tvimpacto" && impSlides().length > 1 && !tvAllEdge(1, imp.i, impSlides().length)) impShow(imp.i + 1);
@@ -7843,7 +7844,7 @@ function tvShow(n){
   if (slides[tv.i].re){ reTvFit(); setTimeout(reTvFit, 400); } // v462
 }
 const tvSecs = () => tvSlides()[tv.i]?.re ? RE_TV_SECS : TV_SECS; // v462: las del resumen, más tiempo
-function tvStart(){ clearTimeout(tv.timer); tv.timer = null; tv.w?.(); // v464: el tiempo corre desde que cargaron las imágenes
+function tvStart(){ clearTimeout(tv.timer); tv.timer = null; tv.w?.(); // v465: el tiempo corre desde que cargaron las imágenes
   tv.w = tvWhenImgs(document.getElementById("tvStage"), () => { tv.w = null; tvBarSet(document.querySelector("#tvStage .tvtimer i"), tvSecs(), !tv.paused);
     tv.timer = setTimeout(() => { tv.timer = null;
       if (!tv.paused && page === "tvredes" && !tvAllEdge(1, tv.i, tvSlides().length)) tvShow(tv.i + 1);
@@ -8428,7 +8429,7 @@ const canMember = key => ONLY_AT.includes(key) || ONLY_ADMINS.includes(key) ? fa
   : key === "tendg" ? can("paneldg") : key === "tencm" || key === "noticias" ? can("panelcm") : key === "caldg" ? ["pedidos","cartel","web","pantallas"].some(k => can(k)) : key === "calcm" ? can("plan") : key === "gcm" || key === "calact" ? CM_GEST.some(k => can(k))
   : key === "paneldg" ? PANEL_DG_KEYS.some(k => can(k)) : key === "panelcm" ? PANEL_CM_KEYS.some(k => can(k)) : viewer.perms.has(key);
 const GONE_KEYS = ["planmes","copys"]; // v424: Planificación del mes y Generador de copy se sacaron de la app (pedido de Admin total; lo guardado en la base queda)
-const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
+const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
 const myGroups = () => viewer.brands || GROUPS;
 const seesBrand = b => myGroups().includes(groupOf(b));
 const myBrands = () => Object.keys(BRANDS).filter(seesBrand);
@@ -13011,12 +13012,12 @@ function tvTeamShow(n){
   st.innerHTML = tvTeamSlide(sls[tvTeam.i]);
   document.querySelector(".tvpage")?.classList.toggle("twon", !!(sls[tvTeam.i].week || sls[tvTeam.i].months || sls[tvTeam.i].info === "camp")); // v272: en las semanas (y el calendario), títulos de arriba chicos
   document.querySelector(".tvpage")?.classList.toggle("cvon", !!(sls[tvTeam.i].cover || sls[tvTeam.i].full)); // v287: el aviso también, en la pantalla entera // v278: la portada trae su propia hora, clima y logos
-  tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, false); // v464: la barrita espera a que carguen las imágenes (tvTeamLoop)
+  tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, false); // v465: la barrita espera a que carguen las imágenes (tvTeamLoop)
   tvFit(); tviFit();
   if (!viewer.motion === "off") st.querySelectorAll("[data-count]").forEach(el => { const to = +el.dataset.count, t0 = performance.now();
     const step = now => { const q = Math.min(1, (now - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
 }
-function tvTeamLoop(){ clearTimeout(tvTeam.slideT); tvTeam.slideT = null; tvTeam.w?.(); // v464: el tiempo corre desde que cargaron las imágenes
+function tvTeamLoop(){ clearTimeout(tvTeam.slideT); tvTeam.slideT = null; tvTeam.w?.(); // v465: el tiempo corre desde que cargaron las imágenes
   tvTeam.w = tvWhenImgs(document.getElementById("ttStage"), () => { tvTeam.w = null; tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, !tvTeam.paused);
     tvTeam.slideT = setTimeout(() => { tvTeam.slideT = null;
       if (!tvTeam.paused && page === "tv" && !tvAllEdge(1, tvTeam.i, tvTeamSlides().length)) tvTeamShow(tvTeam.i + 1);
@@ -14199,7 +14200,7 @@ function xlsxBlob(sheets){
 const cellVal = t => { t = t.replace(/\s+/g, " ").trim(); const m = t.match(/^([+−-]?)(\d{1,3}(?:\.\d{3})*)$/); return m ? (m[1] === "−" || m[1] === "-" ? -1 : 1) * Number(m[2].replace(/\./g, "")) : t; };
 function reportSheets(cur){
   const a = monthData(), sh = [];
-  if (a.secs.length) sh.push({ name:"Análisis", rows:[[{ v:`Análisis del mes · ${monthLabel(MONTH)}`, s:1 }], [],
+  if (a.secs.length && !isAdmRole()) sh.push({ name:"Análisis", rows:[[{ v:`Análisis del mes · ${monthLabel(MONTH)}`, s:1 }], [],
     ...a.secs.flatMap(x => [[{ v:x.h, s:1 }], ...x.s.map(p => [{ v:plain(p.join(" ")), s:2 }]), []]),
     ...(a.sum ? [[{ v:"En resumen", s:1 }], [{ v:plain(a.sum), s:2 }], []] : []),
     ...(a.tips.length ? [[{ v:"Para tener en cuenta", s:1 }], ...a.tips.map(t => [{ v:"• " + plain(t), s:2 }])] : [])] });
@@ -14240,10 +14241,11 @@ function downloadReport(k, kind){
   toast(`Listo: se descargó “${name}.xlsx”.`);
 }
 const repTitle = t => t.title || "Informe de " + t.l;
-const repTabOk = t => can(t.perm) && (!t.roles || t.roles.includes(viewer.role)); // v312: el Informe Comercial, solo Admin total y Admin
+const repTabOk = t => can(t.perm) && (!t.roles || t.roles.includes(viewer.role)) && (!isAdmRole() || t.k === "redes"); // v312: el Informe Comercial, solo Admin total y Admin · v464: Administración, solo Redes sociales
 function pReportes(){
-  const tabs = REPORT_TABS.filter(repTabOk);
+  const tabs = REPORT_TABS.filter(repTabOk), admR = isAdmRole(); // v464: Administración entra directo al de Redes sociales (sin el análisis del equipo)
   if (reportTab && !tabs.find(t => t.k === reportTab)) reportTab = ""; // v316: "" = ningún informe abierto (se ven las tarjetas)
+  if (admR && !reportTab && tabs.some(t => t.k === "redes")) reportTab = "redes";
   const estado = isClosed() ? "🔒 Mes cerrado · datos fijos" : isFuture() ? "En planificación" : `En curso · cierra el ${lastDay(MONTH)}/${MONTH.slice(5)}`;
   const body = { equipo:repEquipo, diseno:repDiseno, cm:repCM, analisis:repAnalisis, comercial:repComercial, redes:() => (repTabOk(REPORT_TABS.find(t => t.k === "comercial")) ? `<div class="chips comgo"><button class="btn" data-rtab="comercial">${icon("badge-percent")} Informe Comercial</button><span class="note">las publicaciones marcadas como Activación Comercial, con su alcance, para mandar en PDF</span></div>` : "") + repAlcance() + lastPostsPanel(IG_MAIN) + repHistorias() + (can("pauta") ? `<h2 style="margin:8px 0 -8px" class="pmh">${pmIco("megaphone")}Pauta en Meta Ads</h2>` + repPauta() : "") }[reportTab];
   const cur = tabs.find(t => t.k === reportTab);
@@ -14256,9 +14258,9 @@ function pReportes(){
   ${reportTab ? "" : `<h2 style="margin:0 0 -10px" class="pmh repdlh">${pmIco("download")}Informes</h2>
   <div class="replist">${tabs.map(t => `<article class="panel repcard ${reportTab === t.k ? "on" : ""}"><header><span class="ric">${icon(t.ic)}</span><div><h3>${repTitle(t)}</h3><span class="note">${monthLabel(MONTH)}</span></div></header><p>${t.d}</p>
     <div class="chips"><button class="btn ${reportTab === t.k ? "primary" : ""}" data-rtab="${t.k}">${icon("eye")} ${reportTab === t.k ? "Viendo" : "Ver"}</button><button class="btn" data-dl="${t.k}|xlsx">${icon("download")} Excel</button><button class="btn" data-dl="${t.k}|pdf">${icon("download")} PDF</button></div></article>`).join("")}</div>`}
-  ${cur ? `<div class="head"><h2 style="margin:0" class="pmh">${pmIco(cur.ic)}${repTitle(cur)} · ${monthLabel(MONTH)}</h2><div class="chips"><button class="btn" data-repback>${icon("arrow-left")} Volver a los informes</button><button class="btn primary" data-dl="${cur.k}|xlsx">${icon("download")} Descargar Excel</button><button class="btn" data-dl="${cur.k}|pdf">${icon("download")} Descargar PDF</button></div></div>` : ""}
+  ${cur ? `<div class="head"><h2 style="margin:0" class="pmh">${pmIco(cur.ic)}${repTitle(cur)} · ${monthLabel(MONTH)}</h2><div class="chips">${admR ? "" : `<button class="btn" data-repback>${icon("arrow-left")} Volver a los informes</button>`}<button class="btn primary" data-dl="${cur.k}|xlsx">${icon("download")} Descargar Excel</button><button class="btn" data-dl="${cur.k}|pdf">${icon("download")} Descargar PDF</button></div></div>` : ""}
   ${cur ? `<div class="repbody" id="repBody">${body()}</div>` : tabs.length ? "" : `<div class="panel"><div class="empty">No tenés informes habilitados.</div></div>`}
-  ${!reportTab ? monthAnalysis() : ["analisis", "comercial"].includes(reportTab) ? "" : `<div class="printonly">${monthAnalysis()}</div>`}
+  ${admR ? "" : !reportTab ? monthAnalysis() : ["analisis", "comercial"].includes(reportTab) ? "" : `<div class="printonly">${monthAnalysis()}</div>`}
   <p class="note repfoot">Cada informe se descarga por separado, con el análisis del mes incluido: en Excel (una hoja por cada tabla) o en PDF listo para mandar (se abre la ventana de imprimir: elegí “Guardar como PDF”). Cada persona descarga solo lo que tiene permitido ver.</p></div>`;
 }
 // ----- Dar acceso al equipo (solo Admin total): una contraseña provisoria para cada persona que todavía no entró -----
@@ -24064,7 +24066,7 @@ function backTo(){
   const home = can("inicio") ? "inicio" : isComercial() ? "pedcom" : "dashboard", pk = panelOf(page);
   if (page === home) return null;
   // v373: con un informe abierto, Volver lleva a las tarjetas del Informe mensual (antes iba a Inicio).
-  if (page === "reportes" && reportTab && reportTab !== "analisis") return { k:"reportes", t:"Informe mensual", rep:true };
+  if (page === "reportes" && reportTab && reportTab !== "analisis" && !isAdmRole()) return { k:"reportes", t:"Informe mensual", rep:true }; // v464: Administración solo tiene el de Redes (Volver no lleva a las tarjetas)
   // v402: dentro de Administración de Marketing (Tablero, Eventos, Informe; y Solicitud de pedidos para el rol Administración), Volver = su Panel de Trabajo.
   if ((ADM_KEYS.includes(page) && page !== "admpanel") || (page === "solped" && isAdmRole() && !pcUI.form && !pcUI.open)) return { k:"admpanel", t:"Panel de Trabajo Administración" };
   // Secciones principales del menú (Panel de Trabajo, Planificación, Carga, Tendencias, Dashboard…): Volver = Inicio.
