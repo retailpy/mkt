@@ -5487,6 +5487,19 @@ html.light .nav-group.pcgrp > .nav-label{color:#92400e;background:linear-gradien
 .admsap.on{border-color:rgba(34,197,94,.6);color:#4ade80;background:rgba(34,197,94,.12)}html.light .admsap.on{color:#15803d}
 .admsapf{border:1px solid var(--line,rgba(148,163,184,.3));border-radius:12px;padding:8px 12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}.admsapf legend{font-size:13px;color:var(--muted);padding:0 4px}
 .admhab{border-color:rgba(245,158,11,.4)}
+/* v466: Facturas con miniatura, lectura automática, detalle y copia en Drive */
+.admfthc{width:56px}.admfth{display:grid;place-items:center;width:44px;height:56px;border-radius:8px;border:1px solid var(--line,rgba(148,163,184,.3));background:#fff;overflow:hidden;padding:0;cursor:pointer;color:#64748b}.admfth img{width:100%;height:100%;object-fit:cover;object-position:top}
+.admdrv{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}.admdrv svg{width:15px;height:15px}.admdrv.ok{color:#22c55e}
+.admdrvbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid rgba(245,158,11,.4);border-radius:12px;background:rgba(245,158,11,.08)}.admdrvbar>svg{color:#f59e0b;flex:none}.admdrvbar span{flex:1;min-width:200px}
+.admfup{display:flex;gap:14px;align-items:flex-start;margin:0 0 14px;flex-wrap:wrap}.admfup>.grow{flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px}
+.admfprevi{display:grid;place-items:center;width:120px;height:160px;border-radius:10px;border:1px solid var(--line,rgba(148,163,184,.3));background:#fff;overflow:hidden;padding:0;cursor:pointer}.admfprevi img{width:100%;height:100%;object-fit:cover;object-position:top}.admfprevi.empty{background:rgba(148,163,184,.08);color:var(--muted);cursor:default}.admfprevi.empty svg{width:34px;height:34px}
+.admfmini{width:28px;height:36px;object-fit:cover;object-position:top;border-radius:4px;background:#fff}
+.admocr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.07)}.admocr>svg{flex:none;color:#38bdf8}.admocr span{flex:1;min-width:200px}.admocr i{color:var(--muted)}
+.admocr.ok{border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.07)}.admocr.ok>svg{color:#22c55e}.admocr.warn,.admocr.err{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.08)}.admocr.warn>svg,.admocr.err>svg{color:#f59e0b}
+.admocr.busy>svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.admfitt{width:100%}.admfitt td{padding:4px}.admfitt input.base,.admfitt select.base{width:100%;min-width:0}.admfitt td:nth-child(1){width:70px}.admfitt td:nth-child(3),.admfitt td:nth-child(5){width:120px}.admfitt td:nth-child(4){width:90px}.admfitt td:last-child{width:36px}
+.admcostprov{display:inline-flex;align-items:center;gap:6px;margin-left:6px}.admcostprov select{max-width:240px}
+.admcosttw tbody tr{cursor:pointer}.admcosttw td.r,.admcosttw th.r{text-align:right}.admcosttw tfoot td{border-top:1px solid var(--line,rgba(148,163,184,.3))}
 .jprint{border-color:rgba(249,115,22,.45)}.jprint.now{background:linear-gradient(135deg,rgba(249,115,22,.14),transparent 60%)}.jprint.done{border-color:rgba(34,197,94,.4)}
 .admsend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}.admsend .btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px}.admsend .btn small{color:var(--muted);font-weight:500}.admsend .admav{width:22px;height:22px;font-size:10px}
 .pckind{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px}.pckind .vtabs{flex-wrap:wrap}
@@ -6400,7 +6413,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v465";
+const APP_VER = "v466";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -21156,19 +21169,30 @@ function admImplBox(){
 // Las fotos de los productos en los supermercados, guardadas mes a mes (s:ADM_FOTOS; los archivos, en el almacenamiento
 // privado del equipo: material/adm/AAAA-MM/). Joel las sube desde el celular al verificar cada local (quedan unidas al
 // trabajo y al local) o acá, sueltas. Se achican antes de subir (1600 px y una miniatura de 420 px).
-// ---------- v460 · Facturas del mes (Vivian) ----------
+// ---------- v460 · Facturas del mes (Vivian) · v466: lectura automática, miniatura, detalle de costos y copia en Drive ----------
 // Cada factura con su archivo (PDF o foto), el proveedor (habitual con el mismo monto, habitual con monto que cambia u ocasional),
 // el tipo de gasto (servicios generales, impresión, influencers…), el número, el monto, el detalle, el número de asiento y si ya
 // entró al sistema SAP. Se guarda en s:ADM_FACT (solo Admin total, Admin y Administración, también en la base); los archivos, en el
 // bucket privado “material” (adm/fact/AAAA-MM/…). Los proveedores habituales que todavía no tienen la factura del mes salen arriba.
-let ADM_FACT = []; // { id, month, fecha, prov, provTipo:"fijo"|"variable"|"ocasional", cat, nro, monto, det, asiento, sap, sapAt, sapBy, job, files:[{ p, n, s, t }], by, at }
+// v466: al subir la factura se arma la miniatura (la foto o la primera página del PDF, con pdf.js), Claude lee sus datos
+// (/api/factura: proveedor, RUC, timbrado, número, fecha, cada ítem con cantidad, precio e IVA, y el total) y completa el formulario,
+// y se guarda una copia en Drive («Facturas Administración de Marketing», una carpeta por mes; script de Drive versión 10).
+// «Detalle de costos»: todos los ítems de todas las facturas, con filtros (período, tipo de gasto, proveedor, texto) y totales.
+let ADM_FACT = []; // { id, month, fecha, prov, ruc, timbrado, cond, provTipo:"fijo"|"variable"|"ocasional", cat, nro, monto, det, asiento, sap, sapAt, sapBy, job,
+                   //   items:[{ c, d, pu, iva:"10"|"5"|"exenta"|"", t }], iva:{ ex, g5, g10, i5, i10 }, ocr:{ at, model, conf, notas, es },
+                   //   files:[{ p, n, s, t, th, drive:{ id, link, at }, dErr }], by, at }
 const ADM_FACT_CAT = ["Servicios generales", "Impresión", "Influencers", "Eventos", "Medios y publicidad", "Otros"];
 const ADM_FACT_C = { "Servicios generales":"#38bdf8", "Impresión":"#f97316", "Influencers":"#e879f9", "Eventos":"#a855f7", "Medios y publicidad":"#22c55e", "Otros":"#94a3b8" };
 const ADM_PROV_TIPO = { fijo:["Habitual · mismo monto", "#22c55e"], variable:["Habitual · monto que cambia", "#f59e0b"], ocasional:["Ocasional", "#94a3b8"] };
+const ADM_FACT_IVA = [["10", "10%"], ["5", "5%"], ["exenta", "Exenta"], ["", "—"]];
 const admFactById = id => ADM_FACT.find(x => x.id === id);
 const admFactMonths = () => [...new Set([CURRENT_MONTH, admUI.factMonth || CURRENT_MONTH, ...ADM_FACT.map(x => x.month).filter(Boolean)])].sort();
 const admFactSum = l => l.reduce((a, x) => a + (+x.monto || 0), 0);
 const admFactTipo = x => ADM_PROV_TIPO[x.provTipo] || ["Sin tipo", "#64748b"];
+const admFactTh = x => (x.files || []).find(f => f.th)?.th || "";
+const admFactItSum = x => (x.items || []).reduce((a, it) => a + (+it.t || 0), 0);
+const admFactDriveSt = x => { const fs = x.files || []; return !fs.length ? "" : fs.every(f => f.drive) ? "ok" : fs.some(f => f.dErr === "script") ? "script" : "pend"; };
+const admFactReadable = f => /^(application\/pdf|image\/)/.test(f?.type || f?.t || "");
 // Los habituales (con factura en alguno de los 3 meses anteriores) que todavía no tienen la de este mes.
 function admFactHab(m){
   const prev = [1, 2, 3].map(k => monthAdd(m, -k)), have = new Set(ADM_FACT.filter(x => x.month === m).map(x => gsNorm(x.prov))), last = new Map();
@@ -21176,83 +21200,241 @@ function admFactHab(m){
   return [...last.values()].filter(x => !have.has(gsNorm(x.prov)));
 }
 const admFactProvs = () => [...new Set([...ADM_FACT.map(x => x.prov), ...ADM_JOBS.map(j => j.prov)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+// El nombre que leyó Claude, con la forma en que ya está cargado ese proveedor (si ya está).
+const admFactProvMatch = n => { const k = gsNorm(n).replace(/\b(s\.?\s?a\.?|s\.?r\.?l\.?|e\.?i\.?r\.?l\.?|sociedad an[oó]nima)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim(); if (!k) return n || "";
+  return admFactProvs().find(p => { const q = gsNorm(p).replace(/[^a-z0-9]+/g, " ").trim(); return q && (q === k || q.startsWith(k) || k.startsWith(q)); }) || n; };
+// Detalle de costos: cada ítem de cada factura (las que no tienen ítems, una sola línea con el detalle y el monto).
+function admCostRows(list){
+  return list.flatMap(x => { const base = { x, fecha:x.fecha || (x.month || CURRENT_MONTH) + "-01", prov:x.prov || "", nro:x.nro || "", cat:x.cat || "Otros" };
+    const its = (x.items || []).filter(it => it && (it.d || +it.t));
+    return its.length ? its.map((it, i) => ({ ...base, k:x.id + "|" + i, d:it.d || "", c:+it.c || 0, pu:+it.pu || 0, iva:it.iva || "", t:+it.t || 0 }))
+      : [{ ...base, k:x.id + "|0", d:x.det || "Factura sin detalle", c:1, pu:+x.monto || 0, iva:"", t:+x.monto || 0, one:true }]; });
+}
+function admCostList(){
+  const m = admUI.factMonth || CURRENT_MONTH, per = admUI.costPer || "mes", cat = admUI.costCat || "Todos", prov = admUI.costProv || "", q = gsNorm(admUI.costQ || "");
+  const facts = ADM_FACT.filter(x => per === "todo" || (per === "anio" ? String(x.month || "").slice(0, 4) === m.slice(0, 4) : x.month === m));
+  return admCostRows(facts).filter(r => (cat === "Todos" || r.cat === cat) && (!prov || r.prov === prov) && (!q || gsNorm([r.d, r.prov, r.nro, r.cat].join(" ")).includes(q)))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || a.k.localeCompare(b.k));
+}
+const admCostPerTxt = () => { const m = admUI.factMonth || CURRENT_MONTH, per = admUI.costPer || "mes"; return per === "todo" ? "todo lo cargado" : per === "anio" ? "todo " + m.slice(0, 4) : monthLabel(m); };
 function pAdmFact(){
   if (admUI.factForm) return admFactFormPage();
-  const m = admUI.factMonth = admUI.factMonth || CURRENT_MONTH, ed = admEdit(), ms = admFactMonths(), i = ms.indexOf(m), all = ADM_FACT.filter(x => x.month === m);
+  const m = admUI.factMonth = admUI.factMonth || CURRENT_MONTH, ed = admEdit(), ms = admFactMonths(), i = ms.indexOf(m), all = ADM_FACT.filter(x => x.month === m), view = admUI.factView || "fact";
+  const pendDrive = all.filter(x => admFactDriveSt(x) === "pend" || admFactDriveSt(x) === "script");
+  const monthBar = `<div class="admmonth"><button type="button" class="btn ib" data-admfm="-1" ${i <= 0 ? "disabled" : ""} aria-label="Mes anterior">${icon("chevron-left")}</button><b>${monthLabel(m)}</b><button type="button" class="btn ib" data-admfm="1" ${i >= ms.length - 1 ? "disabled" : ""} aria-label="Mes siguiente">${icon("chevron-right")}</button></div>`;
+  const head = `<div class="head"><div><h1 class="pmh">${pmIco("receipt")}Facturas</h1><p class="sub">Las facturas con su archivo: al subirla se leen solos sus datos (proveedor, número, fecha, cada ítem con su precio y el total) y queda una copia en Drive. Después: el número de asiento y si ya entró al sistema SAP. Las carga ${esc(admFirst(admByFunc("factura")) || "Vivian")}.</p></div>
+    <div class="chips">${ed ? `<button type="button" class="btn primary" data-admfnew>${icon("plus")} Nueva factura</button>` : ""}${view === "cost" ? `<button type="button" class="btn" data-admcostxls>${icon("download")} Excel del detalle</button>` : all.length ? `<button type="button" class="btn" data-admfxls>${icon("download")} Excel del mes</button>` : ""}${ed ? `<button type="button" class="btn" data-admfdrive title="La carpeta de las facturas de ${esc(monthName(m))} en Google Drive">${icon("folder-open")} Carpeta en Drive</button>` : ""}</div></div>
+    <div class="chips" style="margin:-4px 0 10px">${viewTabs([["fact", "Facturas", "receipt"], ["cost", "Detalle de costos", "table-2"]], view, "data-admfview")}</div>`;
+  if (view === "cost") return head + admCostView(monthBar);
   const cat = admUI.factCat || "Todas", sf = admUI.factSap || "todas", q = gsNorm(admUI.factQ || "");
-  const list = all.filter(x => (cat === "Todas" || x.cat === cat) && (sf === "todas" || (sf === "falta" ? !x.sap : !!x.sap)) && (!q || gsNorm([x.prov, x.nro, x.det, x.asiento, x.cat].join(" ")).includes(q)))
+  const list = all.filter(x => (cat === "Todas" || x.cat === cat) && (sf === "todas" || (sf === "falta" ? !x.sap : !!x.sap)) && (!q || gsNorm([x.prov, x.nro, x.det, x.asiento, x.cat, x.ruc, ...(x.items || []).map(it => it.d)].join(" ")).includes(q)))
     .sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || String(b.at || "").localeCompare(String(a.at || "")));
   const tot = admFactSum(all), sapN = all.filter(x => x.sap).length, falta = all.length - sapN, cats = ADM_FACT_CAT.filter(c => all.some(x => x.cat === c)), hab = admFactHab(m);
   const kpi = (n, l, d, c = "") => `<div class="panel kpi"><div class="l">${l}</div><div class="n ${c}">${n}</div><div class="d">${d}</div></div>`;
   const bars = (rows, totAll) => rows.length ? `<div class="admbars">${rows.map(([k, n, c, cnt]) => `<div class="admb"><span title="${esc(k)} · ${cnt} ${cnt === 1 ? "factura" : "facturas"}">${esc(k)} <small class="note">(${cnt})</small></span><i style="--w:${totAll ? Math.max(3, Math.round(n / totAll * 100)) : 0}%;--c:${c}"></i><b>${admGs(n)}</b></div>`).join("")}</div>` : `<div class="empty">Sin facturas.</div>`;
   const byCat = ADM_FACT_CAT.map(c => { const l = all.filter(x => x.cat === c); return [c, admFactSum(l), ADM_FACT_C[c], l.length]; }).filter(x => x[3]);
   const byTipo = Object.entries(ADM_PROV_TIPO).map(([k, [t, c]]) => { const l = all.filter(x => x.provTipo === k); return [t, admFactSum(l), c, l.length]; }).filter(x => x[3]);
-  const row = x => { const T = admFactTipo(x), j = x.job && admById(x.job);
-    return `<tr><td class="num">${x.fecha ? dm(x.fecha) : "—"}</td><td><b>${esc(x.prov || "—")}</b><small class="pcby" style="color:${T[1]}">${esc(T[0])}</small></td>
-      <td><span class="pcst sm" style="--c:${ADM_FACT_C[x.cat] || "#64748b"}">${esc(x.cat || "Sin tipo")}</span></td><td>${esc(x.nro || "—")}</td><td class="admfdet">${esc(x.det || "")}${j ? `<small class="note">${esc(j.code || "")} · ${esc(j.title)}</small>` : ""}</td>
+  const row = x => { const T = admFactTipo(x), j = x.job && admById(x.job), th = admFactTh(x), ds = admFactDriveSt(x), n = (x.items || []).length;
+    return `<tr><td class="admfthc">${(x.files || []).length ? `<button type="button" class="admfth" data-admffile="${esc(x.id)}|0" title="Ver la factura" aria-label="Ver la factura de ${esc(x.prov || "")}">${th ? `<img data-admsrc="${esc(th)}" alt="">` : icon(/pdf/.test(x.files[0].t) ? "file-text" : "paperclip")}</button>` : `<span class="note">—</span>`}</td>
+      <td class="num">${x.fecha ? dm(x.fecha) : "—"}</td><td><b>${esc(x.prov || "—")}</b>${x.ruc ? `<small class="pcby">RUC ${esc(x.ruc)}</small>` : ""}<small class="pcby" style="color:${T[1]}">${esc(T[0])}</small></td>
+      <td><span class="pcst sm" style="--c:${ADM_FACT_C[x.cat] || "#64748b"}">${esc(x.cat || "Sin tipo")}</span></td><td>${esc(x.nro || "—")}</td><td class="admfdet">${esc(x.det || "")}${n ? `<small class="note">${n} ${n === 1 ? "ítem" : "ítems"}: ${esc((x.items || []).slice(0, 2).map(it => it.d).filter(Boolean).join(" · ").slice(0, 90))}${n > 2 ? "…" : ""}</small>` : ""}${j ? `<small class="note">${esc(j.code || "")} · ${esc(j.title)}</small>` : ""}</td>
       <td class="num"><b>${x.monto ? admGs(x.monto) : "—"}</b></td><td>${esc(x.asiento || "—")}</td>
       <td>${ed ? `<button type="button" class="admsap${x.sap ? " on" : ""}" data-admfsap="${esc(x.id)}" aria-pressed="${!!x.sap}" title="${x.sap ? `Entró al SAP${x.sapAt ? " el " + dm(String(x.sapAt).slice(0, 10)) : ""}${x.sapBy ? " · " + esc(x.sapBy) : ""}` : "Tocá cuando entre al SAP"}">${icon(x.sap ? "check" : "minus")}${x.sap ? "Sí" : "No"}</button>` : x.sap ? "Sí" : "No"}</td>
-      <td>${(x.files || []).map((f, k) => `<button type="button" class="btn ib sm" data-admffile="${esc(x.id)}|${k}" title="Ver ${esc(f.n)}" aria-label="Ver ${esc(f.n)}">${icon(/pdf/.test(f.t) ? "file-text" : /^image\//.test(f.t) ? "image" : "paperclip")}</button>`).join("") || `<span class="note">—</span>`}</td>
+      <td title="${ds === "ok" ? "Copia en Drive" : ds === "script" ? "Falta actualizar el script de Drive" : ds ? "Falta copiar a Drive" : ""}">${ds === "ok" ? `<span class="admdrv ok">${icon("cloud")}</span>` : ds ? `<span class="admdrv">${icon("cloud-off")}</span>` : ""}</td>
       <td>${ed ? `<button type="button" class="btn ib sm" data-admfedit="${esc(x.id)}" aria-label="Editar la factura de ${esc(x.prov || "")}">${icon("pencil")}</button>` : ""}</td></tr>`; };
-  return `<div class="head"><div><h1 class="pmh">${pmIco("receipt")}Facturas</h1><p class="sub">Las facturas del mes con su archivo: proveedor, tipo de gasto, monto, número de asiento y si ya entró al sistema SAP. Las carga ${esc(admFirst(admByFunc("factura")) || "Vivian")}; los proveedores habituales que todavía no tienen la factura del mes salen arriba.</p></div>
-    <div class="chips">${ed ? `<button type="button" class="btn primary" data-admfnew>${icon("plus")} Nueva factura</button>` : ""}${all.length ? `<button type="button" class="btn" data-admfxls>${icon("download")} Excel del mes</button>` : ""}</div></div>
-  <div class="admbar"><div class="admmonth"><button type="button" class="btn ib" data-admfm="-1" ${i <= 0 ? "disabled" : ""} aria-label="Mes anterior">${icon("chevron-left")}</button><b>${monthLabel(m)}</b><button type="button" class="btn ib" data-admfm="1" ${i >= ms.length - 1 ? "disabled" : ""} aria-label="Mes siguiente">${icon("chevron-right")}</button></div>
+  setTimeout(admHydrate, 0);
+  return `${head}
+  <div class="admbar">${monthBar}
     <div class="chips">${[["todas", `Todas <b>${all.length}</b>`], ["falta", `Falta SAP <b>${falta}</b>`], ["sap", `En SAP <b>${sapN}</b>`]].map(([k, l]) => `<button type="button" class="chip ${sf === k ? "on" : ""}" data-admfsapf="${k}">${l}</button>`).join("")}</div>
     <label class="admq">${icon("search")}<input class="base" type="search" id="admFactQ" value="${esc(admUI.factQ || "")}" placeholder="Buscar proveedor, número o detalle" aria-label="Buscar facturas"></label></div>
   <div class="grid kpis admkpis">${kpi(admGs(tot), "Total del mes", `${all.length} ${all.length === 1 ? "factura" : "facturas"}`)}${kpi(`${sapN} de ${all.length}`, "Entraron al SAP", falta ? `${falta} ${falta === 1 ? "falta" : "faltan"}` : all.length ? "todas" : "—", falta ? "down" : "")}
     ${kpi(admGs(admFactSum(all.filter(x => x.provTipo !== "ocasional"))), "Proveedores habituales", `${all.filter(x => x.provTipo !== "ocasional").length} facturas`)}${kpi(admGs(admFactSum(all.filter(x => x.provTipo === "ocasional"))), "Ocasionales", `${all.filter(x => x.provTipo === "ocasional").length} facturas`)}</div>
+  ${pendDrive.length && ed ? `<div class="admdrvbar">${icon("cloud-off")}<span>${pendDrive.length} ${pendDrive.length === 1 ? "factura no tiene" : "facturas no tienen"} la copia en Drive${pendDrive.some(x => admFactDriveSt(x) === "script") ? " (falta actualizar el script de Google Drive: Admin total, en Configuración → Integraciones)" : ""}.</span><button type="button" class="btn sm" data-admfdrivego ${admUI.factDriveBusy ? "disabled" : ""}>${icon("cloud-upload")} ${admUI.factDriveBusy ? "Copiando…" : "Copiar a Drive"}</button></div>` : ""}
   ${hab.length && ed ? `<section class="panel admhab"><h2 class="pmh">${pmIco("repeat")}Habituales sin la factura de ${monthName(m)} <span class="note">${hab.length}</span></h2><div class="list">${hab.map(x => `<div class="row"><span class="aico" style="--c:${admFactTipo(x)[1]}">${icon("repeat")}</span><div class="grow"><div class="t">${esc(x.prov)}</div><div class="m">${esc(x.cat || "")} · ${esc(admFactTipo(x)[0])} · la última: ${monthLabel(x.month)}${x.monto ? " · " + admGs(x.monto) : ""}</div></div><button type="button" class="btn sm primary" data-admfhab="${esc(x.id)}">${icon("plus")} Cargar la de ${monthName(m)}</button></div>`).join("")}</div></section>` : ""}
   ${all.length ? `<div class="grid two"><section class="panel"><h2 class="pmh">${pmIco("chart-column")}Por tipo de gasto</h2>${bars(byCat, tot)}</section><section class="panel"><h2 class="pmh">${pmIco("users")}Por tipo de proveedor</h2>${bars(byTipo, tot)}</section></div>` : ""}
   ${cats.length > 1 ? `<div class="chips" style="margin:4px 0 10px">${["Todas", ...cats].map(c => `<button type="button" class="chip ${cat === c ? "on" : ""}" data-admfcat="${esc(c)}">${esc(c)} <b>${c === "Todas" ? all.length : all.filter(x => x.cat === c).length}</b></button>`).join("")}</div>` : ""}
-  ${list.length ? `<div class="tw admtw admftw"><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Tipo de gasto</th><th>N° de factura</th><th>Detalle</th><th>Monto</th><th>N° de asiento</th><th>SAP</th><th>Archivo</th><th></th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`
+  ${list.length ? `<div class="tw admtw admftw"><table><thead><tr><th></th><th>Fecha</th><th>Proveedor</th><th>Tipo de gasto</th><th>N° de factura</th><th>Detalle</th><th>Monto</th><th>N° de asiento</th><th>SAP</th><th title="Copia en Drive">Drive</th><th></th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`
     : `<div class="panel"><div class="empty">${all.length ? "No hay facturas con ese filtro." : `Todavía no hay facturas de ${monthName(m)}.${ed ? " Tocá <b>Nueva factura</b>." : ""}`}</div></div>`}`;
+}
+// v466 · Detalle de costos: los ítems de las facturas, con filtros y totales (lo que se gasta en cada cosa).
+function admCostView(monthBar){
+  const per = admUI.costPer || "mes", cat = admUI.costCat || "Todos", prov = admUI.costProv || "", rows = admCostList(), tot = rows.reduce((a, r) => a + r.t, 0);
+  const facts = new Set(rows.map(r => r.x.id)), provs = [...new Set(admCostRows(ADM_FACT).map(r => r.prov).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const kpi = (n, l, d) => `<div class="panel kpi"><div class="l">${l}</div><div class="n">${n}</div><div class="d">${d}</div></div>`;
+  const group = key => { const g = new Map(); rows.forEach(r => { const k = r[key] || "—"; g.set(k, (g.get(k) || 0) + r.t); }); return [...g.entries()].sort((a, b) => b[1] - a[1]); };
+  const bars = (l, col) => l.length ? `<div class="admbars">${l.slice(0, 8).map(([k, n]) => `<div class="admb"><span title="${esc(k)}">${esc(k)}</span><i style="--w:${tot ? Math.max(3, Math.round(n / tot * 100)) : 0}%;--c:${col(k)}"></i><b>${admGs(n)}</b></div>`).join("")}${l.length > 8 ? `<p class="note" style="margin:4px 0 0">y ${l.length - 8} más</p>` : ""}</div>` : `<div class="empty">Sin costos.</div>`;
+  const ivaTxt = v => (ADM_FACT_IVA.find(([k]) => k === v) || ["", "—"])[1];
+  return `<div class="admbar">${per === "mes" ? monthBar : `<div class="admmonth"><b>${esc(admCostPerTxt())}</b></div>`}
+    <div class="chips">${[["mes", "Del mes"], ["anio", "Todo el año"], ["todo", "Todo"]].map(([k, l]) => `<button type="button" class="chip ${per === k ? "on" : ""}" data-admcostper="${k}">${l}</button>`).join("")}</div>
+    <label class="admq">${icon("search")}<input class="base" type="search" id="admCostQ" value="${esc(admUI.costQ || "")}" placeholder="Buscar en el detalle (ej.: banner, catering)" aria-label="Buscar en el detalle de costos"></label></div>
+  <div class="chips" style="margin:0 0 10px">${["Todos", ...ADM_FACT_CAT].map(c => `<button type="button" class="chip ${cat === c ? "on" : ""}" data-admcostcat="${esc(c)}">${esc(c)}</button>`).join("")}
+    <label class="admcostprov"><span class="note">Proveedor</span><select class="base" id="admCostProv"><option value="">Todos</option>${provs.map(p => `<option ${p === prov ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label></div>
+  <div class="grid kpis admkpis">${kpi(admGs(tot), "Total gastado", esc(admCostPerTxt()))}${kpi(rows.length, "Ítems", `de ${facts.size} ${facts.size === 1 ? "factura" : "facturas"}`)}${kpi(new Set(rows.map(r => r.prov)).size, "Proveedores", cat === "Todos" ? "todos los tipos de gasto" : esc(cat))}</div>
+  ${rows.length ? `<div class="grid two"><section class="panel"><h2 class="pmh">${pmIco("chart-column")}En qué se gasta</h2>${bars(group("cat"), k => ADM_FACT_C[k] || "#94a3b8")}</section><section class="panel"><h2 class="pmh">${pmIco("users")}A quién se le paga</h2>${bars(group("prov"), () => "#38bdf8")}</section></div>
+  <div class="tw admtw admcosttw"><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Factura</th><th>Descripción</th><th class="r">Cant.</th><th class="r">Precio unit.</th><th>IVA</th><th class="r">Total</th><th>Tipo de gasto</th></tr></thead>
+    <tbody>${rows.map(r => `<tr data-admcostopen="${esc(r.x.id)}" role="button" tabindex="0" title="Tocá para ver la factura"><td class="num">${dm(r.fecha)}</td><td><b>${esc(r.prov || "—")}</b></td><td>${esc(r.nro || "—")}</td><td>${esc(r.d)}${r.one ? ` <small class="note">(sin ítems leídos)</small>` : ""}</td><td class="num r">${r.c ? r.c.toLocaleString("es-PY") : ""}</td><td class="num r">${r.pu ? admGs(r.pu) : ""}</td><td>${esc(ivaTxt(r.iva))}</td><td class="num r"><b>${admGs(r.t)}</b></td><td><span class="pcst sm" style="--c:${ADM_FACT_C[r.cat] || "#64748b"}">${esc(r.cat)}</span></td></tr>`).join("")}</tbody>
+    <tfoot><tr><td colspan="7"><b>Total · ${rows.length} ${rows.length === 1 ? "ítem" : "ítems"}</b></td><td class="num r"><b>${admGs(tot)}</b></td><td></td></tr></tfoot></table></div>`
+    : `<div class="panel"><div class="empty">No hay costos con ese filtro.</div></div>`}`;
 }
 function admFactFormPage(){
   const f = admUI.factForm, x = f.x, nu = f.mode === "new", provs = admFactProvs(), open = ADM_JOBS.filter(j => !admClosed(j) || j.id === x.job).sort((a, b) => (+b.n || 0) - (+a.n || 0));
-  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`, items = x.items || [], itSum = admFactItSum(x), th = admFactTh(x);
+  const canRead = (x.files || []).some(admFactReadable), oc = x.ocr;
+  const ocrBox = admUI.factOcr ? `<div class="admocr busy">${icon("loader-circle")}<span><b>${esc(admUI.factOcr)}</b> Se completan solos los datos de abajo: revisalos antes de guardar.</span></div>`
+    : admUI.factOcrErr ? `<div class="admocr err">${icon("triangle-alert")}<span>${esc(admUI.factOcrErr)}</span>${canRead ? `<button type="button" class="btn sm" data-admfocr>${icon("refresh-cw")} Volver a intentar</button>` : ""}</div>`
+    : oc ? `<div class="admocr ok${oc.conf === "baja" || oc.es === false ? " warn" : ""}">${icon(oc.es === false ? "triangle-alert" : "sparkles")}<span><b>${oc.es === false ? "Parece que no es una factura" : "Datos leídos de la factura"}</b>${oc.conf ? ` · lectura ${esc(oc.conf)}` : ""} · revisalos antes de guardar.${oc.notas ? ` <i>${esc(oc.notas)}</i>` : ""}</span>${canRead ? `<button type="button" class="btn sm" data-admfocr>${icon("refresh-cw")} Volver a leer</button>` : ""}</div>`
+    : canRead ? `<div class="admocr">${icon("sparkles")}<span>Se pueden leer solos los datos de la factura.</span><button type="button" class="btn sm primary" data-admfocr>${icon("scan-text")} Leer los datos</button></div>` : "";
+  const itRow = (it, i) => `<tr><td><input class="base sm" name="it.${i}.c" type="number" min="0" step="any" value="${it.c ?? ""}" aria-label="Cantidad"></td><td><input class="base" name="it.${i}.d" value="${esc(it.d || "")}" maxlength="200" aria-label="Descripción"></td>
+    <td><input class="base sm" name="it.${i}.pu" type="number" min="0" step="any" value="${it.pu ?? ""}" aria-label="Precio unitario"></td><td><select class="base sm" name="it.${i}.iva" aria-label="IVA">${ADM_FACT_IVA.map(([k, l]) => opt(k, l, it.iva || "")).join("")}</select></td>
+    <td><input class="base sm" name="it.${i}.t" type="number" min="0" step="any" value="${it.t ?? ""}" aria-label="Total de la línea"></td><td><button type="button" class="btn ib sm" data-admfitdel="${i}" aria-label="Quitar la línea">${icon("x")}</button></td></tr>`;
+  const ds = f => f.drive ? `<span class="admdrv ok" title="Copia en Drive">${icon("cloud")} En Drive</span>` : f.dUp ? `<span class="admdrv">${icon("loader-circle")} Copiando a Drive…</span>` : f.dErr === "script" ? `<span class="admdrv" title="Admin total actualiza el script en Configuración → Integraciones">${icon("cloud-off")} Falta actualizar el script de Drive</span>` : f.dErr ? `<span class="admdrv">${icon("cloud-off")} Sin copia en Drive</span>` : "";
+  setTimeout(admHydrate, 0);
   return `<div class="jpage admpage"><div class="jp-top"><button class="btn pback" type="button" data-admfcancel>${icon("arrow-left")} Volver a Facturas</button></div>
-  <div class="jp-h"><span class="note">Administración de Marketing · Facturas</span><h1 style="margin:4px 0 0">${nu ? "Nueva factura" : "Editar factura"}</h1></div>
-  <form id="admFactForm" class="panel admform"><div class="admgrid">
+  <div class="jp-h"><span class="note">Administración de Marketing · Facturas</span><h1 style="margin:4px 0 0">${nu ? "Nueva factura" : "Editar factura"}</h1>${nu && !(x.files || []).length ? `<p class="note" style="margin:6px 0 0">Empezá subiendo la factura (PDF o foto): se leen solos sus datos y queda una copia en Drive.</p>` : ""}</div>
+  <form id="admFactForm" class="panel admform">
+    <div class="admfup"><div class="admfprev">${th ? `<button type="button" class="admfprevi" data-admffile="form|${Math.max(0, (x.files || []).findIndex(fl => fl.th))}" title="Ver la factura"><img data-admsrc="${esc(th)}" alt="La factura"></button>` : `<span class="admfprevi empty">${icon("receipt")}</span>`}</div>
+      <div class="grow"><span class="admlbl">La factura (PDF o foto)</span>${(x.files || []).length ? `<div class="jfiles">${x.files.map((fl, k) => `<div class="jfile"><span class="jfic">${fl.th ? `<img class="admfmini" data-admsrc="${esc(fl.th)}" alt="">` : icon(/pdf/.test(fl.t) ? "file-text" : "image")}</span><div class="grow"><b>${esc(fl.n)}</b><small>${fileSize(fl.s || 0)} ${ds(fl)}</small></div><button type="button" class="btn sm" data-admffile="form|${k}">${icon("eye")} Ver</button><button type="button" class="btn ib sm" data-admffdel="${k}" aria-label="Quitar ${esc(fl.n)}">${icon("x")}</button></div>`).join("")}</div>` : ""}
+        <label class="btn sm ${(x.files || []).length ? "" : "primary "}fup${admUI.factBusy ? " disabled" : ""}">${icon("upload")} ${admUI.factBusy ? "Subiendo…" : (x.files || []).length ? "Subir otro archivo" : "Subir la factura"}<input type="file" accept="application/pdf,image/*" multiple hidden data-admffup ${admUI.factBusy ? "disabled" : ""}></label><span class="note"> Hasta 15 MB cada archivo.</span>${ocrBox}</div></div>
+    <div class="admgrid">
     <label><span>Mes del registro</span><input class="base" type="month" name="month" value="${esc(x.month || admUI.factMonth || CURRENT_MONTH)}" required></label>
     <label><span>Fecha de la factura</span><input class="base" type="date" name="fecha" value="${esc(x.fecha || "")}"></label>
     <label class="admw"><span>Proveedor *</span><input class="base" name="prov" value="${esc(x.prov || "")}" list="admFactProvL" maxlength="120" required placeholder="Ej.: Creando PY"><datalist id="admFactProvL">${provs.map(p => `<option value="${esc(p)}">`).join("")}</datalist></label>
+    <label><span>RUC del proveedor</span><input class="base" name="ruc" value="${esc(x.ruc || "")}" maxlength="20" placeholder="Ej.: 80012345-6"></label>
+    <label><span>Timbrado</span><input class="base" name="timbrado" value="${esc(x.timbrado || "")}" maxlength="20"></label>
     <label><span>Tipo de proveedor</span><select class="base" name="provTipo">${Object.entries(ADM_PROV_TIPO).map(([k, [t]]) => opt(k, t, x.provTipo || "ocasional")).join("")}</select></label>
-    <label><span>Tipo de gasto</span><select class="base" name="cat">${ADM_FACT_CAT.map(c => opt(c, c, x.cat || "Servicios generales")).join("")}</select></label>
+    <label><span>Tipo de gasto</span><select class="base" name="cat" data-admfcatsel>${ADM_FACT_CAT.map(c => opt(c, c, x.cat || "Servicios generales")).join("")}</select></label>
     <label><span>N° de factura</span><input class="base" name="nro" value="${esc(x.nro || "")}" maxlength="40" placeholder="Ej.: 001-001-0001234"></label>
-    <label><span>Monto (Gs., con IVA)</span><input class="base" type="number" min="0" step="1" name="monto" value="${x.monto ?? ""}"></label>
+    <label><span>Condición</span><select class="base" name="cond">${[["", "—"], ["Contado", "Contado"], ["Crédito", "Crédito"]].map(([k, l]) => opt(k, l, x.cond || "")).join("")}</select></label>
+    <label><span>Monto total (Gs., con IVA)</span><input class="base" type="number" min="0" step="1" name="monto" value="${x.monto ?? ""}"></label>
     <label class="admw"><span>Detalle</span><textarea class="base" name="det" rows="2" maxlength="600" placeholder="Ej.: impresión de 60 banners roll up para la Corrida San Bernardino">${esc(x.det || "")}</textarea></label>
+    <div class="admw admfits"><span class="admlbl">Detalle de la factura <small class="note">(cada línea: cantidad, descripción, precio unitario, IVA y total)</small></span>
+      ${items.length ? `<div class="tw"><table class="admfitt"><thead><tr><th>Cant.</th><th>Descripción</th><th>Precio unit.</th><th>IVA</th><th>Total</th><th></th></tr></thead><tbody>${items.map(itRow).join("")}</tbody></table></div>
+        <p class="note" style="margin:6px 0 0">Suma de las líneas: <b>${admGs(itSum)}</b>${x.monto && itSum && Math.abs(itSum - x.monto) > Math.max(1, x.monto * .01) ? ` · <b style="color:#f59e0b">no coincide con el monto total (${admGs(x.monto)}): revisalo</b>` : ""}${x.iva && (x.iva.i10 || x.iva.i5) ? ` · IVA 10%: ${admGs(x.iva.i10 || 0)} · IVA 5%: ${admGs(x.iva.i5 || 0)}${x.iva.ex ? ` · Exentas: ${admGs(x.iva.ex)}` : ""}` : ""}</p>` : `<p class="note" style="margin:0 0 6px">${canRead ? "Se completa solo al leer la factura." : "Subí la factura para que se complete sola, o agregá las líneas a mano."}</p>`}
+      <button type="button" class="btn sm" data-admfitadd>${icon("plus")} Agregar línea</button></div>
     <label><span>N° de asiento</span><input class="base" name="asiento" value="${esc(x.asiento || "")}" maxlength="40" placeholder="Ej.: 4512"></label>
     <fieldset class="admsapf"><legend>¿Entró al sistema SAP?</legend><label><input type="radio" name="sap" value="1" ${x.sap ? "checked" : ""}> Sí</label><label><input type="radio" name="sap" value="0" ${x.sap ? "" : "checked"}> No, todavía</label></fieldset>
     <label class="admw"><span>Trabajo del Tablero <small class="note">(opcional: si la factura es de un trabajo, se anota en su paso 5)</small></span><select class="base" name="job"><option value="">Ninguno</option>${open.map(j => opt(j.id, (j.code ? j.code + " · " : "") + j.title, x.job || "")).join("")}</select></label>
-    <div class="admw"><span class="admlbl">La factura (PDF o foto)</span>${(x.files || []).length ? `<div class="jfiles">${x.files.map((fl, k) => `<div class="jfile"><span class="jfic">${icon(/pdf/.test(fl.t) ? "file-text" : "image")}</span><div class="grow"><b>${esc(fl.n)}</b><small>${fileSize(fl.s || 0)}</small></div><button type="button" class="btn sm" data-admffile="form|${k}">${icon("eye")} Ver</button><button type="button" class="btn ib sm" data-admffdel="${k}" aria-label="Quitar ${esc(fl.n)}">${icon("x")}</button></div>`).join("")}</div>` : ""}
-      <label class="btn sm fup${admUI.factBusy ? " disabled" : ""}">${icon("upload")} ${admUI.factBusy ? "Subiendo…" : "Subir la factura"}<input type="file" accept="application/pdf,image/*" multiple hidden data-admffup ${admUI.factBusy ? "disabled" : ""}></label><span class="note"> Hasta 15 MB cada archivo.</span></div>
   </div><div class="chips" style="justify-content:space-between;margin-top:12px">${!nu && admDelOk() ? `<button type="button" class="btn danger" data-admfdel="${esc(x.id)}">${icon("trash-2")} Borrar la factura</button>` : "<span></span>"}<span class="chips"><button type="button" class="btn" data-admfcancel>Cancelar</button><button type="submit" class="btn primary">${icon("check")} ${nu ? "Guardar la factura" : "Guardar"}</button></span></div></form></div>`;
 }
 function admFactRead(){
   const fm = document.getElementById("admFactForm"), x = admUI.factForm?.x; if (!fm || !x) return x;
-  const v = n => String(fm.elements[n]?.value || "").trim();
-  Object.assign(x, { month:v("month") || CURRENT_MONTH, fecha:v("fecha"), prov:v("prov"), provTipo:v("provTipo") || "ocasional", cat:v("cat"), nro:v("nro"), det:v("det"), asiento:v("asiento"), job:v("job"), sap:fm.querySelector('[name="sap"]:checked')?.value === "1" });
+  const v = n => String(fm.elements[n]?.value || "").trim(), nv = n => { const s = v(n); return s === "" ? undefined : Math.max(0, +s || 0); };
+  Object.assign(x, { month:v("month") || CURRENT_MONTH, fecha:v("fecha"), prov:v("prov"), ruc:v("ruc"), timbrado:v("timbrado"), cond:v("cond"), provTipo:v("provTipo") || "ocasional", cat:v("cat"), nro:v("nro"), det:v("det"), asiento:v("asiento"), job:v("job"), sap:fm.querySelector('[name="sap"]:checked')?.value === "1" });
   const mv = v("monto"); if (mv === "") delete x.monto; else x.monto = Math.max(0, Math.round(+mv) || 0);
-  ["fecha", "nro", "det", "asiento", "job"].forEach(k => { if (!x[k]) delete x[k]; });
+  if (fm.querySelector('[name^="it."]') || (x.items || []).length) x.items = (x.items || []).map((it, i) => ({ c:nv(`it.${i}.c`), d:v(`it.${i}.d`), pu:nv(`it.${i}.pu`), iva:v(`it.${i}.iva`), t:nv(`it.${i}.t`) })).map(it => Object.fromEntries(Object.entries(it).filter(([, val]) => val !== undefined && val !== "")));
+  ["fecha", "nro", "det", "asiento", "job", "ruc", "timbrado", "cond"].forEach(k => { if (!x[k]) delete x[k]; });
+  if (x.items && !x.items.length) delete x.items;
   return x;
 }
 function admFactSave(){
   const f = admUI.factForm, x = admFactRead(); if (!x) return;
   if (!x.prov){ toast("Escribí el proveedor."); return; }
+  if (x.items) x.items = x.items.filter(it => it.d || it.t || it.pu); if (x.items && !x.items.length) delete x.items;
   const was = f.mode === "edit" ? admFactById(x.id) : null;
   if (x.sap && !(was && was.sap)) Object.assign(x, { sapAt:new Date().toISOString(), sapBy:viewer.name }); if (!x.sap){ delete x.sapAt; delete x.sapBy; }
-  if (was){ Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:new Date().toISOString(), edBy:viewer.name }); }
+  (x.files || []).forEach(fl => { delete fl.dUp; }); // la marca de “copiando” no se guarda
+  if (was){ const keep = new Map((was.files || []).filter(fl => fl.drive).map(fl => [fl.p, fl.drive])); (x.files || []).forEach(fl => { if (!fl.drive && keep.has(fl.p)){ fl.drive = keep.get(fl.p); delete fl.dErr; } });
+    Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:new Date().toISOString(), edBy:viewer.name }); }
   else ADM_FACT.push({ ...x, by:viewer.name, at:new Date().toISOString() });
   const j = x.job && admById(x.job); if (j && x.nro && (!j.fact || !was || was.job !== x.job)){ if (!j.fact) j.fact = x.nro; admLog(j, `Factura ${x.nro} de ${x.prov}${x.monto ? " · " + admGs(x.monto) : ""} (cargada en Facturas)`); }
-  admUI.factForm = null; admUI.factMonth = x.month; render(); window.RMH?.flushNow?.();
+  admUI.factForm = null; admUI.factMonth = x.month; admUI.factOcr = ""; admUI.factOcrErr = ""; render(); window.RMH?.flushNow?.();
   toast(`${was ? "Guardada" : "Cargada"}: factura de ${x.prov}${x.monto ? " · " + admGs(x.monto) : ""}${x.sap ? " · en SAP" : " · falta el SAP"}.`);
+}
+// v466 · Lo que leyó Claude, al formulario: completa lo vacío (no pisa lo que ya escribió la persona) y reemplaza las líneas del detalle.
+function admFactApply(x, d, model){
+  const f = admUI.factForm, gs = n => Math.max(0, Math.round(+n || 0));
+  x.ocr = { at:new Date().toISOString(), ...(model ? { model } : {}), conf:d.confianza || "", es:d.es_factura !== false, ...(d.notas ? { notas:String(d.notas).slice(0, 300) } : {}) };
+  const set = (k, val) => { if (val && !x[k]) x[k] = val; };
+  set("prov", admFactProvMatch(String(d.proveedor || "").trim())); set("ruc", String(d.ruc || "").trim()); set("timbrado", String(d.timbrado || "").trim()); set("nro", String(d.numero || "").trim());
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d.fecha || "") && (!x.fecha || (f?.mode === "new" && x.fecha === TODAY))) x.fecha = d.fecha;
+  if (/^cr[eé]d/i.test(d.condicion || "")) set("cond", "Crédito"); else if (/^cont/i.test(d.condicion || "")) set("cond", "Contado");
+  if (!x.monto && +d.total) x.monto = gs(d.total);
+  set("det", String(d.resumen || "").trim().slice(0, 600));
+  if (!f?.catSet && ADM_FACT_CAT.includes(d.tipo_gasto)) x.cat = d.tipo_gasto;
+  const its = (Array.isArray(d.items) ? d.items : []).filter(it => it && (it.descripcion || +it.total)).slice(0, 80).map(it => Object.fromEntries(Object.entries({ c:+it.cantidad || undefined, d:String(it.descripcion || "").trim().slice(0, 200), pu:+it.precio_unitario ? gs(it.precio_unitario) : undefined, iva:["10", "5", "exenta"].includes(it.iva) ? it.iva : "", t:+it.total ? gs(it.total) : undefined }).filter(([, val]) => val !== undefined && val !== "")));
+  if (its.length) x.items = its;
+  const iva = { ex:gs(d.exentas), g5:gs(d.gravado_5), g10:gs(d.gravado_10), i5:gs(d.iva_5), i10:gs(d.iva_10) }; if (Object.values(iva).some(Boolean)) x.iva = iva;
+}
+// El archivo, listo para mandárselo a Claude: el PDF tal cual (o sus 2 primeras páginas en imagen si es muy pesado) o la foto achicada.
+async function admFactPayload(file){
+  if (file.type === "application/pdf"){ if (file.size <= 3e6) return [{ type:"application/pdf", data:await admB64(file) }];
+    const r = await admPdfPages(file, 1600, 2); return Promise.all(r.blobs.map(async b => ({ type:"image/jpeg", data:await admB64(b) }))); }
+  const s = await shrinkPhoto(file, 2000, .85); return [{ type:"image/jpeg", data:await admB64(s.blob) }];
+}
+async function admFactOcr(file){
+  const f = admUI.factForm; if (!f || !file || window.RMH?.previewing) return; const id = f.x.id;
+  admFactRead(); admUI.factOcr = "Leyendo la factura…"; admUI.factOcrErr = ""; render();
+  try {
+    const files = await admFactPayload(file), tok = await window.RMH?.token?.();
+    const r = await fetch("/api/factura", { method:"POST", headers:{ "Content-Type":"application/json", ...(tok ? { Authorization:"Bearer " + tok } : {}) }, body:JSON.stringify({ name:file.name, files }) });
+    const j = await r.json().catch(() => ({ ok:false, error:"No se pudo leer la factura (el servidor no respondió bien)." }));
+    const cur = admUI.factForm; if (!cur || cur.x.id !== id){ admUI.factOcr = ""; return; } // ya cerró o cambió de factura
+    admFactRead(); admUI.factOcr = "";
+    if (!j.ok){ admUI.factOcrErr = (j.error || "No se pudo leer la factura.") + " Podés completar los datos a mano."; render(); return; }
+    admFactApply(cur.x, j.data || {}, j.model); admUI.factOcrErr = ""; render();
+    toast(j.data?.es_factura === false ? "Ojo: parece que el archivo no es una factura. Revisá los datos." : `Listo: se leyeron los datos${(cur.x.items || []).length ? ` y ${cur.x.items.length} ${cur.x.items.length === 1 ? "línea" : "líneas"} del detalle` : ""}. Revisalos y guardá.`);
+  } catch (err){ console.warn("admFactOcr", err); if (admUI.factForm?.x.id === id){ admUI.factOcr = ""; admUI.factOcrErr = "No se pudo leer la factura. Podés completar los datos a mano."; render(); } }
+}
+// v466 · Miniatura y lectura de PDF (pdf.js, se carga solo cuando hace falta).
+async function admPdfLib(){
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"; return window.pdfjsLib;
+}
+async function admPdfPages(file, maxW, pages = 1){
+  const lib = await admPdfLib(), doc = await lib.getDocument({ data:new Uint8Array(await file.arrayBuffer()) }).promise, blobs = [];
+  for (let n = 1; n <= Math.min(pages, doc.numPages); n++){
+    const pg = await doc.getPage(n), v = pg.getViewport({ scale:maxW / pg.getViewport({ scale:1 }).width }), c = document.createElement("canvas"); c.width = Math.round(v.width); c.height = Math.round(v.height);
+    const cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext:cx, viewport:v }).promise;
+    blobs.push(await new Promise(ok => c.toBlob(ok, "image/jpeg", .82)));
+  }
+  return { blobs, n:doc.numPages };
+}
+const admB64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = ko; r.readAsDataURL(blob); });
+async function admFactThumb(file){
+  try { const b = file.type === "application/pdf" ? (await admPdfPages(file, 420, 1)).blobs[0] : /^image\//.test(file.type) ? (await shrinkPhoto(file, 420, .72)).blob : null; return b || null; }
+  catch (err){ console.warn("admFactThumb", err); return null; }
+}
+// v466 · Copia en Drive («Facturas Administración de Marketing» → carpeta del mes). Se guarda en el archivo de la factura (drive:{ id, link }).
+function admFactSetFile(xid, p, patch){
+  [admFactById(xid), admUI.factForm?.x.id === xid ? admUI.factForm.x : null].forEach(x => { const fl = x && (x.files || []).find(y => y.p === p); if (!fl) return; Object.assign(fl, patch); Object.keys(patch).forEach(k => { if (patch[k] === undefined) delete fl[k]; }); });
+}
+async function admFactDrive(x, fl, blob){
+  if (window.RMH?.previewing || !blob) return false;
+  admFactSetFile(x.id, fl.p, { dUp:1, dErr:undefined }); if (page === "admfact") render();
+  const name = [x.month || CURRENT_MONTH, x.prov || "", x.nro || "", fl.n].filter(Boolean).join(" · ").replace(/[\\/:*?"<>|#%]+/g, "_").slice(0, 150);
+  const s = await integ({ action:"fact_session", name, type:blob.type || fl.t || "application/octet-stream", size:blob.size, month:x.month || CURRENT_MONTH }).catch(() => ({}));
+  let ok = false;
+  if (s.ok && s.url){
+    const res = await new Promise(done => { const r = new XMLHttpRequest(); r.open("PUT", s.url); r.setRequestHeader("Content-Type", blob.type || fl.t || "application/octet-stream");
+      r.onload = () => { let j = null; try { j = JSON.parse(r.responseText); } catch {} done(r.status < 300 ? j : null); }; r.onerror = () => done(null); r.send(blob); });
+    if (res?.id){ const fin = await integ({ action:"fact_done", id:res.id, desc:[x.prov, x.nro, x.monto ? admGs(x.monto) : ""].filter(Boolean).join(" · ") }).catch(() => ({}));
+      admFactSetFile(x.id, fl.p, { drive:{ id:res.id, at:new Date().toISOString(), ...(fin.link ? { link:fin.link } : {}) }, dUp:undefined, dErr:undefined }); ok = true; }
+  }
+  if (!ok) admFactSetFile(x.id, fl.p, { dUp:undefined, dErr:s.old ? "script" : "error" });
+  if (admFactById(x.id)) window.RMH?.flushNow?.(); if (page === "admfact") render();
+  return ok;
+}
+// Las que quedaron sin copia (Drive sin conectar, script viejo, sin internet): se bajan de la app y se suben a Drive.
+async function admFactDriveAll(){
+  const m = admUI.factMonth || CURRENT_MONTH, todo = ADM_FACT.filter(x => x.month === m).flatMap(x => (x.files || []).filter(fl => !fl.drive).map(fl => [x, fl]));
+  if (!todo.length) return; admUI.factDriveBusy = true; render(); let n = 0;
+  for (const [x, fl] of todo){ try { const u = await admUrl(fl.p), b = u ? await (await fetch(u)).blob() : null; if (b && await admFactDrive(x, fl, b)) n++; } catch (err){ console.warn("admFactDriveAll", err); } }
+  admUI.factDriveBusy = false; render();
+  toast(n === todo.length ? `Listo: ${n} ${n === 1 ? "archivo copiado" : "archivos copiados"} a Drive.` : n ? `Se copiaron ${n} de ${todo.length}. Los demás quedaron pendientes.` : "No se pudo copiar a Drive. Si falta actualizar el script, Admin total lo hace en Configuración → Integraciones.");
 }
 function admFactSheets(m){
   const l = ADM_FACT.filter(x => x.month === m).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || ""))), H = a => a.map(v => ({ v, s:1 }));
   const d = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : "";
-  return [{ name:"Facturas", cols:[12, 30, 24, 18, 18, 44, 16, 14, 10, 30, 18], rows:[[{ v:`Facturas de Administración de Marketing · ${monthLabel(m)}`, s:1 }], [], H(["Fecha", "Proveedor", "Tipo de proveedor", "Tipo de gasto", "N° de factura", "Detalle", "Monto (Gs.)", "N° de asiento", "SAP", "Trabajo", "Cargó"]),
-    ...l.map(x => { const j = x.job && admById(x.job); return [d(x.fecha), x.prov || "", admFactTipo(x)[0], x.cat || "", x.nro || "", x.det || "", +x.monto || "", x.asiento || "", x.sap ? "Sí" : "No", j ? `${j.code || ""} ${j.title}`.trim() : "", x.by || ""]; }),
-    [], ["", "Total", "", "", "", "", admFactSum(l), "", `${l.filter(x => x.sap).length} de ${l.length}`, "", ""]] }];
+  return [{ name:"Facturas", cols:[12, 30, 14, 14, 24, 18, 18, 44, 16, 14, 10, 30, 18], rows:[[{ v:`Facturas de Administración de Marketing · ${monthLabel(m)}`, s:1 }], [], H(["Fecha", "Proveedor", "RUC", "Timbrado", "Tipo de proveedor", "Tipo de gasto", "N° de factura", "Detalle", "Monto (Gs.)", "N° de asiento", "SAP", "Trabajo", "Cargó"]),
+    ...l.map(x => { const j = x.job && admById(x.job); return [d(x.fecha), x.prov || "", x.ruc || "", x.timbrado || "", admFactTipo(x)[0], x.cat || "", x.nro || "", x.det || "", +x.monto || "", x.asiento || "", x.sap ? "Sí" : "No", j ? `${j.code || ""} ${j.title}`.trim() : "", x.by || ""]; }),
+    [], ["", "Total", "", "", "", "", "", "", admFactSum(l), "", `${l.filter(x => x.sap).length} de ${l.length}`, "", ""]] },
+    admCostSheet(admCostRows(l), `Detalle de las facturas · ${monthLabel(m)}`)];
+}
+function admCostSheet(rows, title){
+  const H = a => a.map(v => ({ v, s:1 })), d = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : "", iva = v => (ADM_FACT_IVA.find(([k]) => k === v) || ["", ""])[1];
+  return { name:"Detalle de costos", cols:[12, 30, 18, 50, 10, 16, 10, 16, 20], rows:[[{ v:title, s:1 }], [], H(["Fecha", "Proveedor", "N° de factura", "Descripción", "Cantidad", "Precio unit. (Gs.)", "IVA", "Total (Gs.)", "Tipo de gasto"]),
+    ...rows.map(r => [d(r.fecha), r.prov, r.nro, r.d, r.c || "", r.pu || "", iva(r.iva), r.t || "", r.cat]), [], ["", "Total", "", "", "", "", "", rows.reduce((a, r) => a + r.t, 0), ""]] };
 }
 // En el Informe del mes: el resumen de las facturas.
 function admFactInfBox(m){
@@ -21262,42 +21444,67 @@ function admFactInfBox(m){
 }
 document.addEventListener("click", async e => {
   if (!viewer || page !== "admfact" || !admSees()) return; const t = e.target;
+  const fv = t.closest("[data-admfview]"); if (fv){ admUI.factView = fv.dataset.admfview; render(); return; }
   const mm = t.closest("[data-admfm]"); if (mm){ const ms = admFactMonths(), i = ms.indexOf(admUI.factMonth || CURRENT_MONTH) + +mm.dataset.admfm; if (ms[i]) admUI.factMonth = ms[i]; render(); return; }
   const sf = t.closest("[data-admfsapf]"); if (sf){ admUI.factSap = sf.dataset.admfsapf; render(); return; }
   const fc = t.closest("[data-admfcat]"); if (fc){ admUI.factCat = fc.dataset.admfcat; render(); return; }
+  const cp = t.closest("[data-admcostper]"); if (cp){ admUI.costPer = cp.dataset.admcostper; render(); return; }
+  const cc = t.closest("[data-admcostcat]"); if (cc){ admUI.costCat = cc.dataset.admcostcat; render(); return; }
+  const co = t.closest("[data-admcostopen]"); if (co){ const x = admFactById(co.dataset.admcostopen); if (x && admEdit()){ admUI.factForm = { mode:"edit", x:JSON.parse(JSON.stringify(x)) }; admUI.factOcr = ""; admUI.factOcrErr = ""; render(); window.scrollTo(0, 0); } return; }
   if (t.closest("[data-admfxls]")){ const m = admUI.factMonth || CURRENT_MONTH; admDownload(xlsxBlob(admFactSheets(m)), `Facturas_Administracion_${m}.xlsx`); return; }
+  if (t.closest("[data-admcostxls]")){ const rows = admCostList(); admDownload(xlsxBlob([admCostSheet(rows, `Detalle de costos · ${admCostPerTxt()}${admUI.costCat && admUI.costCat !== "Todos" ? " · " + admUI.costCat : ""}${admUI.costProv ? " · " + admUI.costProv : ""}`)]), `Detalle_de_costos_${admFileName(admCostPerTxt())}.xlsx`); return; }
   const ff = t.closest("[data-admffile]"); if (ff){ const [id, k] = ff.dataset.admffile.split("|"), x = id === "form" ? admUI.factForm?.x : admFactById(id), fl = x?.files?.[+k]; if (!fl) return;
     const w = window.open("", "_blank"); const u = await admUrl(fl.p); if (u && w) w.location = u; else { w?.close(); toast("No se pudo abrir el archivo."); } return; }
   if (!admEdit()) return;
-  if (t.closest("[data-admfnew]")){ admUI.factForm = { mode:"new", x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:admUI.factMonth || CURRENT_MONTH, fecha:TODAY, files:[] } }; render(); window.scrollTo(0, 0); return; }
+  if (t.closest("[data-admfdrive]")){ const w = window.open("", "_blank"); const j = await integ({ action:"fact_folder", month:admUI.factMonth || CURRENT_MONTH }).catch(() => ({}));
+    if (j.ok && j.folder && w) w.location = j.folder; else { w?.close(); toast(j.error || "No se pudo abrir la carpeta de Drive."); } return; }
+  if (t.closest("[data-admfdrivego]")){ if (!admUI.factDriveBusy) admFactDriveAll(); return; }
+  if (t.closest("[data-admfnew]")){ admUI.factForm = { mode:"new", x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:admUI.factMonth || CURRENT_MONTH, fecha:TODAY, files:[] } }; admUI.factOcr = ""; admUI.factOcrErr = ""; render(); window.scrollTo(0, 0); return; }
   const fh = t.closest("[data-admfhab]"); if (fh){ const s0 = admFactById(fh.dataset.admfhab); if (!s0) return; const m = admUI.factMonth || CURRENT_MONTH;
-    admUI.factForm = { mode:"new", x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:m, fecha:m === CURRENT_MONTH ? TODAY : m + "-01", prov:s0.prov, provTipo:s0.provTipo, cat:s0.cat, ...(s0.provTipo === "fijo" && s0.monto ? { monto:s0.monto } : {}), ...(s0.det ? { det:s0.det } : {}), files:[] } };
-    render(); window.scrollTo(0, 0); toast(s0.provTipo === "fijo" ? "Con el mismo monto del mes anterior: revisalo, subí la factura y guardala." : "Completá el monto de este mes, subí la factura y guardala."); return; }
-  const fe = t.closest("[data-admfedit]"); if (fe){ const x = admFactById(fe.dataset.admfedit); if (x){ admUI.factForm = { mode:"edit", x:JSON.parse(JSON.stringify(x)) }; render(); window.scrollTo(0, 0); } return; }
-  if (t.closest("[data-admfcancel]")){ admUI.factForm = null; render(); return; }
+    admUI.factForm = { mode:"new", catSet:true, x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:m, fecha:m === CURRENT_MONTH ? TODAY : m + "-01", prov:s0.prov, ...(s0.ruc ? { ruc:s0.ruc } : {}), provTipo:s0.provTipo, cat:s0.cat, ...(s0.provTipo === "fijo" && s0.monto ? { monto:s0.monto } : {}), ...(s0.det ? { det:s0.det } : {}), files:[] } };
+    admUI.factOcr = ""; admUI.factOcrErr = ""; render(); window.scrollTo(0, 0); toast(s0.provTipo === "fijo" ? "Con el mismo monto del mes anterior: revisalo, subí la factura y guardala." : "Completá el monto de este mes, subí la factura y guardala."); return; }
+  const fe = t.closest("[data-admfedit]"); if (fe){ const x = admFactById(fe.dataset.admfedit); if (x){ admUI.factForm = { mode:"edit", catSet:true, x:JSON.parse(JSON.stringify(x)) }; admUI.factOcr = ""; admUI.factOcrErr = ""; render(); window.scrollTo(0, 0); } return; }
+  if (t.closest("[data-admfcancel]")){ admUI.factForm = null; admUI.factOcr = ""; admUI.factOcrErr = ""; render(); return; }
+  if (t.closest("[data-admfocr]") && admUI.factForm){ const x = admFactRead(), fl = (x.files || []).find(admFactReadable); if (!fl) return;
+    try { const u = await admUrl(fl.p), b = u ? await (await fetch(u)).blob() : null; if (!b) return toast("No se pudo abrir el archivo."); admFactOcr(new File([b], fl.n, { type:fl.t || b.type })); } catch (err){ toast("No se pudo abrir el archivo."); } return; }
+  if (t.closest("[data-admfitadd]") && admUI.factForm){ const x = admFactRead(); (x.items = x.items || []).push({ iva:"10" }); render(); setTimeout(() => { const l = [...document.querySelectorAll('#admFactForm [name$=".d"]')].pop(); l?.focus(); }, 0); return; }
+  const id2 = t.closest("[data-admfitdel]"); if (id2 && admUI.factForm){ const x = admFactRead(); (x.items || []).splice(+id2.dataset.admfitdel, 1); if (!x.items?.length) delete x.items; render(); return; }
   const fs = t.closest("[data-admfsap]"); if (fs){ const x = admFactById(fs.dataset.admfsap); if (!x) return; x.sap = !x.sap;
     if (x.sap) Object.assign(x, { sapAt:new Date().toISOString(), sapBy:viewer.name }); else { delete x.sapAt; delete x.sapBy; }
     render(); window.RMH?.flushNow?.(); toast(x.sap ? `Listo: la factura de ${x.prov} entró al SAP.` : `La factura de ${x.prov} quedó sin SAP.`); return; }
   const fd = t.closest("[data-admffdel]"); if (fd && admUI.factForm){ const x = admFactRead(), k = +fd.dataset.admffdel, fl = x.files?.[k]; if (!fl || !confirmTap(fd, "admffdel:" + fl.p, "¿Quitar?")) return;
-    x.files.splice(k, 1); if (!admFactById(x.id)?.files?.some(y => y.p === fl.p) && window.RMH?.fileDel) RMH.fileDel(fl.p); render(); return; }
+    x.files.splice(k, 1); if (!admFactById(x.id)?.files?.some(y => y.p === fl.p) && window.RMH?.fileDel){ RMH.fileDel(fl.p); if (fl.th) RMH.fileDel(fl.th); } render(); return; }
   const dl = t.closest("[data-admfdel]"); if (dl){ const x = admFactById(dl.dataset.admfdel); if (!x || !admDelOk() || !confirmTap(dl, "admfdel:" + x.id, "¿Borrar? Tocá de nuevo")) return;
-    ADM_FACT = ADM_FACT.filter(y => y.id !== x.id); admUI.factForm = null; render(); window.RMH?.flushNow?.(); toast(`Borrada la factura de ${x.prov}.`); }
+    ADM_FACT = ADM_FACT.filter(y => y.id !== x.id); admUI.factForm = null; render(); window.RMH?.flushNow?.(); toast(`Borrada la factura de ${x.prov}. La copia en Drive queda.`); }
 });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[data-admcostopen]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("submit", e => { if (e.target.id !== "admFactForm") return; e.preventDefault(); if (admEdit()) admFactSave(); });
-document.addEventListener("input", e => { if (e.target.id !== "admFactQ") return; admUI.factQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById("admFactQ"); if (el){ el.focus(); el.setSelectionRange(pos, pos); } });
+document.addEventListener("input", e => {
+  if (e.target.id === "admFactQ"){ admUI.factQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById("admFactQ"); if (el){ el.focus(); el.setSelectionRange(pos, pos); } }
+  if (e.target.id === "admCostQ"){ admUI.costQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById("admCostQ"); if (el){ el.focus(); el.setSelectionRange(pos, pos); } }
+});
 document.addEventListener("change", async e => {
+  if (e.target.id === "admCostProv"){ admUI.costProv = e.target.value; render(); return; }
+  if (e.target.matches?.("[data-admfcatsel]") && admUI.factForm){ admUI.factForm.catSet = true; return; } // eligió el tipo de gasto a mano: la lectura ya no lo cambia
   const inp = e.target.closest?.("[data-admffup]"); if (!inp || !admUI.factForm || !admEdit()) return;
   const files = [...(inp.files || [])]; inp.value = ""; if (!files.length) return;
   if (window.RMH?.previewing){ toast("En la vista previa no se suben archivos."); return; }
-  const x = admFactRead(); admUI.factBusy = (admUI.factBusy || 0) + 1; render(); let n = 0;
+  const x = admFactRead(), hadOcr = !!x.ocr, up = []; admUI.factBusy = (admUI.factBusy || 0) + 1; render();
   for (const fl of files){
     if (fl.size > 15 * 1048576){ toast(`“${fl.name}” supera 15 MB.`); continue; }
     const p = `adm/fact/${x.month || CURRENT_MONTH}/${x.id}-${Date.now().toString(36)}-${admFileName(fl.name).slice(-80) || "factura"}`;
     toast(`Subiendo “${fl.name}”…`); const r = window.RMH?.upload ? await RMH.upload(p, fl) : { ok:false, error:"Sin conexión" };
     if (!r?.ok){ toast(`${r?.error || "No se pudo subir"}: ${fl.name}`); continue; }
-    (x.files = x.files || []).push({ p, n:fl.name, s:fl.size, t:fl.type || "" }); n++;
+    const entry = { p, n:fl.name, s:fl.size, t:fl.type || "" }, tb = await admFactThumb(fl);
+    if (tb){ const th = p + "_t.jpg", r2 = await RMH.upload(th, new File([tb], "miniatura.jpg", { type:"image/jpeg" })); if (r2?.ok){ entry.th = th; admUrls.set(th, { u:URL.createObjectURL(tb), local:true }); } }
+    (x.files = x.files || []).push(entry); up.push([entry, fl]);
   }
-  admUI.factBusy = Math.max(0, admUI.factBusy - 1); render(); if (n) toast(n === 1 ? "Listo: el archivo quedó en la factura (tocá Guardar)." : `Listo: ${n} archivos (tocá Guardar).`);
+  admUI.factBusy = Math.max(0, admUI.factBusy - 1); render();
+  if (!up.length) return;
+  toast(up.length === 1 ? "Listo: la factura quedó subida." : `Listo: ${up.length} archivos subidos.`);
+  const first = up.find(([, fl]) => admFactReadable(fl));
+  if (first && !hadOcr) admFactOcr(first[1]); // lee los datos solo la primera vez (después, con «Volver a leer»)
+  for (const [entry, fl] of up) await admFactDrive(x, entry, fl); // la copia en Drive, de a uno
 });
 let ADM_FOTOS = []; // { id, p, t, w, h, month, date, at, by, marca, local, localName, job, note }
 const admFotoById = id => ADM_FOTOS.find(x => x.id === id);
@@ -24113,7 +24320,7 @@ function render(){
   if (render.prevPage === "admtab" && page !== "admtab") admUI.form = null; // v401: al salir del tablero se cierra el trabajo abierto
   if (render.prevPage === "admev" && page !== "admev"){ admUI.ev = null; admUI.evForm = null; admUI.evItem = null; admUI.evPick = null; admUI.evBack = null; }
   if (render.prevPage === "solped" && page !== "solped" && admUI.evForm?.from === "solped") admUI.evForm = null;
-  if (render.prevPage === "admfact" && page !== "admfact") admUI.factForm = null; // v460 // v432
+  if (render.prevPage === "admfact" && page !== "admfact"){ admUI.factForm = null; admUI.factOcr = ""; admUI.factOcrErr = ""; } // v460 · v466 // v432
   if ((render.prevPage === "pedcom" || render.prevPage === "solped") && page !== render.prevPage){ pcUI.form = null; pcUI.open = null; pcUI.view = "tabla"; } // Pedidos Comercial: al salir se cierra el pedido abierto y se vuelve a entrar por la tabla
   if (render.prevPage && page !== render.prevPage){ if (!render.goingBack){ navHist.push(render.prevPage); if (navHist.length > 30) navHist.shift(); } if (jobUI.ficha && jobUI.ficha === render.prevFicha) jobUI.ficha = null; if (jobUI.form && jobUI.form === render.prevForm) jobUI.form = null; }
   if (page === "seguimiento" && render.prevPage !== "seguimiento"){ segUI.acc = false; segUI.fx = "open"; } // v375: al entrar al panel, “Quién lo ve” cerrado (lo demás queda donde estaba) · v380: con animación de entrada
