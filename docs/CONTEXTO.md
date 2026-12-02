@@ -198,6 +198,20 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v468 · Rutina de Claude para las facturas e Informe con «Por persona» (02/12/2026):** pedidos de Admin total («no tenemos agentes
+  automáticos: que Claude lea en una rutina las facturas del Drive y las cargue en la app»; «el informe solo Marlene, Admin y Fede, en la botonera,
+  por persona y general»). (1) **Rutina de Claude:** una **tarea programada de Claude Code** (con el plan de la cuenta, sin clave de la API;
+  conectores Google Drive y Supabase) lee la carpeta de Drive **«Facturas Administración de Marketing»**: las facturas con copia en Drive que
+  todavía no se leyeron (`!x.ocr`) y los archivos que se suben directo a esa carpeta (factura nueva, `src:"drive"`, `files[].drive` sin `p`,
+  `by:"Rutina de Claude"`, `ocr.model:"rutina"`). Carga lo leído con **`private.adm_fact_upsert(jsonb)`** (migración
+  `20261202150000_facturas_rutina_claude.sql`: une por id, suma campos sin borrar, sube la versión; solo desde el servidor). En la app:
+  si `/api/agente` responde `nokey`, no es error: «La lee la rutina de Claude» (`ADM_RUTINA`, `admUI.factNoKey`); aviso con las que
+  esperan, etiquetas «Desde Drive» y «Por leer»; «Ver» de un archivo solo en Drive abre Drive (`admFactFileUrl`). Los avisos de seguimiento,
+  envío al proveedor e implementación ya no salen como «comentó en tu trabajo» (`jobPopInfo`). (2) **Informe del mes** (`adminf`):
+  solo **la líder (Marlene), Admin y Admin total** (`admInfCan`; Alyssa no), **en el menú** otra vez; dos niveles: **Informe general** (el
+  de antes) y **Por persona** (`admPeopleReport`: acciones en el Tablero, trabajos a cargo, pedidos pasados al Tablero, solicitudes,
+  locales implementados, fotos, facturas cargadas y al SAP, eventos y cosas marcadas; Excel y PDF también). **Facturas** sigue para Admin,
+  Admin total (no Alyssa) y Administración.
 - **v467 · La lectura de facturas va por `/api/agente` (02/12/2026):** la v466 agregaba `api/factura.js` como función nueva y **Vercel no
   publicó** (el plan admite **12 funciones** y ya había 12: `api/*.js` sin contar `_lib`). La lectura pasó a `api/_lib/factura.js` y la
   atiende **`/api/agente` con `action:"factura"`** (antes del control de roles de los agentes: para facturas, Admin total, Admin y
