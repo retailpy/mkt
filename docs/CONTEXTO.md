@@ -198,6 +198,22 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v466 · Facturas: se leen solas, con miniatura, copia en Drive y «Detalle de costos» (02/12/2026):** pedido de Admin total.
+  (1) **Lectura automática:** al subir la factura (PDF o foto) la app la manda a **`/api/factura`** (función de Vercel nueva, como `api/agente.js`:
+  sesión de Admin total, Admin o Administración; usa `ANTHROPIC_API_KEY` de Vercel, modelo `claude-opus-5-5` con salida estructurada
+  `output_config.format` JSON y `fallbacks:"default"`). Devuelve proveedor, RUC, timbrado, número, fecha, condición, **cada ítem** (cantidad,
+  descripción, precio unitario, IVA, total), subtotales e IVA, total, tipo de gasto sugerido, resumen y confianza. `admFactApply` completa
+  lo vacío del formulario (no pisa lo escrito; el tipo de gasto solo si no se eligió a mano) y reemplaza las líneas del detalle
+  (`x.items`, `x.iva`, `x.ocr`). Si falla (sin clave, sin saldo…), avisa y se completa a mano; «Volver a leer». PDF de más de 3 MB: van
+  sus 2 primeras páginas como imagen. (2) **Miniatura:** foto achicada o la primera página del PDF con **pdf.js** (`pdfjs-dist@3.11.174`
+  de jsdelivr, se carga solo al subir un PDF) → `<archivo>_t.jpg` en el bucket. (3) **Copia en Drive:** script de Drive **versión 10**
+  (`SCRIPT_V`): carpeta **«Facturas Administración de Marketing»** en Mi unidad (la crea sola; id en las propiedades del script), una carpeta
+  por mes, **privada** (no se comparte). Acciones `fact_session` / `fact_done` / `fact_folder` en `integraciones` (solo Admin total, Admin y
+  Administración); el navegador sube el archivo directo. Queda en `files[i].drive`; las que no se pudieron copiar (script viejo, sin Drive)
+  salen arriba con «Copiar a Drive» (`admFactDriveAll`). **Admin total tiene que actualizar el script** (Configuración → Integraciones).
+  (4) **«Detalle de costos»** (pestaña en Facturas): todos los ítems de todas las facturas (las que no tienen ítems, una línea), con
+  período (mes / año / todo), tipo de gasto, proveedor y búsqueda; totales, «En qué se gasta» y «A quién se le paga»; Excel. El Excel del
+  mes suma la hoja «Detalle de costos». Todo adentro del Panel de Trabajo de Administración.
 - **v465 · En las TV, el tiempo de cada pantalla corre cuando cargaron las imágenes (02/12/2026):** pedido de Admin total (“una vez que se carguen todas las imágenes, ahí recién corre el tiempo de la pantalla, para que se vea bien toda la info en la TV”). `tvWhenImgs(stage, cb)` espera a que carguen (o fallen) todas las imágenes visibles de la pantalla y recién ahí arranca el reloj y la barrita (`tvBarSet`): TV 1 Team (`tvTeamLoop`), TV 2 Redes (`tvStart`) y TV 3 Impacto (`impLoop`); también al pasar con “‹ Anterior / Siguiente ›”. Si una imagen tarda mucho o no llega, a los **25 s** (`TV_IMG_MAX`) arranca igual, para que el televisor no se quede trabado. Si no hay nada que esperar, corre enseguida. Los relojes pasaron de `setInterval` a `setTimeout` (cada pantalla vuelve a esperar sus imágenes). Pruebas: `t464` (imágenes que tardan 3 s: la barrita queda quieta y arranca cuando llegan) y `t464b` (la TV 1 sigue pasando sola cada 10 s).
 - **v464 · Administración ve el Informe mensual, solo la parte de Redes sociales (02/12/2026):** pedido de Admin total («que puedan ver
   el informe de redes sociales, solo el de las redes»). `ROLE_DEFAULTS["Administración"]` suma `reportes` (permsV 12: se les agrega una sola
