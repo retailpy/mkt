@@ -9,8 +9,9 @@
 //   boceto_upload {job,name,type,data} · boceto_delete {id}          → bocetos de los pedidos (carpeta de Bocetos, una carpeta por mes)
 //   boceto_session {job,name,type,size} · boceto_done {id}            → v345: bocetos de hasta 100 MB, directo a Drive (el navegador sube el archivo)
 //   doc_session {name,type,size} · doc_done {id} · doc_folder        → documentos del chat, en su formato original ("Documentos Retail MKT", una carpeta por mes)
-//   fact_session {name,type,size,month} · fact_done {id,desc} · fact_folder {month} → v466: copia de las facturas de Administración de Marketing
-//                                                                    ("Facturas Administración de Marketing", una carpeta por mes; privada) · solo Admin total, Admin y Administración
+//   adm_session {what,name,type,size,month} · adm_done {id,desc} · adm_folder {what,month} → v469: lo de Administración de Marketing en Drive
+//     ("Administración de Marketing" → año → "MM Mes" → "Facturas" o "Fotos de evidencia"; privada) · solo Admin total, Admin y Administración
+//     (fact_session / fact_done / fact_folder: lo mismo con what:"fact", de la v466)
 //   tendencias {area:"dg"|"cm"|"ideas", force?}                      → campañas, piezas y contenidos con foto, en español (force: solo Admin total)
 //   noticias {force?}                                                → lo que sale en los medios de Paraguay sobre Retail S.A. y sus marcas (3 meses)
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -40,7 +41,7 @@ const CHAT_MAX = 4 * 1024 * 1024; // la app achica las fotos antes de subirlas (
 const BOCETO_MAX = 10 * 1024 * 1024; // boceto liviano para ver cómo va (el original va en los links del pedido)
 const BOCETO_BIG = 100 * 1024 * 1024; // v345: bocetos subidos directo a Drive (varios a la vez), hasta 100 MB cada uno
 const TYPES = ["image/png", "image/webp", "image/gif", "image/jpeg"];
-const SCRIPT_V = 10; // versión del script de Drive que necesita la app (10: copia de las facturas de Administración de Marketing, en su carpeta privada · 9: bocetos grandes directo a la carpeta de Bocetos · 2: fotos del chat por mes · 3: bocetos · 4: Comercial y videos de CM · 5: respaldo de las ofertas · 6: documentos del chat · 7: ofertas de Superseis, Stock y Delimarket en varias carpetas · 8: carpeta «MKT - FOLLETOS» de las quincenales)
+const SCRIPT_V = 11; // versión del script de Drive que necesita la app (11: carpeta «Administración de Marketing» → año → mes → Facturas y Fotos de evidencia · 10: copia de las facturas · 9: bocetos grandes directo a la carpeta de Bocetos · 2: fotos del chat por mes · 3: bocetos · 4: Comercial y videos de CM · 5: respaldo de las ofertas · 6: documentos del chat · 7: ofertas de Superseis, Stock y Delimarket en varias carpetas · 8: carpeta «MKT - FOLLETOS» de las quincenales)
 const SCRIPT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/;
 const thumb = (id: string) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w320`;
 
@@ -56,7 +57,7 @@ const scriptText = (secret: string) => `// Retail MKT Hub · stickers, fotos del
 //   Videos editados de CM → su carpeta, con una carpeta por mes y año; el video se sube directo a Drive.
 //   Respaldo de las ofertas → el Excel de cada quincena, el día que empieza, en la carpeta del mes y año de la oferta.
 //   Documentos del chat (PDF, fotos en alta, videos, Word, Excel…) → "Documentos Retail MKT", una carpeta por mes; se suben directo a Drive, en su formato original.
-//   Facturas de Administración de Marketing (versión 10) → "Facturas Administración de Marketing" (la crea sola), una carpeta por mes; NO se comparte: solo la ve esta cuenta de Drive.
+//   Administración de Marketing (versión 11) → "Administración de Marketing" (la crea sola) → una carpeta por año → una por mes → "Facturas" y "Fotos de evidencia"; NO se comparte: solo la ve esta cuenta de Drive.
 // Pegalo en script.google.com y publicalo como Aplicación web (Ejecutar como: Yo · Acceso: Cualquier usuario).
 // Si ya estaba publicado: Implementar → Administrar implementaciones → lápiz → Versión: Nueva versión → Implementar
 // (así queda la misma URL). Tiene una clave secreta adentro: no lo compartas.
@@ -70,7 +71,8 @@ const COMERCIAL_FOLDERS = ${JSON.stringify(FUENTES.map((f) => f.id))};
 const VIDEO_FOLDER_ID = "${VIDEO_FOLDER_ID}";
 const BACKUP_FOLDER_ID = "${BACKUP_FOLDER_ID}";
 const DOCS_FOLDER_ID = "${DOCS_FOLDER_ID}";
-const FACT_NAME = "Facturas Administración de Marketing";
+const ADM_NAME = "Administración de Marketing";
+const ADM_KINDS = { fact: "Facturas", foto: "Fotos de evidencia" };
 const MAX_BYTES = ${MAX_BYTES};
 const CHAT_MAX = ${CHAT_MAX};
 const BOCETO_MAX = ${BOCETO_MAX};
@@ -117,9 +119,9 @@ function doPost(e){
   if (b.kind === "doc_folder") return docFolder();
   if (b.kind === "doc_session") return docSession(b);
   if (b.kind === "doc_done") return docDone(b);
-  if (b.kind === "fact_folder") return factFolder(b);
-  if (b.kind === "fact_session") return factSession(b);
-  if (b.kind === "fact_done") return factDone(b);
+  if (b.kind === "adm_folder") return admFolderOut(b);
+  if (b.kind === "adm_session") return admSession(b);
+  if (b.kind === "adm_done") return admDone(b);
   if (b.kind === "backup_copy") return backupCopy(b);
   if (b.kind === "backup_file") return backupFile(b);
   if (TYPES.indexOf(b.type) < 0) return out({ ok: false, error: "tipo de imagen no permitido" });
@@ -247,38 +249,49 @@ function docDone(b){
   return out({ ok: true, link: f.getUrl(), name: f.getName(), mime: f.getMimeType(), size: f.getSize() });
 }
 
-// Facturas de Administración de Marketing (versión 10): una copia de cada factura en "Facturas Administración de Marketing"
-// (la carpeta se crea sola en Mi unidad la primera vez), con una carpeta por mes. No se comparte: solo la ve esta cuenta.
-function factRoot(){
-  const props = PropertiesService.getScriptProperties(), id = props.getProperty("FACT_ROOT");
+// Administración de Marketing (versión 11): todo lo del área en "Administración de Marketing" (la carpeta se crea sola en Mi unidad
+// la primera vez; si ya existe con ese nombre, se usa esa) → una carpeta por año ("2026") → una por mes ("12 Diciembre") → "Facturas"
+// o "Fotos de evidencia". No se comparte: solo la ve esta cuenta (o con quien la compartas a mano).
+function admChild(parent, name){
+  const it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+function admRoot(){
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty("ADM_ROOT");
   if (id){ try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (err){} }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { const f = admChild(DriveApp.getRootFolder(), ADM_NAME); props.setProperty("ADM_ROOT", f.getId()); return f; } finally { lock.releaseLock(); }
+}
+function admFolder(what, ymWanted){
+  const ym = /^\\d{4}-\\d{2}$/.test(ymWanted || "") ? ymWanted : Utilities.formatDate(new Date(), "America/Asuncion", "yyyy-MM"), root = admRoot();
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const it = DriveApp.getRootFolder().getFoldersByName(FACT_NAME), f = it.hasNext() ? it.next() : DriveApp.getRootFolder().createFolder(FACT_NAME);
-    props.setProperty("FACT_ROOT", f.getId()); return f;
+    const year = admChild(root, ym.slice(0, 4)), month = admChild(year, ym.slice(5) + " " + MESES[Number(ym.slice(5)) - 1]);
+    return admChild(month, ADM_KINDS[what] || ADM_KINDS.fact);
   } finally { lock.releaseLock(); }
 }
-function factFolder(b){
-  const root = factRoot(), month = monthFolder(root.getId(), b.month);
-  return out({ ok: true, folder: month.getUrl(), root: root.getUrl(), month: month.getName() });
+function admFolderOut(b){
+  const f = admFolder(b.what, b.month);
+  return out({ ok: true, folder: f.getUrl(), root: admRoot().getUrl(), name: f.getName() });
 }
-function factSession(b){
-  const folder = monthFolder(factRoot().getId(), b.month), size = Number(b.size) || 0;
+function admSession(b){
+  const folder = admFolder(b.what, b.month), size = Number(b.size) || 0;
   if (!size || size > 50 * 1024 * 1024) return out({ ok: false, error: "tamaño inválido" });
   const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,webViewLink", {
     method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
     headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": String(b.type || "application/octet-stream"), "X-Upload-Content-Length": String(size), Origin: String(b.origin || "") },
-    payload: JSON.stringify({ name: String(b.name || "factura").slice(0, 160), parents: [folder.getId()], description: String(b.by || "").slice(0, 40) }),
+    payload: JSON.stringify({ name: String(b.name || "archivo").slice(0, 160), parents: [folder.getId()], description: String(b.by || "").slice(0, 40) }),
   });
   const url = res.getHeaders()["Location"] || res.getHeaders()["location"];
   if (res.getResponseCode() >= 300 || !url) return out({ ok: false, error: "Drive no abrió la subida (" + res.getResponseCode() + ")" });
   return out({ ok: true, url: url, folder: folder.getUrl() });
 }
-function factDone(b){
+function admDone(b){
   let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
-  const rootId = factRoot().getId(); let ok = false, folder = "";
-  for (const ps = f.getParents(); ps.hasNext();){ const p = ps.next(); for (const pp = p.getParents(); pp.hasNext();) if (pp.next().getId() === rootId){ ok = true; folder = p.getUrl(); } }
-  if (!ok) return out({ ok: false, error: "no es de la carpeta de facturas" });
+  const rootId = admRoot().getId(); let ok = false, folder = "";
+  // el archivo está en Administración de Marketing → año → mes → Facturas/Fotos (3 carpetas arriba está la raíz)
+  for (const ps = f.getParents(); ps.hasNext();){ const p = ps.next(); let up = p;
+    for (let k = 0; k < 4 && up; k++){ if (up.getId() === rootId){ ok = true; folder = p.getUrl(); break; } const it = up.getParents(); up = it.hasNext() ? it.next() : null; } }
+  if (!ok) return out({ ok: false, error: "no es de la carpeta de Administración de Marketing" });
   if (b.desc) try { f.setDescription(String(b.desc).slice(0, 500)); } catch (err){}
   return out({ ok: true, link: f.getUrl(), name: f.getName(), mime: f.getMimeType(), size: f.getSize(), folder: folder });
 }
@@ -761,22 +774,23 @@ Deno.serve(async (req) => {
         const name = String(b.name || "documento").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "documento";
         return json(await scriptPost(c, { kind: "doc_session", name, type, size, origin: req.headers.get("origin") || "", by: m.person_id }));
       }
-      // v466 · Copia de las facturas de Administración de Marketing en Drive (carpeta propia, una por mes, privada).
-      case "fact_folder": case "fact_session": case "fact_done": {
+      // v466 · v469 · Lo de Administración de Marketing en Drive ("Administración de Marketing" → año → mes → Facturas o Fotos de evidencia; privada).
+      case "adm_folder": case "adm_session": case "adm_done": case "fact_folder": case "fact_session": case "fact_done": {
         if (!["Admin total", "Admin", "Administración"].includes(m.role)) return json({ ok: false, error: "Solo Administración de Marketing, Admin y Admin total" }, 403);
         if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Falta conectar Google Drive (Configuración → Integraciones)." });
-        if (await scriptVersion(c.sticker_url, c.sticker_secret) < 10) return json({ ok: false, old: true, error: "Falta actualizar el script de Google Drive para la copia de las facturas: Admin total lo hace en Configuración → Integraciones." });
+        if (await scriptVersion(c.sticker_url, c.sticker_secret) < 11) return json({ ok: false, old: true, error: "Falta actualizar el script de Google Drive para guardar lo de Administración de Marketing: Admin total lo hace en Configuración → Integraciones." });
+        const act = String(b.action).replace(/^fact_/, "adm_"), what = String(b.action).startsWith("fact_") ? "fact" : ["fact", "foto"].includes(String(b.what)) ? String(b.what) : "fact";
         const month = /^\d{4}-\d{2}$/.test(String(b.month || "")) ? String(b.month) : "";
-        if (b.action === "fact_folder") return json(await scriptPost(c, { kind: "fact_folder", month }));
-        if (b.action === "fact_done"){
+        if (act === "adm_folder") return json(await scriptPost(c, { kind: "adm_folder", what, month }));
+        if (act === "adm_done"){
           if (!/^[\w-]{10,100}$/.test(String(b.id || ""))) return json({ ok: false, error: "Archivo inválido" });
-          return json(await scriptPost(c, { kind: "fact_done", id: String(b.id), desc: String(b.desc || "").slice(0, 500) }));
+          return json(await scriptPost(c, { kind: "adm_done", id: String(b.id), desc: String(b.desc || "").slice(0, 500) }));
         }
         const size = Number(b.size) || 0, type = String(b.type || "application/octet-stream").slice(0, 120);
         if (!/^[\w.+-]+\/[\w.+-]+$/.test(type)) return json({ ok: false, error: "Tipo de archivo inválido" });
-        if (!size || size > 50 * 1024 * 1024) return json({ ok: false, error: "La factura supera 50 MB" });
-        const name = String(b.name || "factura").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "factura";
-        return json(await scriptPost(c, { kind: "fact_session", name, type, size, month, origin: req.headers.get("origin") || "", by: m.person_id }));
+        if (!size || size > 50 * 1024 * 1024) return json({ ok: false, error: "El archivo supera 50 MB" });
+        const name = String(b.name || "archivo").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "archivo";
+        return json(await scriptPost(c, { kind: "adm_session", what, name, type, size, month, origin: req.headers.get("origin") || "", by: m.person_id }));
       }
       case "boceto_delete": {
         const id = String(b.id || "");

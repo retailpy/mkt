@@ -6418,7 +6418,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v468";
+const APP_VER = "v469";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -21183,7 +21183,7 @@ function admImplBox(){
 // bucket privado “material” (adm/fact/AAAA-MM/…). Los proveedores habituales que todavía no tienen la factura del mes salen arriba.
 // v466: al subir la factura se arma la miniatura (la foto o la primera página del PDF, con pdf.js), Claude lee sus datos
 // (/api/agente con action:"factura": proveedor, RUC, timbrado, número, fecha, cada ítem con cantidad, precio e IVA, y el total) y completa el formulario,
-// y se guarda una copia en Drive («Facturas Administración de Marketing», una carpeta por mes; script de Drive versión 10).
+// y se guarda una copia en Drive (v469: «Administración de Marketing» → año → mes → «Facturas»; script de Drive versión 11).
 // «Detalle de costos»: todos los ítems de todas las facturas, con filtros (período, tipo de gasto, proveedor, texto) y totales.
 let ADM_FACT = []; // { id, month, fecha, prov, ruc, timbrado, cond, provTipo:"fijo"|"variable"|"ocasional", cat, nro, monto, det, asiento, sap, sapAt, sapBy, job,
                    //   items:[{ c, d, pu, iva:"10"|"5"|"exenta"|"", t }], iva:{ ex, g5, g10, i5, i10 }, ocr:{ at, model, conf, notas, es },
@@ -21201,7 +21201,7 @@ const admFactItSum = x => (x.items || []).reduce((a, it) => a + (+it.t || 0), 0)
 const admFactDriveSt = x => { const fs = x.files || []; return !fs.length ? "" : fs.every(f => f.drive) ? "ok" : fs.some(f => f.dErr === "script") ? "script" : "pend"; };
 const admFactReadable = f => /^(application\/pdf|image\/)/.test(f?.type || f?.t || "");
 // v468 · Rutina de Claude (tarea programada con el plan de la cuenta, sin clave de la API): lee las facturas de la carpeta de Drive
-// «Facturas Administración de Marketing» y carga lo leído (private.adm_fact_upsert). Lee las que tienen copia en Drive y todavía no se
+// «Administración de Marketing» → año → mes → «Facturas» y carga lo leído (private.adm_fact_upsert). Lee las que tienen copia en Drive y todavía no se
 // leyeron, y las que se suben directo a esa carpeta (quedan como facturas nuevas, src:"drive").
 const ADM_RUTINA = "de lunes a viernes, a las 8:47 y a las 16:47";
 const admFactWaits = x => !x.ocr && (x.files || []).some(fl => fl.drive && admFactReadable(fl));
@@ -21263,7 +21263,7 @@ function pAdmFact(){
   <div class="grid kpis admkpis">${kpi(admGs(tot), "Total del mes", `${all.length} ${all.length === 1 ? "factura" : "facturas"}`)}${kpi(`${sapN} de ${all.length}`, "Entraron al SAP", falta ? `${falta} ${falta === 1 ? "falta" : "faltan"}` : all.length ? "todas" : "—", falta ? "down" : "")}
     ${kpi(admGs(admFactSum(all.filter(x => x.provTipo !== "ocasional"))), "Proveedores habituales", `${all.filter(x => x.provTipo !== "ocasional").length} facturas`)}${kpi(admGs(admFactSum(all.filter(x => x.provTipo === "ocasional"))), "Ocasionales", `${all.filter(x => x.provTipo === "ocasional").length} facturas`)}</div>
   ${pendDrive.length && ed ? `<div class="admdrvbar">${icon("cloud-off")}<span>${pendDrive.length} ${pendDrive.length === 1 ? "factura no tiene" : "facturas no tienen"} la copia en Drive${pendDrive.some(x => admFactDriveSt(x) === "script") ? " (falta actualizar el script de Google Drive: Admin total, en Configuración → Integraciones)" : ""}.</span><button type="button" class="btn sm" data-admfdrivego ${admUI.factDriveBusy ? "disabled" : ""}>${icon("cloud-upload")} ${admUI.factDriveBusy ? "Copiando…" : "Copiar a Drive"}</button></div>` : ""}
-  ${waits.length || ADM_FACT.some(x => x.src === "drive") ? `<div class="admocr admrut">${icon("calendar-clock")}<span><b>Rutina de Claude</b> (${ADM_RUTINA}): lee las facturas que tienen copia en Drive y carga sus datos; las que se suben directo a la carpeta de Drive «Facturas Administración de Marketing» también aparecen acá solas.${waits.length ? ` <b>${waits.length} ${waits.length === 1 ? "espera" : "esperan"} la próxima lectura.</b>` : ""}</span></div>` : ""}
+  ${waits.length || ADM_FACT.some(x => x.src === "drive") ? `<div class="admocr admrut">${icon("calendar-clock")}<span><b>Rutina de Claude</b> (${ADM_RUTINA}): lee las facturas que tienen copia en Drive y carga sus datos; las que se suben directo a Drive («Administración de Marketing» → año → mes → «Facturas») también aparecen acá solas.${waits.length ? ` <b>${waits.length} ${waits.length === 1 ? "espera" : "esperan"} la próxima lectura.</b>` : ""}</span></div>` : ""}
   ${hab.length && ed ? `<section class="panel admhab"><h2 class="pmh">${pmIco("repeat")}Habituales sin la factura de ${monthName(m)} <span class="note">${hab.length}</span></h2><div class="list">${hab.map(x => `<div class="row"><span class="aico" style="--c:${admFactTipo(x)[1]}">${icon("repeat")}</span><div class="grow"><div class="t">${esc(x.prov)}</div><div class="m">${esc(x.cat || "")} · ${esc(admFactTipo(x)[0])} · la última: ${monthLabel(x.month)}${x.monto ? " · " + admGs(x.monto) : ""}</div></div><button type="button" class="btn sm primary" data-admfhab="${esc(x.id)}">${icon("plus")} Cargar la de ${monthName(m)}</button></div>`).join("")}</div></section>` : ""}
   ${all.length ? `<div class="grid two"><section class="panel"><h2 class="pmh">${pmIco("chart-column")}Por tipo de gasto</h2>${bars(byCat, tot)}</section><section class="panel"><h2 class="pmh">${pmIco("users")}Por tipo de proveedor</h2>${bars(byTipo, tot)}</section></div>` : ""}
   ${cats.length > 1 ? `<div class="chips" style="margin:4px 0 10px">${["Todas", ...cats].map(c => `<button type="button" class="chip ${cat === c ? "on" : ""}" data-admfcat="${esc(c)}">${esc(c)} <b>${c === "Todas" ? all.length : all.filter(x => x.cat === c).length}</b></button>`).join("")}</div>` : ""}
@@ -21413,25 +21413,30 @@ async function admFactThumb(file){
   try { const b = file.type === "application/pdf" ? (await admPdfPages(file, 420, 1)).blobs[0] : /^image\//.test(file.type) ? (await shrinkPhoto(file, 420, .72)).blob : null; return b || null; }
   catch (err){ console.warn("admFactThumb", err); return null; }
 }
-// v466 · Copia en Drive («Facturas Administración de Marketing» → carpeta del mes). Se guarda en el archivo de la factura (drive:{ id, link }).
+// v469 · Copia en Drive de lo de Administración de Marketing: «Administración de Marketing» → año → «MM Mes» → «Facturas» o «Fotos de evidencia»
+// (script de Drive versión 11). Devuelve { id, link } o { err:"script"|"error" }.
+async function admDriveUp(what, month, name, blob, desc){
+  if (window.RMH?.previewing || !blob) return { err:"error" };
+  const s = await integ({ action:"adm_session", what, name:String(name || "archivo").replace(/[\\/:*?"<>|#%]+/g, "_").slice(0, 150), type:blob.type || "application/octet-stream", size:blob.size, month:month || CURRENT_MONTH }).catch(() => ({}));
+  if (!s.ok || !s.url) return { err:s.old ? "script" : "error" };
+  const res = await new Promise(done => { const r = new XMLHttpRequest(); r.open("PUT", s.url); r.setRequestHeader("Content-Type", blob.type || "application/octet-stream");
+    r.onload = () => { let j = null; try { j = JSON.parse(r.responseText); } catch {} done(r.status < 300 ? j : null); }; r.onerror = () => done(null); r.send(blob); });
+  if (!res?.id) return { err:"error" };
+  const fin = await integ({ action:"adm_done", id:res.id, desc:desc || "" }).catch(() => ({}));
+  return { id:res.id, at:new Date().toISOString(), ...(fin.link ? { link:fin.link } : {}) };
+}
+// v466 · Copia en Drive de la factura. Se guarda en el archivo de la factura (drive:{ id, link }).
 function admFactSetFile(xid, p, patch){
   [admFactById(xid), admUI.factForm?.x.id === xid ? admUI.factForm.x : null].forEach(x => { const fl = x && (x.files || []).find(y => y.p === p); if (!fl) return; Object.assign(fl, patch); Object.keys(patch).forEach(k => { if (patch[k] === undefined) delete fl[k]; }); });
 }
 async function admFactDrive(x, fl, blob){
   if (window.RMH?.previewing || !blob) return false;
   admFactSetFile(x.id, fl.p, { dUp:1, dErr:undefined }); if (page === "admfact") render();
-  const name = [x.month || CURRENT_MONTH, x.prov || "", x.nro || "", fl.n].filter(Boolean).join(" · ").replace(/[\\/:*?"<>|#%]+/g, "_").slice(0, 150);
-  const s = await integ({ action:"fact_session", name, type:blob.type || fl.t || "application/octet-stream", size:blob.size, month:x.month || CURRENT_MONTH }).catch(() => ({}));
-  let ok = false;
-  if (s.ok && s.url){
-    const res = await new Promise(done => { const r = new XMLHttpRequest(); r.open("PUT", s.url); r.setRequestHeader("Content-Type", blob.type || fl.t || "application/octet-stream");
-      r.onload = () => { let j = null; try { j = JSON.parse(r.responseText); } catch {} done(r.status < 300 ? j : null); }; r.onerror = () => done(null); r.send(blob); });
-    if (res?.id){ const fin = await integ({ action:"fact_done", id:res.id, desc:[x.prov, x.nro, x.monto ? admGs(x.monto) : ""].filter(Boolean).join(" · ") }).catch(() => ({}));
-      admFactSetFile(x.id, fl.p, { drive:{ id:res.id, at:new Date().toISOString(), ...(fin.link ? { link:fin.link } : {}) }, dUp:undefined, dErr:undefined }); ok = true; }
-  }
-  if (!ok) admFactSetFile(x.id, fl.p, { dUp:undefined, dErr:s.old ? "script" : "error" });
+  const r = await admDriveUp("fact", x.month || CURRENT_MONTH, [x.month || CURRENT_MONTH, x.prov || "", x.nro || "", fl.n].filter(Boolean).join(" · "), blob, [x.prov, x.nro, x.monto ? admGs(x.monto) : ""].filter(Boolean).join(" · "));
+  if (r.id) admFactSetFile(x.id, fl.p, { drive:{ id:r.id, at:r.at, ...(r.link ? { link:r.link } : {}) }, dUp:undefined, dErr:undefined });
+  else admFactSetFile(x.id, fl.p, { dUp:undefined, dErr:r.err });
   if (admFactById(x.id)) window.RMH?.flushNow?.(); if (page === "admfact") render();
-  return ok;
+  return !!r.id;
 }
 // Las que quedaron sin copia (Drive sin conectar, script viejo, sin internet): se bajan de la app y se suben a Drive.
 async function admFactDriveAll(){
@@ -21474,7 +21479,7 @@ document.addEventListener("click", async e => {
   const ff = t.closest("[data-admffile]"); if (ff){ const [id, k] = ff.dataset.admffile.split("|"), x = id === "form" ? admUI.factForm?.x : admFactById(id), fl = x?.files?.[+k]; if (!fl) return;
     const w = window.open("", "_blank"); const u = await admFactFileUrl(fl); if (u && w) w.location = u; else { w?.close(); toast("No se pudo abrir el archivo."); } return; }
   if (!admEdit()) return;
-  if (t.closest("[data-admfdrive]")){ const w = window.open("", "_blank"); const j = await integ({ action:"fact_folder", month:admUI.factMonth || CURRENT_MONTH }).catch(() => ({}));
+  if (t.closest("[data-admfdrive]")){ const w = window.open("", "_blank"); const j = await integ({ action:"adm_folder", what:"fact", month:admUI.factMonth || CURRENT_MONTH }).catch(() => ({}));
     if (j.ok && j.folder && w) w.location = j.folder; else { w?.close(); toast(j.error || "No se pudo abrir la carpeta de Drive."); } return; }
   if (t.closest("[data-admfdrivego]")){ if (!admUI.factDriveBusy) admFactDriveAll(); return; }
   if (t.closest("[data-admfnew]")){ admUI.factForm = { mode:"new", x:{ id:"FA" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), month:admUI.factMonth || CURRENT_MONTH, fecha:TODAY, files:[] } }; admUI.factOcr = ""; admUI.factOcrErr = ""; admUI.factOcrInfo = ""; render(); window.scrollTo(0, 0); return; }
@@ -21542,12 +21547,28 @@ async function admUploadFotos(files, meta){
       const r2 = await window.RMH.upload(t, new File([th.blob], id + "_t.jpg", { type:"image/jpeg" }));
       admUrls.set(p, { u:URL.createObjectURL(big.blob), local:true }); if (r2?.ok) admUrls.set(t, { u:URL.createObjectURL(th.blob), local:true });
       ADM_FOTOS.push({ id, p, ...(r2?.ok ? { t } : {}), w:big.w, h:big.h, month, date:TODAY, at:new Date().toISOString(), by:viewer.name, ...Object.fromEntries(Object.entries(meta || {}).filter(([, v]) => v)) });
-      out.push(id);
+      out.push(id); admFotoDrive(id, big.blob); // v469: copia en Drive («Fotos de evidencia» del mes), sin esperar
     } catch (err){ console.warn("admUploadFotos", err); toast("No se pudo usar esa imagen."); }
   }
   admUI.upBusy = Math.max(0, admUI.upBusy - files.length);
   if (out.length){ window.RMH?.flushNow?.(); toast(out.length === 1 ? "Foto guardada." : `${out.length} fotos guardadas.`); }
   return out;
+}
+// v469 · Copia de la foto de evidencia en Drive: «Administración de Marketing» → año → mes → «Fotos de evidencia».
+async function admFotoDrive(fid, blob){
+  const x = admFotoById(fid); if (!x || x.drive) return false;
+  const c = admFotoCap(x), j = x.job && admById(x.job), name = [x.date, c.marca, c.local, j?.code || ""].filter(Boolean).join(" · ") + ".jpg";
+  const r = await admDriveUp("foto", x.month, name, blob, [c.local, c.marca, j ? `${j.code || ""} ${j.title}`.trim() : "", x.note || "", x.by || ""].filter(Boolean).join(" · "));
+  const live = admFotoById(fid); if (!live) return false;
+  if (r.id){ live.drive = { id:r.id, at:r.at, ...(r.link ? { link:r.link } : {}) }; delete live.dErr; } else live.dErr = r.err;
+  window.RMH?.flushNow?.(); if (page === "admfotos") render(); return !!r.id;
+}
+async function admFotoDriveAll(){
+  const m = admUI.fotoMonth || CURRENT_MONTH, todo = ADM_FOTOS.filter(x => x.month === m && !x.drive); if (!todo.length) return;
+  admUI.fotoDriveBusy = true; render(); let n = 0;
+  for (const x of todo){ try { const b = await admFotoBlob(x); if (b && await admFotoDrive(x.id, b)) n++; } catch (err){ console.warn("admFotoDriveAll", err); } }
+  admUI.fotoDriveBusy = false; render();
+  toast(n === todo.length ? `Listo: ${n} ${n === 1 ? "foto copiada" : "fotos copiadas"} a Drive.` : n ? `Se copiaron ${n} de ${todo.length}.` : "No se pudo copiar a Drive. Si falta actualizar el script, Admin total lo hace en Configuración → Integraciones.");
 }
 const admFotoMonths = () => { const ms = [...new Set([...ADM_FOTOS.map(x => x.month), CURRENT_MONTH])].sort(); const out = []; for (let m = ms[0]; m <= CURRENT_MONTH; m = addMonths(m, 1)) out.push(m); return out; };
 const admFotoCap = x => { const lc = admLocById(x.local), j = x.job && admById(x.job); return { local:x.localName || lc?.n || "Sin local", marca:x.marca ? ADM_LOC_NAME[x.marca] : "", job:j }; };
@@ -21570,7 +21591,8 @@ function pAdmFotos(){
   const card = x => { const c = admFotoCap(x); return `<button type="button" class="admfcard" data-admfoto="${esc(x.id)}"><span class="admfimg"><img data-admsrc="${esc(x.t || x.p)}" alt="${esc(c.local)}" loading="lazy"></span><b>${esc(c.local)}</b><small>${c.marca ? esc(c.marca) + " · " : ""}${dm(x.date)} · ${esc(String(x.by || "").split(" ")[0])}</small>${c.job ? `<small class="admfjob">${esc(c.job.code || "")} ${esc(c.job.title)}</small>` : ""}${x.note ? `<small>${esc(x.note)}</small>` : ""}</button>`; };
   setTimeout(admHydrate, 0);
   return `<div class="head"><div><h1 class="pmh">${pmIco("store")}Implementación en locales</h1><p class="sub">Control de lo que se mandó a imprimir y ya está colocado en cada local, con la <b>foto de evidencia</b>. ${esc(admFirst(admByFunc("logistica")) || "Logística")} lo verifica local por local desde el celular.</p></div>
-    <div class="chips">${ed ? `<button type="button" class="btn" data-admfupo>${icon("camera")} Subir foto de evidencia</button>` : ""}${all.length ? `<button type="button" class="btn" data-admfzip>${icon("download")} Descargar las del mes (.zip)</button>` : ""}</div></div>
+    <div class="chips">${ed ? `<button type="button" class="btn" data-admfupo>${icon("camera")} Subir foto de evidencia</button>` : ""}${all.length ? `<button type="button" class="btn" data-admfzip>${icon("download")} Descargar las del mes (.zip)</button>` : ""}${ed ? `<button type="button" class="btn" data-admfotodrive title="Las fotos de evidencia de ${esc(monthName(m))} en Google Drive">${icon("folder-open")} Carpeta en Drive</button>` : ""}</div></div>
+  ${ed && all.some(x => !x.drive) ? `<div class="admdrvbar">${icon("cloud-off")}<span>${all.filter(x => !x.drive).length} ${all.filter(x => !x.drive).length === 1 ? "foto no tiene" : "fotos no tienen"} la copia en Drive${all.some(x => x.dErr === "script") ? " (falta actualizar el script de Google Drive: Admin total, en Configuración → Integraciones)" : ""}.</span><button type="button" class="btn sm" data-admfotodrivego ${admUI.fotoDriveBusy ? "disabled" : ""}>${icon("cloud-upload")} ${admUI.fotoDriveBusy ? "Copiando…" : "Copiar a Drive"}</button></div>` : ""}
   ${upBox}${admImplBox()}
   <h2 class="pmh" style="margin:18px 0 6px">${pmIco("camera")}Fotos de evidencia</h2>
   <div class="admbar"><div class="admmonth"><button type="button" class="btn ib" data-admfmon="-1" ${i <= 0 ? "disabled" : ""} aria-label="Mes anterior">${icon("chevron-left")}</button><b>${monthLabel(m)}</b><button type="button" class="btn ib" data-admfmon="1" ${i >= ms.length - 1 ? "disabled" : ""} aria-label="Mes siguiente">${icon("chevron-right")}</button></div>
@@ -21596,6 +21618,9 @@ document.addEventListener("click", async e => {
   const mo = t.closest("[data-admfmon]"); if (mo){ const ms = admFotoMonths(), i = ms.indexOf(admUI.fotoMonth || CURRENT_MONTH); if (ms[i + +mo.dataset.admfmon]){ admUI.fotoMonth = ms[i + +mo.dataset.admfmon]; render(); } return; }
   const mk = t.closest("[data-admfmarca]"); if (mk){ admUI.fotoMarca = mk.dataset.admfmarca; render(); return; }
   if (t.closest("[data-admfupo]")){ admUI.fotoUp = { marca:"S6" }; render(); return; }
+  if (t.closest("[data-admfotodrive]") && admEdit()){ const w = window.open("", "_blank"); const j = await integ({ action:"adm_folder", what:"foto", month:admUI.fotoMonth || CURRENT_MONTH }).catch(() => ({})); // v469
+    if (j.ok && j.folder && w) w.location = j.folder; else { w?.close(); toast(j.error || "No se pudo abrir la carpeta de Drive."); } return; }
+  if (t.closest("[data-admfotodrivego]") && admEdit()){ if (!admUI.fotoDriveBusy) admFotoDriveAll(); return; }
   if (t.closest("[data-admfupx]")){ admUI.fotoUp = null; render(); return; }
   const dl = t.closest("[data-admfdl]"); if (dl){ const x = admFotoById(dl.dataset.admfdl); if (!x) return; const b = await admFotoBlob(x); if (!b) return toast("No se pudo bajar la foto."); admDownload(b, admFotoName(x)); return; }
   const del = t.closest("[data-admfdel]"); if (del){ const x = admFotoById(del.dataset.admfdel); if (!x) return;

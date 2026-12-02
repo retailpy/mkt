@@ -198,6 +198,15 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v469 · Una carpeta de Drive para todo lo de Administración, por año y por mes (02/12/2026):** pedido de Admin total («una carpeta
+  donde se guarde todo lo de administración, separado por meses y años»). En el Drive de retailmarketingpy: **«Administración de Marketing»**
+  (Mi unidad; id `1_cXrJKD1UPp7TOt4m6E_vpjv9shOgfDb`, creada a mano el 02/12; reemplaza a «Facturas Administración de Marketing», que nunca
+  se usó) → **año** («2026») → **mes** («12 Diciembre») → **«Facturas»** y **«Fotos de evidencia»**. Privada (se comparte a mano). Script de
+  Drive **versión 11** (`SCRIPT_V`): `admRoot` (la busca por nombre en Mi unidad y guarda el id en las propiedades del script), `admFolder(what,
+  ym)` crea año/mes/tipo si faltan; acciones `adm_folder` / `adm_session` / `adm_done` con `what:"fact"|"foto"` (las `fact_*` de la v466
+  siguen como alias). App: `admDriveUp` (las facturas, como antes) y **las fotos de evidencia de Joel también se copian a Drive**
+  (`admFotoDrive`, `x.drive`), con «Carpeta en Drive» y «Copiar a Drive» en Implementación en locales. La rutina de Claude lee
+  «Administración de Marketing» → año → mes → «Facturas». **Admin total tiene que actualizar el script** (Configuración → Integraciones).
 - **v468 · Rutina de Claude para las facturas e Informe con «Por persona» (02/12/2026):** pedidos de Admin total («no tenemos agentes
   automáticos: que Claude lea en una rutina las facturas del Drive y las cargue en la app»; «el informe solo Marlene, Admin y Fede, en la botonera,
   por persona y general»). (1) **Rutina de Claude:** una **tarea programada de Claude Code** (con el plan de la cuenta, sin clave de la API;
