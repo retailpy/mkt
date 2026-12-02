@@ -6400,7 +6400,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v464";
+const APP_VER = "v465";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7577,6 +7577,16 @@ const impMonths = () => { const m0 = impMonth(), m1 = prevMonth(m0); return [m0,
 // v298: la TV 3 no pasa publicaciones (ni “Lo mejor de cada marca” ni el Top 10): solo la portada, los avisos y las campañas.
 // El Top 10 de cada marca sigue armado abajo: para volver a mostrarlo, IMP_POSTS = true.
 let IMP_POSTS = false;
+// v465 · En las TV, el tiempo de cada pantalla (y su barrita) corre recién cuando cargaron todas sus imágenes, así se ve toda la
+// info. Si alguna tarda mucho o falla, a los 25 s arranca igual (para que el televisor no se quede trabado en una pantalla).
+const TV_IMG_MAX = 25000;
+function tvWhenImgs(root, cb){ const imgs = [...(root?.querySelectorAll("img") || [])].filter(i => !i.complete && i.getClientRects().length);
+  if (!imgs.length){ cb(); return null; } // nada que esperar: corre enseguida (y no queda marcado como “esperando”)
+  let n = imgs.length, done = false, t = null; const fin = () => { if (done) return; done = true; clearTimeout(t); cb(); };
+  t = setTimeout(fin, TV_IMG_MAX);
+  imgs.forEach(i => { const f = () => { if (--n <= 0) fin(); }; i.addEventListener("load", f, { once:true }); i.addEventListener("error", f, { once:true }); });
+  return () => { done = true; clearTimeout(t); }; }
+function tvBarSet(bar, secs, run){ if (!bar) return; bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = `tvt ${secs}s linear both`; bar.style.animationPlayState = run ? "running" : "paused"; }
 // v457 · TV Impacto (y “Todo junto”): solo las páginas “Resumen” e “Impacto” del Resumen ejecutivo, de la semana pasada y de esta
 // semana (las otras páginas no salen en la TV). Se arman con el mismo código del Resumen ejecutivo (pResumen({ t, pg })).
 const RE_TV_SECS = 25; // cada pantalla del resumen tiene mucho para leer
@@ -7662,12 +7672,14 @@ function impShow(n){
   st.closest(".tvredes")?.classList.toggle("cvon", !!(sl[imp.i].cover || sl[imp.i].full));
   document.querySelectorAll("[data-impgo]").forEach((d, k) => d.classList.toggle("on", k === imp.i));
   impFit(); tviFit(); reTvFit(); setTimeout(reTvFit, 400); // v457: las imágenes del resumen pueden tardar
-  const bar = document.getElementById("impBar"); if (bar){ bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = `tvt ${impSecs()}s linear both`; bar.style.animationPlayState = imp.paused ? "paused" : "running"; }
+  tvBarSet(document.getElementById("impBar"), impSecs(), false); // v465: la barrita espera a que carguen las imágenes (impLoop)
 }
 const impSecs = () => impSlides()[imp.i]?.re ? RE_TV_SECS : IMP_SECS;
-function impLoop(){ clearTimeout(imp.t); imp.t = setTimeout(() => { imp.t = null; // v457: cada pantalla con su tiempo
-  if (!imp.paused && page === "tvimpacto" && impSlides().length > 1 && !tvAllEdge(1, imp.i, impSlides().length)) impShow(imp.i + 1);
-  if (page === "tvimpacto" && !imp.t) impLoop(); }, impSecs() * 1000); } // v298: con una sola pantalla (la portada) no se vuelve a armar cada 10 s
+function impLoop(){ clearTimeout(imp.t); imp.t = null; imp.w?.(); // v457: cada pantalla con su tiempo · v465: desde que cargaron las imágenes
+  imp.w = tvWhenImgs(document.getElementById("impStage"), () => { imp.w = null; tvBarSet(document.getElementById("impBar"), impSecs(), !imp.paused);
+    imp.t = setTimeout(() => { imp.t = null;
+      if (!imp.paused && page === "tvimpacto" && impSlides().length > 1 && !tvAllEdge(1, imp.i, impSlides().length)) impShow(imp.i + 1);
+      if (page === "tvimpacto" && !imp.t && !imp.w) impLoop(); }, impSecs() * 1000); }); } // v298: con una sola pantalla (la portada) no se vuelve a armar cada 10 s
 const reTvCache = {};
 function reTvSlide(sl){ const k = sl.t + "|" + sl.pg, c = reTvCache[k];
   if (c && Date.now() - c.at < 5 * 60e3) return c.html;
@@ -7692,7 +7704,7 @@ function reTvFit(){ const box = document.querySelector("#impStage .retvbox, #tvS
   el.style.left = Math.max(0, Math.round((bw - RE_TV_W * k) / 2)) + "px"; box.style.height = Math.ceil(H * k) + "px"; box.dataset.k = k.toFixed(3); box.dataset.fill = el.classList.contains("fill") ? "1" : "0"; }
 document.addEventListener("load", e => { if ((page === "tvimpacto" || page === "tvredes") && e.target?.tagName === "IMG" && e.target.closest?.(".retv")){ clearTimeout(reTvFit.t); reTvFit.t = setTimeout(reTvFit, 150); } }, true);
 addEventListener("resize", () => { if (page === "tvimpacto" || page === "tvredes") reTvFit(); });
-function impStop(){ clearTimeout(imp.t); imp.t = null; }
+function impStop(){ clearTimeout(imp.t); imp.t = null; imp.w?.(); imp.w = null; }
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-impgo]"); if (g){ impShow(+g.dataset.impgo); impLoop(); return; }
   const t = e.target.closest("[data-imp]"); if (!t) return; const a = t.dataset.imp;
@@ -7825,17 +7837,19 @@ function tvShow(n){
   const slides = tvSlides(), st = document.getElementById("tvStage"); if (!st) return;
   tv.i = (n + slides.length) % slides.length;
   const wrap = document.querySelector("#content > div"); if (wrap) wrap.classList.remove("noanim");
-  st.innerHTML = `<div class="tvtimer"><i style="animation-duration:${tvSecs()}s;${tv.paused ? "animation-play-state:paused" : ""}"></i></div><p class="tvtitle">${slides[tv.i].title} · ${tv.i + 1} de ${slides.length}</p><div class="tvslide ${slides[tv.i].cls || ""}">${slides[tv.i].html()}</div>`;
+  st.innerHTML = `<div class="tvtimer"><i style="animation-duration:${tvSecs()}s;animation-play-state:paused"></i></div><p class="tvtitle">${slides[tv.i].title} · ${tv.i + 1} de ${slides.length}</p><div class="tvslide ${slides[tv.i].cls || ""}">${slides[tv.i].html()}</div>`;
   document.querySelectorAll(".tvdot").forEach((d, k) => d.classList.toggle("on", k === tv.i));
   st.closest(".tvredes")?.classList.toggle("cvon", !!(slides[tv.i].cover || slides[tv.i].full));
   tvPostsFit(); tvLastFit(); tvStFit(); tviFit(); storiesAuto(); // v367: el televisor pide las historias solo
   if (slides[tv.i].re){ reTvFit(); setTimeout(reTvFit, 400); } // v462
 }
 const tvSecs = () => tvSlides()[tv.i]?.re ? RE_TV_SECS : TV_SECS; // v462: las del resumen, más tiempo
-function tvStart(){ clearTimeout(tv.timer); tv.timer = setTimeout(() => { tv.timer = null;
-  if (!tv.paused && page === "tvredes" && !tvAllEdge(1, tv.i, tvSlides().length)) tvShow(tv.i + 1);
-  if (page === "tvredes" && !tv.timer) tvStart(); }, tvSecs() * 1000); }
-function tvStop(){ clearTimeout(tv.timer); tv.timer = null; }
+function tvStart(){ clearTimeout(tv.timer); tv.timer = null; tv.w?.(); // v465: el tiempo corre desde que cargaron las imágenes
+  tv.w = tvWhenImgs(document.getElementById("tvStage"), () => { tv.w = null; tvBarSet(document.querySelector("#tvStage .tvtimer i"), tvSecs(), !tv.paused);
+    tv.timer = setTimeout(() => { tv.timer = null;
+      if (!tv.paused && page === "tvredes" && !tvAllEdge(1, tv.i, tvSlides().length)) tvShow(tv.i + 1);
+      if (page === "tvredes" && !tv.timer && !tv.w) tvStart(); }, tvSecs() * 1000); }); }
+function tvStop(){ clearTimeout(tv.timer); tv.timer = null; tv.w?.(); tv.w = null; }
 function pTVRedes(){
   const n = tvSlides().length;
   return `<div class="tvredes">${tvBrandRow(true)}<div class="tvbar"><div><h1>Redes</h1><p class="sub">Para una pantalla en la oficina, con Superseis, Stock y Delimarket: seguidores → últimas publicaciones de las tres → historias de Instagram (las que están arriba ahora y el top del mes) → este mes contra el anterior; después, por turno, el demográfico y las publicaciones del mes de cada marca (10 en grande por pantalla, en vertical como en Instagram, y el resto en mediano), y vuelve a empezar. ${TV_SECS} segundos cada pantalla.</p></div>
@@ -12998,12 +13012,16 @@ function tvTeamShow(n){
   st.innerHTML = tvTeamSlide(sls[tvTeam.i]);
   document.querySelector(".tvpage")?.classList.toggle("twon", !!(sls[tvTeam.i].week || sls[tvTeam.i].months || sls[tvTeam.i].info === "camp")); // v272: en las semanas (y el calendario), títulos de arriba chicos
   document.querySelector(".tvpage")?.classList.toggle("cvon", !!(sls[tvTeam.i].cover || sls[tvTeam.i].full)); // v287: el aviso también, en la pantalla entera // v278: la portada trae su propia hora, clima y logos
-  const bar = document.getElementById("ttBar"); if (bar){ bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = `tvt ${TV_TEAM_SECS}s linear both`; bar.style.animationPlayState = tvTeam.paused ? "paused" : "running"; }
+  tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, false); // v465: la barrita espera a que carguen las imágenes (tvTeamLoop)
   tvFit(); tviFit();
   if (!viewer.motion === "off") st.querySelectorAll("[data-count]").forEach(el => { const to = +el.dataset.count, t0 = performance.now();
     const step = now => { const q = Math.min(1, (now - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
 }
-function tvTeamLoop(){ clearInterval(tvTeam.slideT); tvTeam.slideT = setInterval(() => { if (!tvTeam.paused && page === "tv" && !tvAllEdge(1, tvTeam.i, tvTeamSlides().length)) tvTeamShow(tvTeam.i + 1); }, TV_TEAM_SECS * 1000); }
+function tvTeamLoop(){ clearTimeout(tvTeam.slideT); tvTeam.slideT = null; tvTeam.w?.(); // v465: el tiempo corre desde que cargaron las imágenes
+  tvTeam.w = tvWhenImgs(document.getElementById("ttStage"), () => { tvTeam.w = null; tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, !tvTeam.paused);
+    tvTeam.slideT = setTimeout(() => { tvTeam.slideT = null;
+      if (!tvTeam.paused && page === "tv" && !tvAllEdge(1, tvTeam.i, tvTeamSlides().length)) tvTeamShow(tvTeam.i + 1);
+      if (page === "tv" && !tvTeam.slideT && !tvTeam.w) tvTeamLoop(); }, TV_TEAM_SECS * 1000); }); }
 // Vista TV Team: nada se pisa. 1) Columnas según el ancho real (tarjetas de 210 px como mínimo, filas parejas; el texto se adapta al ancho de cada tarjeta).
 // 2) Muestra 3, 2 o 1 tarea por persona: la mayor cantidad que entra en la pantalla; si no entra ni con 1, la página baja con scroll.
 function tvFit(){
@@ -13037,7 +13055,7 @@ function tvTeamStart(){
   tick(); tvTeam.clock = setInterval(tick, 15000);
   if (!tvTeam.timer) tvTeam.timer = setInterval(() => { if (page !== "tv") return; render.lastKey = null; render(); toast("Datos del equipo actualizados."); }, TV_TEAM_MIN * 60 * 1000);
 }
-function tvTeamStop(){ clearInterval(tvTeam.timer); clearInterval(tvTeam.clock); clearInterval(tvTeam.slideT); tvTeam.timer = tvTeam.clock = tvTeam.slideT = null; }
+function tvTeamStop(){ clearInterval(tvTeam.timer); clearInterval(tvTeam.clock); clearTimeout(tvTeam.slideT); tvTeam.w?.(); tvTeam.w = null; tvTeam.timer = tvTeam.clock = tvTeam.slideT = null; }
 let histUI = { owner:"Todos", brand:"Todas", piece:"Todos", q:"", tab:"pend" }, histCmTab = "pend";
 // Historial (Diseño y CM): por defecto se ven solo los pendientes del mes; lo aprobado (terminado) va aparte, en la pestaña Aprobados.
 const histTabs = (nP, nA, cur, attr) => viewTabs([["pend", `Pendientes (${nP})`, "hourglass"], ["ok", `Aprobados (${nA})`, "badge-check"]], cur, attr);

@@ -198,6 +198,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v465 · En las TV, el tiempo de cada pantalla corre cuando cargaron las imágenes (02/12/2026):** pedido de Admin total (“una vez que se carguen todas las imágenes, ahí recién corre el tiempo de la pantalla, para que se vea bien toda la info en la TV”). `tvWhenImgs(stage, cb)` espera a que carguen (o fallen) todas las imágenes visibles de la pantalla y recién ahí arranca el reloj y la barrita (`tvBarSet`): TV 1 Team (`tvTeamLoop`), TV 2 Redes (`tvStart`) y TV 3 Impacto (`impLoop`); también al pasar con “‹ Anterior / Siguiente ›”. Si una imagen tarda mucho o no llega, a los **25 s** (`TV_IMG_MAX`) arranca igual, para que el televisor no se quede trabado. Si no hay nada que esperar, corre enseguida. Los relojes pasaron de `setInterval` a `setTimeout` (cada pantalla vuelve a esperar sus imágenes). Pruebas: `t464` (imágenes que tardan 3 s: la barrita queda quieta y arranca cuando llegan) y `t464b` (la TV 1 sigue pasando sola cada 10 s).
 - **v464 · Administración ve el Informe mensual, solo la parte de Redes sociales (02/12/2026):** pedido de Admin total («que puedan ver
   el informe de redes sociales, solo el de las redes»). `ROLE_DEFAULTS["Administración"]` suma `reportes` (permsV 12: se les agrega una sola
   vez) y `can("reportes")` lo deja pasar para el rol Administración aunque esté en `ONLY_ADMINS`. En el Informe mensual solo tienen la
