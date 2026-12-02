@@ -6413,7 +6413,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v466";
+const APP_VER = "v467";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -21175,7 +21175,7 @@ function admImplBox(){
 // entró al sistema SAP. Se guarda en s:ADM_FACT (solo Admin total, Admin y Administración, también en la base); los archivos, en el
 // bucket privado “material” (adm/fact/AAAA-MM/…). Los proveedores habituales que todavía no tienen la factura del mes salen arriba.
 // v466: al subir la factura se arma la miniatura (la foto o la primera página del PDF, con pdf.js), Claude lee sus datos
-// (/api/factura: proveedor, RUC, timbrado, número, fecha, cada ítem con cantidad, precio e IVA, y el total) y completa el formulario,
+// (/api/agente con action:"factura": proveedor, RUC, timbrado, número, fecha, cada ítem con cantidad, precio e IVA, y el total) y completa el formulario,
 // y se guarda una copia en Drive («Facturas Administración de Marketing», una carpeta por mes; script de Drive versión 10).
 // «Detalle de costos»: todos los ítems de todas las facturas, con filtros (período, tipo de gasto, proveedor, texto) y totales.
 let ADM_FACT = []; // { id, month, fecha, prov, ruc, timbrado, cond, provTipo:"fijo"|"variable"|"ocasional", cat, nro, monto, det, asiento, sap, sapAt, sapBy, job,
@@ -21366,7 +21366,7 @@ async function admFactOcr(file){
   admFactRead(); admUI.factOcr = "Leyendo la factura…"; admUI.factOcrErr = ""; render();
   try {
     const files = await admFactPayload(file), tok = await window.RMH?.token?.();
-    const r = await fetch("/api/factura", { method:"POST", headers:{ "Content-Type":"application/json", ...(tok ? { Authorization:"Bearer " + tok } : {}) }, body:JSON.stringify({ name:file.name, files }) });
+    const r = await fetch("/api/agente", { method:"POST", headers:{ "Content-Type":"application/json", ...(tok ? { Authorization:"Bearer " + tok } : {}) }, body:JSON.stringify({ action:"factura", name:file.name, files }) }); // v467: la misma función de los agentes (Vercel admite 12)
     const j = await r.json().catch(() => ({ ok:false, error:"No se pudo leer la factura (el servidor no respondió bien)." }));
     const cur = admUI.factForm; if (!cur || cur.x.id !== id){ admUI.factOcr = ""; return; } // ya cerró o cambió de factura
     admFactRead(); admUI.factOcr = "";

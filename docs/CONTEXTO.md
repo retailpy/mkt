@@ -198,6 +198,11 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v467 · La lectura de facturas va por `/api/agente` (02/12/2026):** la v466 agregaba `api/factura.js` como función nueva y **Vercel no
+  publicó** (el plan admite **12 funciones** y ya había 12: `api/*.js` sin contar `_lib`). La lectura pasó a `api/_lib/factura.js` y la
+  atiende **`/api/agente` con `action:"factura"`** (antes del control de roles de los agentes: para facturas, Admin total, Admin y
+  Administración; los agentes siguen solo para Admin total y Admin). **Regla: no agregar archivos nuevos en `api/` (salvo en `api/_lib`)**;
+  si hace falta otra función, sumala como `action` de una que ya exista.
 - **v466 · Facturas: se leen solas, con miniatura, copia en Drive y «Detalle de costos» (02/12/2026):** pedido de Admin total.
   (1) **Lectura automática:** al subir la factura (PDF o foto) la app la manda a **`/api/factura`** (función de Vercel nueva, como `api/agente.js`:
   sesión de Admin total, Admin o Administración; usa `ANTHROPIC_API_KEY` de Vercel, modelo `claude-opus-5-5` con salida estructurada

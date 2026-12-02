@@ -1,8 +1,9 @@
 // v466 · Facturas de Administración de Marketing: lee la factura adjunta (PDF o foto) con Claude y devuelve sus datos ordenados
 // (proveedor, RUC, timbrado, número, fecha, condición, cada ítem con cantidad, precio e IVA, subtotales y total), para que la app
 // complete el formulario y arme el detalle de costos. La clave de Claude queda en el servidor (ANTHROPIC_API_KEY en Vercel).
-//   POST { files:[{ type:"application/pdf"|"image/jpeg"|…, data:"<base64>" }], name? }   (sesión de Admin total, Admin o Administración)
-//   → { ok:true, data:{…}, model }  o  { ok:false, error:"…", code? }
+// v467: no es una función aparte (el plan de Vercel admite 12 y ya estaban todas): la atiende /api/agente con action:"factura".
+//   POST /api/agente { action:"factura", files:[{ type:"application/pdf"|"image/jpeg"|…, data:"<base64>" }], name? }
+//   (sesión de Admin total, Admin o Administración) → { ok:true, data:{…}, model }  o  { ok:false, error:"…", code? }
 const Anthropic = require("@anthropic-ai/sdk").default;
 
 const MODEL = "claude-opus-5-5";
@@ -65,12 +66,11 @@ Devolvés solo los datos que están escritos en la factura, en el formato pedido
 - confianza: "alta" si todo se lee bien, "media" si hay partes dudosas, "baja" si la imagen es mala o no se pudo leer casi nada. En notas, qué no se pudo leer o qué revisar (o "").
 - Si el archivo no es una factura (ej.: un presupuesto, un recibo, una foto cualquiera), es_factura = false y en notas decí qué es.`;
 
-module.exports = async (req, res) => {
+module.exports = async (req, res, b) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Usá POST." });
   const me = await who(req);
   if (!me) return res.status(401).json({ ok: false, error: "Solo Administración de Marketing, Admin y Admin total pueden leer facturas." });
-  const b = (typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch (e) { return {}; } })() : req.body) || {};
   const files = (Array.isArray(b.files) ? b.files : []).slice(0, 4).filter(f => f && TYPES.includes(f.type) && typeof f.data === "string" && /^[A-Za-z0-9+/=]+$/.test(f.data.slice(0, 200)));
   if (!files.length) return res.status(400).json({ ok: false, error: "Mandá la factura en PDF o en foto (JPG o PNG)." });
   if (files.reduce((a, f) => a + f.data.length, 0) > MAX_B64) return res.status(413).json({ ok: false, error: "La factura es muy pesada para leerla: subí una foto o un PDF más liviano." });
