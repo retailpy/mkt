@@ -3,6 +3,7 @@
 // acá se le pregunta a Claude con la clave del servidor (ANTHROPIC_API_KEY en Vercel: nunca llega al navegador).
 //   POST { agent:"sofia"|"matias"|"claudia", messages:[{role,content}], context:"…", train:"…", skills:["…"], lessons:["…"], liked:["…"] }
 //   (sesión de Admin total o Admin)  →  { ok:true, text:"…" }  o  { ok:false, error:"…", code? }
+// v467 · También lee facturas: POST { action:"factura", files, name } (ver _lib/factura.js; Admin total, Admin y Administración).
 // v327 · “Modo plan” (sin costo extra): con mode:"prompt" no se llama a Claude; se devuelve el pedido armado
 // (instrucciones + datos + charla) para pegarlo en claude.ai con el plan de la persona → { ok:true, prompt:"…" }.
 const Anthropic = require("@anthropic-ai/sdk").default;
@@ -126,6 +127,9 @@ function promptFor(id, b, messages){
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Usá POST." });
+  // v467 · Leer una factura (Administración de Marketing): va acá porque el plan de Vercel admite 12 funciones y ya estaban todas.
+  const body0 = (typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch (e) { return {}; } })() : req.body) || {};
+  if (body0.action === "factura") return require("./_lib/factura.js")(req, res, body0);
   const me = await who(req);
   if (!me) return res.status(401).json({ ok: false, error: "Solo Admin total y Admin pueden hablar con los agentes." });
   const b = (typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch (e) { return {}; } })() : req.body) || {};
