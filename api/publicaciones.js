@@ -75,7 +75,7 @@ async function viewsOf(id){
   catch (e){ return null; }
 }
 
-// v470 · Publicaciones en colaboración: Instagram las guarda en la cuenta que la subió (ej. PediWOW) y la otra (ej. Superseis) figura
+// v471 · Publicaciones en colaboración: Instagram las guarda en la cuenta que la subió (ej. PediWOW) y la otra (ej. Superseis) figura
 // como colaboradora. Se pregunta quiénes colaboran en cada publicación reciente; si una de nuestras cuentas aceptó, la publicación
 // también cuenta para esa marca (marcada con colab: la marca que la subió). Si Meta no da el dato, se sigue como antes.
 async function collabOf(id){
@@ -155,7 +155,7 @@ const handler = async (req, res) => {
           const t = new Date(m.timestamp).getTime(), k = known.get(m.id) || {};
           const need = (t >= since && (t >= fresh || k.reach == null)) || (months.includes(back) && ym(m.timestamp) === back && !known.has(m.id)); // las del mes traído una vez: su alcance, una vez
           const [ins, views] = need ? await Promise.all([insights(m.id), viewsOf(m.id)]) : [{}, null];
-          const co = t >= fresh || (t >= since && k.co === undefined) ? await collabOf(m.id) : null; // v470
+          const co = t >= fresh || (t >= since && k.co === undefined) ? await collabOf(m.id) : null; // v471
           const coOut = co === null ? (k.co || []) : co;
           return {
             id: m.id, type: typeOf(m),
@@ -163,14 +163,14 @@ const handler = async (req, res) => {
             img: imgOf(m), link: m.permalink, ts: m.timestamp,
             likes: m.like_count ?? null, comments: m.comments_count ?? null,
             reach: ins.reach ?? k.reach ?? null, saved: ins.saved ?? k.saved ?? null, shares: ins.shares ?? k.shares ?? null, views: views ?? k.views ?? null,
-            ...(coOut.length ? { co: coOut } : (t >= since && co !== null ? { co: [] } : {})), // v470: colaboradores (ids de Instagram que aceptaron)
+            ...(coOut.length ? { co: coOut } : (t >= since && co !== null ? { co: [] } : {})), // v471: colaboradores (ids de Instagram que aceptaron)
           };
         });
-        got[b] = { handle: p.handle, posts }; // v470: se arma después, cuando ya están las colaboraciones de todas las marcas
+        got[b] = { handle: p.handle, posts }; // v471: se arma después, cuando ya están las colaboraciones de todas las marcas
       } catch (e){ summary[b] = "error: " + e.message; payload[b] = { handle: p.handle, posts: prevData[b]?.posts || [], err: e.message };
         for (const m of months){ const keep = prevData["m:" + m]?.[b]; if (keep) monthsOut["m:" + m][b] = keep; } } // si falla, el mes guardado queda como estaba
     }));
-    // v470 · Colaboraciones: la publicación que subió una marca y aceptó otra de las nuestras también va en la otra (con colab).
+    // v471 · Colaboraciones: la publicación que subió una marca y aceptó otra de las nuestras también va en la otra (con colab).
     const igToBrand = Object.fromEntries(Object.entries(byBrand).filter(([, p]) => p?.igId).map(([b, p]) => [String(p.igId), b]));
     let nColab = 0;
     for (const [b, g] of Object.entries(got)) for (const x of g.posts) if (!x.colab) for (const c of x.co || []){
