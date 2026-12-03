@@ -198,6 +198,14 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v470 · Tablero de trabajos: «Seguimiento del trabajo» con nombres completos en vez de «Firmas de aprobación» (03/12/2026):**
+  pedido de Admin total («que salgan los nombres completos… solo Marlene, Emanuel o Patricia… diseño es solo Alyssa si está en el
+  proceso de diseño gráfico… esto sería seguimiento del trabajo»). En el paso 2 del trabajo, el bloque con las iniciales del Excel
+  (PC / EO, EG, OS, LV, LM) pasó a **«Seguimiento del trabajo»** (`ADM_SEG`, `segMark` en `admFormPage`): **Patricia Chapp, Emanuel Goia
+  y Marlene Pereira** con foto y nombre completo (✔ lo revisó · ✖ no le corresponde; se guarda en `j.apr.PC/EG/MP`). **Alyssa Lesme**
+  sale solo si el trabajo vino de un pedido (pasa por Diseño gráfico, `admSegDsg`) y **se marca sola** con el diseño (en curso → ✔
+  aprobado; no se toca). Lo de antes no se borra: el «PC / EO» del Excel se ve en Patricia (`admSegV`; al tocarla se copia a `PC`);
+  OS, LV y LM quedan guardados sin mostrarse. Excel del Tablero: columnas «Seguimiento …» con los nombres. Prueba: `t22` (14).
 - **v469 · Una carpeta de Drive para todo lo de Administración, por año y por mes (02/12/2026):** pedido de Admin total («una carpeta
   donde se guarde todo lo de administración, separado por meses y años»). En el Drive de retailmarketingpy: **«Administración de Marketing»**
   (Mi unidad; id `1_cXrJKD1UPp7TOt4m6E_vpjv9shOgfDb`, creada a mano el 02/12; reemplaza a «Facturas Administración de Marketing», que nunca
