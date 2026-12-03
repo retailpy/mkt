@@ -945,6 +945,7 @@ html.tvkiosk .tvredes:not(.tvimp) > .tvbrandrow{padding:20px 32px 0;margin-botto
 .tvhead .chips .tvwx{margin-right:6px}
 .tvkbar{position:fixed;top:12px;right:12px;z-index:9500;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(2,6,23,.88);border:1px solid var(--line-3);box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
 .tvkbar.show{opacity:1;pointer-events:auto}
+.lpcolab{position:absolute;left:6px;bottom:6px;z-index:2;padding:2px 8px;border-radius:99px;background:rgba(2,6,23,.85);border:1px solid rgba(250,204,21,.6);color:#fde68a;font-size:10.5px;font-weight:800;white-space:nowrap} /* v471: publicación en colaboración */
 .tvfshint{position:fixed;left:50%;bottom:clamp(10px,3vh,28px);transform:translateX(-50%);z-index:9400;max-width:min(92vw,720px);padding:10px 18px;border-radius:99px;background:rgba(2,6,23,.9);border:1px solid rgba(34,211,238,.45);color:#e2e8f0;font-weight:700;font-size:clamp(12px,1.7vh,18px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none;transition:opacity .6s}.tvfshint.gone{opacity:0}
 .tvkbar .tvkn{color:#e2e8f0;font-weight:700;font-size:13px;padding:0 4px}.tvkbar .btn{display:inline-flex;align-items:center;gap:6px}.tvkbar .btn svg{width:15px;height:15px}
 .tvpant{min-height:calc(100vh - 40px);min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px 16px;text-align:center;position:relative}
@@ -6419,7 +6420,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v470";
+const APP_VER = "v471";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7240,7 +7241,7 @@ function publicationsFor(month){
   socialBrands().forEach(b => igPosts(b, month).forEach(x => {
     const date = pyDate(x.ts);
     const inter = (x.likes || 0) + (x.comments || 0) + (x.saved || 0) + (x.shares || 0);
-    out.push({ brand:b, date, ts:x.ts, net:"IG", format:x.type || "Post", title:capTitle(x.cap) || "Publicación sin texto", cap:x.cap || "", cm:cmOfBrand(b), paid:false,
+    out.push({ id:x.id, ...(x.colab ? { colab:x.colab } : {}), brand:b, date, ts:x.ts, net:"IG", format:x.type || "Post", title:capTitle(x.cap) || "Publicación sin texto", cap:x.cap || "", cm:cmOfBrand(b), paid:false, // v471: colab = la marca que la subió (publicación en colaboración)
       reach:isNum(x.reach) ? x.reach : null, likes:x.likes, comments:x.comments, saved:x.saved, shares:x.shares, inter, img:x.img, link:x.link, age:Math.floor((now - new Date(x.ts).getTime()) / 864e5) });
   }));
   return out;
@@ -7343,7 +7344,7 @@ function lastPostsPanel(bs, fill = false){ // fill (v276, TV): si una marca tien
   const rows = bs.map(b => ({ b, list:nine(b), h:META_POSTS[b]?.handle })).filter(r => r.list.length);
   return `<div class="panel flush${fill ? " tvlp" : ""}"><div class="panel-h cyan"><h2 class="pmh">${pmIco("images")}Últimas publicaciones de Instagram</h2><div class="tag-row"><span class="tag">${monthLabel(MONTH)}</span><span class="tag">Fuente: Meta</span>${updTag(postsUpdated())}${rows.length > 1 && !bare ? `<button type="button" class="btn sm" data-lpfull="${esc(rows.map(r => r.b).join(","))}">${icon("maximize-2")} Ver todas en grande</button>` : ""}${bare ? "" : metaBtn("publicaciones", "Publicaciones")}</div></div>
     <div class="panel-b">${rows.length ? rows.map(r => `<div class="lpost"><div class="lph">${brandTag(r.b)}${r.h ? `<span class="note">${esc(r.h)}</span>` : ""}${bare ? "" : `<button type="button" class="btn sm lpbig" data-lpfull="${esc(rows.map(x => x.b).join(","))}" data-lpsel="${esc(r.b)}" title="Ver las 9 de ${esc(r.b)} en grande, con sus números">${icon("maximize-2")} Ver en grande</button>`}</div><div class="lpgrid">${r.list.map(x => { const pp = { img:x.img, format:x.type };
-      return `<a class="lpitem" href="${esc(x.link || "#")}" target="_blank" rel="noopener" title="${esc((x.cap || "").slice(0, 140))}"><span class="pwrap">${pubThumb(pp, "lg")}${reelBadge(x)}${x._m ? `<span class="tvpmes">${monthName(x._m)}</span>` : ""}</span><span class="lpmeta">${dm(pyDate(x.ts))}${fill || bare ? "" : ` · ♥ ${dots(x.likes || 0)}${isNum(x.reach) ? `<br><b title="Alcance: cuentas distintas que la vieron">${icon("users")} ${dots(x.reach)}</b> alcance` : ""}`}</span></a>`; }).join("")}</div></div>`).join("")
+      return `<a class="lpitem" href="${esc(x.link || "#")}" target="_blank" rel="noopener" title="${esc((x.cap || "").slice(0, 140))}"><span class="pwrap">${pubThumb(pp, "lg")}${reelBadge(x)}${x._m ? `<span class="tvpmes">${monthName(x._m)}</span>` : ""}${x.colab ? `<span class="lpcolab" title="Publicación en colaboración: la subió ${esc(x.colab)}">Colab con ${esc(x.colab)}</span>` : ""}</span><span class="lpmeta">${dm(pyDate(x.ts))}${fill || bare ? "" : ` · ♥ ${dots(x.likes || 0)}${isNum(x.reach) ? `<br><b title="Alcance: cuentas distintas que la vieron">${icon("users")} ${dots(x.reach)}</b> alcance` : ""}`}</span></a>`; }).join("")}</div></div>`).join("")
       : `<div class="empty">${isFuture() ? `${monthLabel(MONTH)} todavía no empezó: acá van a salir sus publicaciones.` : `Todavía no hay publicaciones de ${monthName(MONTH)}: llegan con la actualización diaria de Meta.`}</div>`}
       ${rows.length && bs.some(b => !rows.some(r => r.b === b)) ? `<p class="note" style="margin:8px 0 0">Todavía sin publicaciones en ${monthName(MONTH)}: ${bs.filter(b => !rows.some(r => r.b === b)).join(", ")}${canMetaRefresh() ? " (tocá “Actualizar”)" : ""}.</p>` : ""}</div></div>`;
 }
@@ -7822,7 +7823,7 @@ function tvPostsSlide(b, k = 0){
   if (!list.length) return `<div class="empty">Todavía no hay publicaciones de ${b}: llegan con la actualización diaria de Meta.</div>`;
   const med = pg.k === "med", rest = list.slice(pg.from), more = med && rest.length > pg.len ? rest.length - pg.len + 1 : 0;
   const shown = more ? rest.slice(0, pg.len - 1) : rest.slice(0, pg.len);
-  const card = (x, i) => `<div class="tvpc${x._m ? " prev" : ""}" style="--k:${i}"><span class="pwrap">${pubThumb({ img:x.img, format:x.type }, "tvpi")}${reelBadge(x)}${x._m ? `<span class="tvpmes">${monthName(x._m)}</span>` : ""}</span><div class="tvpinfo"><div class="tvpm"><b>${dm(pyDate(x.ts))}</b></div><div class="tvpcap">${esc(capLine(x))}</div></div></div>`;
+  const card = (x, i) => `<div class="tvpc${x._m ? " prev" : ""}" style="--k:${i}"><span class="pwrap">${pubThumb({ img:x.img, format:x.type }, "tvpi")}${reelBadge(x)}${x._m ? `<span class="tvpmes">${monthName(x._m)}</span>` : ""}${x.colab ? `<span class="lpcolab">Colab con ${esc(x.colab)}</span>` : ""}</span><div class="tvpinfo"><div class="tvpm"><b>${dm(pyDate(x.ts))}</b></div><div class="tvpcap">${esc(capLine(x))}</div></div></div>`;
   const [c, r] = pg.grid;
   return `<div class="tvpg ${pg.k}" data-cols="${c}" data-rows="${r}" style="--c:${c}">${shown.map(card).join("")}${more ? `<div class="tvpc more"><span class="pwrap"><b>+${more}</b><small>publicaciones más</small></span></div>` : ""}</div>`;
 }
@@ -21875,7 +21876,8 @@ function rePeriod(){
   return { kind:"mes", t, def, m, from:m + "-01", to, partial:to !== last, key:"m:" + m, per:`en ${monthName(m)}` };
 }
 // Publicaciones de Instagram del período (las tres marcas), con alcance e interacciones.
-const rePosts = w => [...new Set([w.from.slice(0, 7), w.to.slice(0, 7)])].flatMap(m => publicationsFor(m)).filter(p => RE_BRANDS.includes(p.brand) && reInWk(p.date, w));
+const rePosts = w => { const L = [...new Set([w.from.slice(0, 7), w.to.slice(0, 7)])].flatMap(m => publicationsFor(m)).filter(p => RE_BRANDS.includes(p.brand) && reInWk(p.date, w));
+  return L.filter(p => !p.colab || !L.some(q => q.id === p.id && !q.colab)); }; // v471: la colaboración entre dos de las 3 marcas, una sola vez
 // v425: historias que subió una marca en el período (cantidad, vistas y alcance). Del mes en curso están una por una (st:);
 // de los meses cerrados queda el resumen de cada día (sum:AAAA-MM → d:{ "DD":[cantidad, vistas, alcance] }).
 function reStoryDays(b, w){ // v436: por día (también sirve para las barras y para ver qué se subió ese día)
