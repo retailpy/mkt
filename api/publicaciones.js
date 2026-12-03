@@ -75,6 +75,15 @@ async function viewsOf(id){
   catch (e){ return null; }
 }
 
+// v470 · Publicaciones en colaboración: Instagram las guarda en la cuenta que la subió (ej. PediWOW) y la otra (ej. Superseis) figura
+// como colaboradora. Se pregunta quiénes colaboran en cada publicación reciente; si una de nuestras cuentas aceptó, la publicación
+// también cuenta para esa marca (marcada con colab: la marca que la subió). Si Meta no da el dato, se sigue como antes.
+async function collabOf(id){
+  try { const j = await graph(`/${id}/collaborators`, { fields: "id,username,invite_status" });
+    return (j.data || []).filter(c => c?.id && (!c.invite_status || /accept/i.test(c.invite_status))).map(c => String(c.id)); }
+  catch (e){ return null; }
+}
+
 async function pool(items, n, fn){
   const out = []; let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length){ const k = i++; out[k] = await fn(items[k]); } }));
@@ -127,7 +136,7 @@ const handler = async (req, res) => {
       if (k.startsWith("m:")) Object.values(v || {}).forEach(list => (list || []).forEach(p => p?.id && known.set(p.id, p)));
       else (v?.posts || []).forEach(p => p?.id && known.set(p.id, p));
     }
-    const payload = { updated: at }, summary = {}, monthsOut = Object.fromEntries(months.map(m => ["m:" + m, {}])), seen = [];
+    const payload = { updated: at }, summary = {}, monthsOut = Object.fromEntries(months.map(m => ["m:" + m, {}])), seen = [], got = {};
     const since = Date.now() - INSIGHT_DAYS * 864e5, fresh = Date.now() - FRESH_DAYS * 864e5, oldest = months[months.length - 1];
     // Todas las marcas a la vez; si una falla, se guardan las demás.
     await Promise.all(ORDEN.map(async (b) => {
@@ -146,21 +155,36 @@ const handler = async (req, res) => {
           const t = new Date(m.timestamp).getTime(), k = known.get(m.id) || {};
           const need = (t >= since && (t >= fresh || k.reach == null)) || (months.includes(back) && ym(m.timestamp) === back && !known.has(m.id)); // las del mes traído una vez: su alcance, una vez
           const [ins, views] = need ? await Promise.all([insights(m.id), viewsOf(m.id)]) : [{}, null];
+          const co = t >= fresh || (t >= since && k.co === undefined) ? await collabOf(m.id) : null; // v470
+          const coOut = co === null ? (k.co || []) : co;
           return {
             id: m.id, type: typeOf(m),
             cap: Array.from(String(m.caption || "")).slice(0, 300).join(""), // por letras: no corta emojis
             img: imgOf(m), link: m.permalink, ts: m.timestamp,
             likes: m.like_count ?? null, comments: m.comments_count ?? null,
             reach: ins.reach ?? k.reach ?? null, saved: ins.saved ?? k.saved ?? null, shares: ins.shares ?? k.shares ?? null, views: views ?? k.views ?? null,
+            ...(coOut.length ? { co: coOut } : (t >= since && co !== null ? { co: [] } : {})), // v470: colaboradores (ids de Instagram que aceptaron)
           };
         });
-        payload[b] = { handle: p.handle, posts: posts.slice(0, LATEST) };
-        if (TRACK_BRANDS.includes(b)) posts.forEach(x => { if (typeof x.reach === "number" && Date.now() - Date.parse(x.ts) <= TRACK_DAYS * 864e5) seen.push({ b, id: x.id, ts: x.ts, cap: x.cap, reach: x.reach }); });
-        for (const m of months){ const list = posts.filter(x => ym(x.ts) === m); if (list.length) monthsOut["m:" + m][b] = monthPick(list, b, m, month); }
-        summary[b] = { ultimas: Math.min(posts.length, LATEST), ...Object.fromEntries(months.map(m => [m, posts.filter(x => ym(x.ts) === m).length])) };
+        got[b] = { handle: p.handle, posts }; // v470: se arma después, cuando ya están las colaboraciones de todas las marcas
       } catch (e){ summary[b] = "error: " + e.message; payload[b] = { handle: p.handle, posts: prevData[b]?.posts || [], err: e.message };
         for (const m of months){ const keep = prevData["m:" + m]?.[b]; if (keep) monthsOut["m:" + m][b] = keep; } } // si falla, el mes guardado queda como estaba
     }));
+    // v470 · Colaboraciones: la publicación que subió una marca y aceptó otra de las nuestras también va en la otra (con colab).
+    const igToBrand = Object.fromEntries(Object.entries(byBrand).filter(([, p]) => p?.igId).map(([b, p]) => [String(p.igId), b]));
+    let nColab = 0;
+    for (const [b, g] of Object.entries(got)) for (const x of g.posts) if (!x.colab) for (const c of x.co || []){
+      const b2 = igToBrand[c]; if (!b2 || b2 === b || !got[b2] || got[b2].posts.some(y => y.id === x.id)) continue;
+      got[b2].posts.push({ ...x, colab: b }); nColab++;
+    }
+    if (nColab) summary.colaboraciones = nColab;
+    for (const [b, g] of Object.entries(got)){
+      const posts = [...g.posts].sort((a, c) => String(c.ts).localeCompare(String(a.ts)));
+      payload[b] = { handle: g.handle, posts: posts.slice(0, LATEST) };
+      if (TRACK_BRANDS.includes(b)) posts.forEach(x => { if (!x.colab && typeof x.reach === "number" && Date.now() - Date.parse(x.ts) <= TRACK_DAYS * 864e5) seen.push({ b, id: x.id, ts: x.ts, cap: x.cap, reach: x.reach }); });
+      for (const m of months){ const list = posts.filter(x => ym(x.ts) === m); if (list.length) monthsOut["m:" + m][b] = monthPick(list, b, m, month); }
+      summary[b] = { ultimas: Math.min(posts.length, LATEST), ...Object.fromEntries(months.map(m => [m, posts.filter(x => ym(x.ts) === m).length])), ...(posts.some(x => x.colab) ? { colab: posts.filter(x => x.colab).length } : {}) };
+    }
     Object.assign(payload, monthsOut);
     payload.track = trackUpdate(prevData.track, seen, Date.now()); // v314: vida útil
     summary.vidaUtil = { midiendo: Object.keys(payload.track.live).length, resumidas: Object.keys(payload.track.done).length, desde: payload.track.since };
