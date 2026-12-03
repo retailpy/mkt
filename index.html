@@ -5429,6 +5429,7 @@ html.light .sg :is(.sgptn,.sgagnum,.sgstari,.sgppav,.sgstack,.sgpbar2 i){filter:
 .admmark span{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:var(--line-2);font-weight:800}
 .admmark.v1{border-color:#22c55e}.admmark.v1 span{background:#22c55e;color:#04210f}.admmark.v0{border-color:#ef4444}.admmark.v0 span{background:#ef4444;color:#fff}.admmark.vn span{background:#64748b;color:#fff}
 .admmark:disabled{cursor:default;opacity:.85}
+.admmark.admseg{justify-content:flex-start;gap:9px;padding:7px 10px;text-align:left}.admseg .admav{width:30px;height:30px;font-size:11px;flex:none}.admmark.admseg .admsegn{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;margin-right:auto;width:auto;height:auto;background:none;color:inherit;border-radius:0;font-weight:400;place-items:initial}.admsegn small{color:var(--muted);font-weight:500;font-size:11.5px}.admmark.admseg.auto{cursor:default;border-style:dashed}.admmark.admseg.auto:not(.v1) .admsegv{background:#a855f7;color:#fff}
 .admsave{position:sticky;bottom:0;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 40%);z-index:2}.admsave .grow,.admitf .grow{flex:1}
 .admsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
 .admsteps li{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--inner-2)}
@@ -6418,7 +6419,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v469";
+const APP_VER = "v470";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -20539,11 +20540,16 @@ const ADM_COMPRAS = ["No necesario", "En gestión", "Licitación", "Aprobación"
 const ADM_REL = ["Culminado 100%", "En proceso", "Pausado", "Sin confirmación"];
 const ADM_LOCS = [["S6", "S6", "Superseis"], ["STK", "STK", "Stock"], ["DELI", "DELI", "Delimarket"], ["STKX", "STK Ex", "Stock"], ["S6X", "S6 Ex", "Superseis"]];
 const ADM_LOC_NAME = { S6:"Superseis", STK:"Stock", DELI:"Delimarket", STKX:"Stock Express", S6X:"Superseis Express" };
-const ADM_APR = [["PCEO", "PC / EO"], ["EG", "EG"], ["OS", "OS"], ["LV", "LV"], ["LM", "LM"]];
+// v470: «Seguimiento del trabajo» (antes «Firmas de aprobación» con las iniciales del Excel: PC / EO, EG, OS, LV, LM). Con el nombre
+// completo y solo Patricia, Emanuel y Marlene; Alyssa sale solo si el trabajo pasa por Diseño gráfico (vino de un pedido) y se marca sola
+// cuando el diseño queda aprobado. Lo de antes no se borra: «PC / EO» se ve en Patricia; OS, LV y LM quedan guardados sin mostrarse.
+const ADM_SEG = [["PC", "patricia", "Patricia Chapp"], ["EG", "emanuel", "Emanuel Goia"], ["MP", "marlene", "Marlene Pereira"]];
+const admSegV = (j, k) => { const a = j.apr || {}; return k === "PC" && a.PC === undefined ? a.PCEO : a[k]; };
+const admSegDsg = j => j.ped && pcById(j.ped) ? admDsg(j) : null; // null: no pasa por Diseño gráfico
 // El camino de cada trabajo (los bloques del Excel) y quién lo hace normalmente (la función de cada persona del área).
 const ADM_STEPS = [
   { k:"ped", t:"Pedido", ic:"clipboard-list", f:"lider", d:"Quién lo pide, qué es, el proceso y los locales" },
-  { k:"apr", t:"Presupuesto y aprobación", ic:"file-check", f:"medios", d:"Presupuestos de los proveedores (compras BIS: bienes, insumos y servicios) y las firmas" }, // v460: Diamela
+  { k:"apr", t:"Presupuesto y aprobación", ic:"file-check", f:"medios", d:"Presupuestos de los proveedores (compras BIS: bienes, insumos y servicios) y el seguimiento" }, // v460: Diamela
   { k:"prov", t:"Proveedor y orden", ic:"truck", f:"medios", d:"Proveedor, orden de compra y orden de trabajo" },
   { k:"ent", t:"Implementación en los locales", ic:"store", f:"logistica", d:"Lo impreso colocado en cada local, con foto de evidencia (v461)" },
   { k:"fac", t:"Factura y pago", ic:"receipt", f:"factura", d:"Factura, pago y observaciones" },
@@ -20736,6 +20742,10 @@ function admFormPage(){
   const sel = (k, list, empty = "—") => `<select class="base" name="${k}"${dis}><option value="">${empty}</option>${list.map(x => `<option ${x === j[k] ? "selected" : ""}>${esc(x)}</option>`).join("")}${j[k] && !list.includes(j[k]) ? `<option selected>${esc(j[k])}</option>` : ""}</select>`;
   const lab = (t, h, cls = "") => `<label class="${cls}"><span>${t}</span>${h}</label>`;
   const mark = (grp, k, t, tri) => { const v = (j[grp] || {})[k]; return `<button type="button" class="admmark v${v === 1 ? "1" : v === 0 ? "0" : v === -1 ? "n" : ""}" data-admmark="${grp}|${k}|${tri ? 1 : 0}"${dis} aria-label="${esc(t)}: ${v === 1 ? "sí" : v === 0 ? "no" : v === -1 ? "no aplica" : "sin marcar"}"><b>${esc(t)}</b><span>${v === 1 ? "✔" : v === 0 ? "✖" : v === -1 ? "—" : ""}</span></button>`; };
+  const segMark = (k, id, nm) => { const pp = personById(id) || { name:nm, role:"Admin" }, v = admSegV(j, k), sub = admIsLead(pp) ? "Administración de Marketing" : pp.cargo || "";
+    return `<button type="button" class="admmark admseg v${v === 1 ? "1" : v === 0 ? "0" : ""}" data-admmark="apr|${k}|0"${dis} aria-label="${esc(pp.name)}: ${v === 1 ? "lo revisó" : v === 0 ? "no le corresponde" : "sin marcar"}">${avatarHTML(pp, "admav")}<span class="admsegn"><b>${esc(pp.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="admsegv">${v === 1 ? "✔" : v === 0 ? "✖" : ""}</span></button>`; };
+  const sd = admSegDsg(j), al = personById("alyssa") || { name:"Alyssa Lesme", role:"Admin total" };
+  const segDsg = sd ? `<div class="admmark admseg auto v${sd.ok ? "1" : ""}" title="${esc(sd.t)}">${avatarHTML(al, "admav")}<span class="admsegn"><b>${esc(al.name)}</b><small>Diseño gráfico · ${sd.ok ? "diseño aprobado" : "diseño en curso"}</small></span><span class="admsegv">${sd.ok ? "✔" : "…"}</span></div>` : "";
   const step = (s, body) => { const done = admStepDone(j, s.k), pp = admByFunc(s.f);
     return `<section class="panel admstep${done ? " done" : ""}" id="admst-${s.k}"><header><span class="admsi">${icon(done ? "badge-check" : s.ic)}</span><div><h2>${ADM_STEPS.indexOf(s) + 1}. ${esc(s.t)}</h2><small>${esc(s.d)}${pp ? ` · normalmente ${esc(admFirst(pp))}` : ""}</small></div>${done ? `<em>${icon("check")} Completo</em>` : ""}</header><div class="admgrid">${body}</div></section>`; };
   const team = admTeam().map(pp => pp.name), resp = j.resp && !team.includes(j.resp) ? [j.resp, ...team] : team;
@@ -20793,7 +20803,7 @@ function admFormPage(){
       ${lab("Tipo de proceso", sel("proc", ADM_PROC))}${lab("¿Necesita muestra?", sel("muestra", ["Sí", "No", "Hecho"]))}${lab("Cantidad de locales implicados", num("locs", j.locs))}
       <div class="admw"><span class="admlbl">Marcas y locales (tocá para marcar: ✔ va · ✖ no va · — no aplica)</span><div class="admmarks">${ADM_LOCS.map(([k, t]) => mark("loc", k, t, true)).join("")}</div></div>`)}
     ${step(ADM_STEPS[1], `${presBox}${lab("Compras ByS", sel("compras", ADM_COMPRAS))}${lab("Fecha de compromiso", date("fComp") + (j.fCompTxt ? `<small class="note">En el Excel: “${esc(j.fCompTxt)}”</small>` : ""))}
-      <div class="admw"><span class="admlbl">Firmas de aprobación (✔ firmó · ✖ no corresponde)</span><div class="admmarks">${ADM_APR.map(([k, t]) => mark("apr", k, t, false)).join("")}</div></div>`)}
+      <div class="admw"><span class="admlbl">Seguimiento del trabajo (tocá: ✔ lo revisó · ✖ no le corresponde)</span><div class="admmarks">${ADM_SEG.map(([k, id, nm]) => segMark(k, id, nm)).join("")}${segDsg}</div></div>`)}
     ${step(ADM_STEPS[2], `${lab("Proveedor confirmado", inp("prov", j.prov, ` list="admProvL" maxlength="120" placeholder="Ej.: Creando PY"`) + `<small class="note">Lo completan Marlene, Diamela o Patricia (o sale solo del presupuesto elegido).</small>`)}
       ${lab("Fecha de envío al proveedor", date("fSolProv"))}${lab("Documento de referencia (OC)", inp("oc", j.oc, ` maxlength="80" placeholder="Ej.: Procesado o el N° de orden"`))}${lab("OT enviada", inp("ot", j.ot, ` maxlength="80" placeholder="Ej.: Procesado, No requerido"`))}${lab("Estado del trabajo", inp("stTrab", j.stTrab, ` maxlength="80" placeholder="Ej.: En gestión"`))}`)}
     ${step(ADM_STEPS[3], `${lab("Locales implicados", num("locImp", j.locImp))}${lab("Locales en regla", num("locOk", j.locOk))}${lab("Pendientes", `<output class="base admout">${admPend(j) ?? "—"}</output>`)}
@@ -20910,9 +20920,11 @@ document.addEventListener("click", e => {
   if (t.closest("[data-admcarry]")){ admUI.carry = !admUI.carry; render(); return; }
   const st = t.closest("[data-admst]"); if (st){ admUI.st = st.dataset.admst; render(); return; }
   const mk = t.closest("[data-admmark]"); if (mk){ if (!admEdit() || !admUI.form) return; const [grp, k, tri] = mk.dataset.admmark.split("|"), j = admUI.form.j, o = j[grp] = { ...(j[grp] || {}) };
+    if (grp === "apr" && k === "PC" && o.PC === undefined && o.PCEO !== undefined) o.PC = o.PCEO; // v470: «PC / EO» del Excel → Patricia
     const order = tri === "1" ? [undefined, 1, 0, -1] : [undefined, 1, 0], nx = order[(order.indexOf(o[k]) + 1) % order.length];
     if (nx === undefined) delete o[k]; else o[k] = nx; if (!Object.keys(o).length) delete j[grp];
-    mk.className = `admmark v${nx === 1 ? "1" : nx === 0 ? "0" : nx === -1 ? "n" : ""}`; mk.querySelector("span").textContent = nx === 1 ? "✔" : nx === 0 ? "✖" : nx === -1 ? "—" : ""; return; }
+    mk.classList.remove("v", "v1", "v0", "vn"); mk.classList.add(`v${nx === 1 ? "1" : nx === 0 ? "0" : nx === -1 ? "n" : ""}`); (mk.querySelector(".admsegv") || mk.querySelector("span")).textContent = nx === 1 ? "✔" : nx === 0 ? "✖" : nx === -1 ? "—" : "";
+    if (grp === "apr"){ const nm = mk.querySelector(".admsegn b")?.textContent || k; mk.setAttribute("aria-label", `${nm}: ${nx === 1 ? "lo revisó" : nx === 0 ? "no le corresponde" : "sin marcar"}`); } return; }
   const dl = t.closest("[data-admdel]"); if (dl){ if (!admDelOk()) return; const j = admById(dl.dataset.admdel); if (!j){ admUI.form = null; render(); return; }
     if (admUI.delSure !== j.id || Date.now() - (admUI.delAt || 0) > 6000){ admUI.delSure = j.id; admUI.delAt = Date.now(); toast(`¿Borrar “${j.title}”? Tocá “Borrar” de nuevo para confirmar.`); return; }
     ADM_JOBS = ADM_JOBS.filter(x => x.id !== j.id); PEDIDOS_COM.forEach(p => { if (p.adm === j.id) delete p.adm; }); admUI.form = null; render(); window.RMH?.flushNow?.(); toast(`Borrado: “${j.title}”.`); return; }
@@ -20938,9 +20950,9 @@ function pcAdmBox(p){
 // Excel del tablero: las mismas columnas del Excel de Marlene (del mes que se ve, o de todo el año).
 function admXls(){
   const list = admList(), mk = v => v === 1 ? "✔" : v === 0 ? "✖" : v === -1 ? "—" : "";
-  const head = ["N°", "ID Trabajo", "Fecha solicitud", "Solicitado por", "Trabajo / Proyecto", "Necesita muestra", "Tipo de proceso", "Cant. de locales", ...ADM_LOCS.map(x => x[1]), "Estado", "Compras ByS", ...ADM_APR.map(x => x[1]), "Fecha solicitud proveedor", "Fecha compromiso", "Proveedor", "Documento ref. (OC)", "OT enviada", "Estado trabajo", "Locales implicados", "Locales en regla", "Pendientes", "Estado de relevamiento", "Fecha entrega real", "Factura N°", "Pago", "Fecha de pago", "Observaciones", "Le toca a"].map(v => ({ v, s:1 }));
+  const head = ["N°", "ID Trabajo", "Fecha solicitud", "Solicitado por", "Trabajo / Proyecto", "Necesita muestra", "Tipo de proceso", "Cant. de locales", ...ADM_LOCS.map(x => x[1]), "Estado", "Compras ByS", ...ADM_SEG.map(x => "Seguimiento " + x[2]), "Seguimiento Alyssa Lesme (Diseño gráfico)", "Fecha solicitud proveedor", "Fecha compromiso", "Proveedor", "Documento ref. (OC)", "OT enviada", "Estado trabajo", "Locales implicados", "Locales en regla", "Pendientes", "Estado de relevamiento", "Fecha entrega real", "Factura N°", "Pago", "Fecha de pago", "Observaciones", "Le toca a"].map(v => ({ v, s:1 }));
   const d = x => x ? `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}` : "";
-  const rows = list.map(j => [j.n || "", j.code || "", d(j.at), j.by || "", j.title, j.muestra || "", j.proc || "", j.locs ?? "", ...ADM_LOCS.map(([k]) => mk((j.loc || {})[k])), j.st || "", j.compras || "", ...ADM_APR.map(([k]) => mk((j.apr || {})[k])), d(j.fSolProv), d(j.fComp) || j.fCompTxt || "", j.prov || "", j.oc || "", j.ot || "", j.stTrab || "", j.locImp ?? "", j.locOk ?? "", admPend(j) ?? "", j.relev || "", d(j.fEnt), j.fact || "", j.pago || "", d(j.fPago), { v:j.obs || "", s:2 }, j.resp || ""]);
+  const rows = list.map(j => [j.n || "", j.code || "", d(j.at), j.by || "", j.title, j.muestra || "", j.proc || "", j.locs ?? "", ...ADM_LOCS.map(([k]) => mk((j.loc || {})[k])), j.st || "", j.compras || "", ...ADM_SEG.map(([k]) => mk(admSegV(j, k))), (sd => sd ? (sd.ok ? "✔" : "En curso") : "")(admSegDsg(j)), d(j.fSolProv), d(j.fComp) || j.fCompTxt || "", j.prov || "", j.oc || "", j.ot || "", j.stTrab || "", j.locImp ?? "", j.locOk ?? "", admPend(j) ?? "", j.relev || "", d(j.fEnt), j.fact || "", j.pago || "", d(j.fPago), { v:j.obs || "", s:2 }, j.resp || ""]);
   const name = `Tablero_Trabajos_${admUI.all ? admUI.month.slice(0, 4) : admUI.month}`;
   admDownload(xlsxBlob([{ name:"Tablero de trabajos", rows:[[{ v:`Tablero de trabajos · ${admUI.all ? "Todo " + admUI.month.slice(0, 4) : monthLabel(admUI.month)}`, s:1 }], [], head, ...rows], freeze:3 }]), name + ".xlsx");
 }
