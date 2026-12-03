@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit Tendencias · demo</title>
+<link rel="stylesheet" href="estilos.css">
+<style>
+  body{margin:0;background:#020617;color:#f1f5f9;font-family:Inter,system-ui,sans-serif}
+  body.claro{background:#f8fafc;color:#0f172a}
+  .demo-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;background:rgba(2,6,23,.92);border-bottom:1px solid #1e293b}
+  body.claro .demo-bar{background:rgba(248,250,252,.95);border-color:#e2e8f0}
+  .demo-bar button{font:inherit;font-size:13px;padding:7px 12px;border-radius:9px;border:1px solid #334155;background:transparent;color:inherit;cursor:pointer}
+  .demo-bar button[aria-pressed="true"]{background:#0e7490;border-color:#0e7490;color:#fff}
+  main{max-width:1400px;margin:0 auto;padding:24px 16px 60px}
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <b style="margin-right:8px">Demo con datos de ejemplo</b>
+  <button type="button" data-ver="dg" aria-pressed="true">Tendencias · Diseño</button>
+  <button type="button" data-ver="cm" aria-pressed="false">Tendencias · CM</button>
+  <button type="button" data-ver="comp" aria-pressed="false">Competencia</button>
+  <button type="button" data-tema>Tema claro / oscuro</button>
+</div>
+<main id="pantalla"></main>
+<script src="datos-ejemplo.js"></script>
+<script src="kit-ui.js"></script>
+<script>
+  const el = document.getElementById("pantalla");
+  let actual = null;
+  function ver(v){
+    actual?.destruir();
+    document.querySelectorAll("[data-ver]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ver === v)));
+    actual = v === "comp" ? KitTendencias.montarCompetencia(el, { api:apiEjemplo, puedeActualizar:true })
+      : KitTendencias.montarTendencias(el, { api:apiEjemplo, area:v, puedeActualizar:true });
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-ver]"); if (b) ver(b.dataset.ver);
+    if (e.target.closest("[data-tema]")){ const c = document.body.classList.toggle("claro"); el.dataset.tema = c ? "claro" : ""; }
+  });
+  try { localStorage.removeItem("kit-tend-dg"); localStorage.removeItem("kit-tend-cm"); } catch {}
+  ver(new URLSearchParams(location.search).get("ver") || "dg");
+</script>
+</body>
+</html>

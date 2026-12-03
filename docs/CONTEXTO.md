@@ -57,6 +57,7 @@ equipo. Es una **PWA** (se instala en celular, tablet y compu).
 | Edge Functions de Supabase | `supabase/functions/admin-users` (usuarios), `chat-push`, `integraciones` (GIFs, stickers, Drive, comercial, noticias, tendencias) |
 | Tareas programadas | `vercel.json` → `crons` (horarios en UTC; Paraguay = UTC−3) |
 | Página de privacidad (para Meta) | `privacidad.html` (+ `#eliminar`) |
+| Kit para llevar Tendencias y Competencia a otra app | `docs/kit-tendencias/` (LEEME + `KIT-COMPLETO.md` para adjuntar a Claude; no lo usa esta app: si cambia `tendencias.ts`, copiarlo ahí y correr `node docs/kit-tendencias/armar-completo.mjs`) |
 
 - **`sync.js`**: login, carga de datos (con copia en el dispositivo, v315), guardado por clave, tiempo real liviano (escucha `app_state_ver`, v315) y "catch-up" de respaldo: con la app en uso cada 30 s si el en vivo anda y cada 10 s si está cortado; sin nadie usándola, cada 2 min (v315).
   Claves compartidas en `SHARED`; las de solo lectura en `READONLY`; las solo para CM/Admin en `CM_ONLY`.
