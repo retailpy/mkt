@@ -230,7 +230,11 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
   Admin total; lo demás (pide iniciar sesión, 404, falta autorizar) sigue avisando. `scriptVersion` pregunta 2 veces y, si Google no
   contesta, usa la última versión que se supo (o error pasajero; en «status» devuelve `scriptV: -1` y Integraciones lo dice sin
   pedir que actualices). Al abrir Integraciones con el script al día, los avisos de Drive sin leer se dan por vistos
-  (`integRefresh`). **Hay que publicar la función `integraciones`** junto con la app.
+  (`integRefresh`). **Función `integraciones` publicada (versión 42 en Supabase, 09/12)** con un `index.ts` de una línea que
+  importa el `index.ts` de este repositorio desde `raw.githubusercontent.com/retailpy/mkt/ca4b806…/supabase/functions/integraciones/`
+  (el repo es público; Supabase lo junta al publicar con `comercial.ts`, `tendencias.ts` y `noticias.ts`): así lo publicado es
+  exactamente el código del commit, sin copiar 140 KB a mano. Para la próxima publicación se puede hacer igual (con el commit nuevo)
+  o subir los 4 archivos como siempre. Se verificó que arranca (sin sesión responde 401 «Iniciá sesión en la app»).
 - **v472 · Proveedores en Administración de Marketing, y la factura a la par de la implementación (09/12/2026):**
   pedido de Admin total («proveedores cargar… se pueden editar también para mejorar la info», con el Excel
   «Tablero de registros de facturas APP»). Nueva sección **Proveedores** (`admprov`, `pAdmProv`, `admProvFormPage`; clave
