@@ -342,7 +342,7 @@ async function giphy(key: string, q: string){
 // Qué versión del script de Drive está publicada (la 1 no tiene fotos del chat). Se recuerda un rato.
 let scriptV: { url: string; v: number; at: number } | null = null;
 const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-// v472: si Google no contesta (falla pasajera), se prueba una vez más y, si sigue sin contestar, se usa la última versión que
+// v473: si Google no contesta (falla pasajera), se prueba una vez más y, si sigue sin contestar, se usa la última versión que
 // se supo. Antes se tomaba como la 1 y salía «Falta actualizar el script…» aunque el script estuviera al día.
 async function scriptVersion(url: string, secret: string){
   if (scriptV && scriptV.url === url && Date.now() - scriptV.at < (scriptV.v >= SCRIPT_V ? 30 * 60e3 : 30e3)) return scriptV.v;
@@ -358,7 +358,7 @@ async function scriptVersion(url: string, secret: string){
   scriptV = { url, v, at: Date.now() };
   return v;
 }
-// v472 · A veces Google devuelve una página de error en vez de la respuesta del script, y al rato anda (así falló el
+// v473 · A veces Google devuelve una página de error en vez de la respuesta del script, y al rato anda (así falló el
 // 9/12 el último paso de un documento del chat). Los pasos que se pueden repetir sin duplicar nada (terminar una subida,
 // abrir una subida o una carpeta, leer, borrar) se reintentan solos hasta 3 veces; los que crean un archivo con los datos
 // adentro (foto, sticker, boceto chico) no, para no guardarlo dos veces.
@@ -379,7 +379,7 @@ async function scriptPost(c: any, body: Record<string, unknown>){
 }
 // Si el script falla, Google devuelve una página de error (en el idioma de la cuenta) en vez del JSON: se lee el motivo.
 // El caso típico: el script usa algo nuevo (ej. UrlFetchApp para subir documentos) y nadie lo autorizó todavía.
-// v472: se anota también el código y el título de la página, para saber qué pasó. Las fallas de Google (5xx, 429, sin
+// v473: se anota también el código y el título de la página, para saber qué pasó. Las fallas de Google (5xx, 429, sin
 // respuesta o «no se puede abrir el archivo en este momento») son pasajeras: no avisan a Admin total como si el script
 // estuviera mal. Lo demás (ej. la página para iniciar sesión, si el script dejó de ser público) sí avisa.
 function scriptFail(html: string, status = 0, kind = ""){
