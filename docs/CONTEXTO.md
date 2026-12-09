@@ -198,6 +198,23 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v472 · Proveedores en Administración de Marketing, y la factura a la par de la implementación (09/12/2026):**
+  pedido de Admin total («proveedores cargar… se pueden editar también para mejorar la info», con el Excel
+  «Tablero de registros de facturas APP»). Nueva sección **Proveedores** (`admprov`, `pAdmProv`, `admProvFormPage`; clave
+  **`s:ADM_PROV`**, solo Admin total, Admin y Administración: en `sync.js` y en la base, migración
+  `20261209120000_proveedores_de_administracion.sql`, que agrega la clave a la línea de Administración de `private.can_access_state`).
+  Se cargaron **43 proveedores + «Sin proveedor en SAP (compras varias)»** del Excel, con sus **99 asientos de SAP** (`reg`: asiento, monto,
+  cuenta, texto; total Gs. 642.184.800), la **cuenta contable** (`cta`, las 26 cuentas 51331000xx en `ADM_CTAS`), tipo de proveedor
+  (habitual mismo monto / habitual monto que cambia / ocasional), tipo de gasto, concepto, locales y **contrato hasta** (`hasta`; avisa
+  60 días antes: hoy vencen los influencers el 31/12/2026 y Miguel Kunzle venció el 31/08/2026). La ficha se edita (RUC, contacto,
+  teléfono, correo, notas, «ya no trabajamos»); si se cambia el nombre, las facturas de ese proveedor quedan con el nombre nuevo.
+  **Facturas:** el proveedor completa solo el RUC, la **cuenta contable (SAP)** (campo nuevo `cta`, también en el Excel del mes), el tipo
+  de proveedor y el tipo de gasto (al escribirlo, al leer la factura y con «Cargar una factura de…» desde la ficha).
+  **La factura va a la par de la implementación** (Admin total: «Vivian ve la factura durante la impresión, antes de Joel o en paralelo»):
+  en el Panel, «Cómo trabajamos un pedido» muestra los pasos 4 y 5 juntos («A la par, desde que se manda a imprimir»); el siguiente paso
+  del trabajo lo dice; al tocar «Ya lo enviamos» (o cuando Diseño manda el material) le llega un aviso a quien registra las facturas; y en
+  Facturas hay una lista **«En impresión: factura por registrar»** (los trabajos enviados al proveedor sin factura) con «Cargar la factura»
+  (queda unida al trabajo). Un trabajo sigue terminándose con la factura **y el pago**. Prueba: `t23.js`.
 - **v471 · Publicaciones en colaboración también cuentan para la marca invitada (03/12/2026):** Admin total preguntó por qué el Dashboard llegaba solo hasta el 1/12: Instagram de verdad no tenía publicaciones de feed de Superseis ni Stock del 2 y 3/12 (se verificó con Meta), pero había una **colaboración** que subió **PediWOW** el 2/12 (picadas, “¡Que estas fiestas tengan mucho sabor y un toque WOW!”) y Superseis aceptó. Instagram la guarda solo en la cuenta que la subió, así que no salía en Superseis. Ahora el lector (`api/publicaciones.js`) pregunta a Meta los **colaboradores** de cada publicación reciente (`/{media}/collaborators`; las de los últimos 15 días en cada lectura y las de 45 días una vez; se guarda en `co` con los ids de Instagram que **aceptaron**) y, si una de nuestras cuentas aceptó, la publicación **también va en esa marca** (copia con `colab: <la marca que la subió>`), en sus últimas 30 y en su archivo del mes; las invitaciones pendientes no cuentan; la vida útil no se duplica. En la app: `publicationsFor` trae `id` y `colab`; “Últimas publicaciones” (Dashboard y TV) muestra **“Colab con PediWOW”** sobre la imagen; el Resumen ejecutivo no cuenta dos veces una colaboración entre dos de las 3 marcas (queda en la que la subió). Se ve después de la próxima lectura de Meta (o tocando “Actualizar”). Pruebas: `t466/run.js` (lector con Meta simulado) y `t466app` (Dashboard y Resumen).
 - **v470 · Tablero de trabajos: «Seguimiento del trabajo» con nombres completos en vez de «Firmas de aprobación» (03/12/2026):**
   pedido de Admin total («que salgan los nombres completos… solo Marlene, Emanuel o Patricia… diseño es solo Alyssa si está en el
