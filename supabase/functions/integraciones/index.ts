@@ -341,23 +341,54 @@ async function giphy(key: string, q: string){
 }
 // Qué versión del script de Drive está publicada (la 1 no tiene fotos del chat). Se recuerda un rato.
 let scriptV: { url: string; v: number; at: number } | null = null;
+const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+// v472: si Google no contesta (falla pasajera), se prueba una vez más y, si sigue sin contestar, se usa la última versión que
+// se supo. Antes se tomaba como la 1 y salía «Falta actualizar el script…» aunque el script estuviera al día.
 async function scriptVersion(url: string, secret: string){
   if (scriptV && scriptV.url === url && Date.now() - scriptV.at < (scriptV.v >= SCRIPT_V ? 30 * 60e3 : 30e3)) return scriptV.v;
-  let v = 1;
-  try { const j = JSON.parse(await (await fetch(`${url}?k=${encodeURIComponent(secret)}&v=1`, { redirect: "follow" })).text()); v = Number(j.version) || 1; } catch { /* sin respuesta: se toma como la 1 */ }
+  let v = 0;
+  for (let i = 0; i < 2 && !v; i++){
+    if (i) await pausa(1200);
+    try { const j = JSON.parse(await (await fetch(`${url}?k=${encodeURIComponent(secret)}&v=1`, { redirect: "follow" })).text()); v = Number(j.version) || 1; } catch { /* sin respuesta o página de error de Google */ }
+  }
+  if (!v){
+    if (scriptV?.url === url) return scriptV.v; // la última que se supo (no se guarda: la próxima vez se vuelve a preguntar)
+    throw new Error(GOOGLE_PASAJERO);
+  }
   scriptV = { url, v, at: Date.now() };
   return v;
 }
+// v472 · A veces Google devuelve una página de error en vez de la respuesta del script, y al rato anda (así falló el
+// 9/12 el último paso de un documento del chat). Los pasos que se pueden repetir sin duplicar nada (terminar una subida,
+// abrir una subida o una carpeta, leer, borrar) se reintentan solos hasta 3 veces; los que crean un archivo con los datos
+// adentro (foto, sticker, boceto chico) no, para no guardarlo dos veces.
+const GOOGLE_PASAJERO = "Google Drive no respondió (falla pasajera de Google): probá de nuevo en un momento.";
+const SCRIPT_RETRY = new Set(["doc_done", "doc_session", "doc_folder", "video_done", "video_session", "video_folder", "boceto_done", "boceto_session",
+  "adm_done", "adm_session", "adm_folder", "comercial_list", "comercial_file", "backup_copy", "backup_file", "trash"]);
 async function scriptPost(c: any, body: Record<string, unknown>){
-  const r = await fetch(c.sticker_url, { method: "POST", redirect: "follow", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ k: c.sticker_secret, ...body }) });
-  const t = await r.text(); try { return JSON.parse(t); } catch { throw new Error(scriptFail(t)); }
+  const tries = SCRIPT_RETRY.has(String(body.kind)) ? 3 : 1;
+  for (let i = 0; ; i++){
+    let r: Response | null = null, t = "";
+    try { r = await fetch(c.sticker_url, { method: "POST", redirect: "follow", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ k: c.sticker_secret, ...body }) }); t = await r.text(); }
+    catch (e: any){ console.warn("[integraciones] script sin respuesta:", body.kind, e?.message); }
+    if (r) try { return JSON.parse(t); } catch { /* página de error de Google */ }
+    const why = scriptFail(t, r?.status || 0, String(body.kind));
+    if (i + 1 >= tries || r?.status === 404 || /autorizar/.test(why)) throw new Error(why); // lo que no se arregla solo, no se reintenta
+    await pausa(1500 * (i + 1));
+  }
 }
 // Si el script falla, Google devuelve una página de error (en el idioma de la cuenta) en vez del JSON: se lee el motivo.
 // El caso típico: el script usa algo nuevo (ej. UrlFetchApp para subir documentos) y nadie lo autorizó todavía.
-function scriptFail(html: string){
+// v472: se anota también el código y el título de la página, para saber qué pasó. Las fallas de Google (5xx, 429, sin
+// respuesta o «no se puede abrir el archivo en este momento») son pasajeras: no avisan a Admin total como si el script
+// estuviera mal. Lo demás (ej. la página para iniciar sesión, si el script dejó de ser público) sí avisa.
+function scriptFail(html: string, status = 0, kind = ""){
   const why = (html.match(/Exception:\s*([^<]{0,400})/) || [])[1]?.replace(/&quot;/g, '"').trim() || "";
-  if (why) console.error("[integraciones] script:", why);
+  const title = (html.match(/<title>([^<]{0,120})/i) || [])[1]?.trim() || "";
+  console.error("[integraciones] script:", kind, status, why || title || html.slice(0, 120).replace(/\s+/g, " "));
   if (/permiss|permis|autoriz|authoriz/i.test(why)) return "Falta autorizar el script de Google Drive: Admin total lo abre en script.google.com, toca Ejecutar una vez y da Permitir.";
+  if (status === 404 || /no se encontr|not found|script function/i.test(why + " " + title)) return "El script de Drive no respondió bien";
+  if (!status || status >= 500 || status === 429 || /no se puede abrir|unable to open|try again|vuelve a intentarlo|temporar/i.test(title + " " + html.slice(0, 3000))) return GOOGLE_PASAJERO;
   return "El script de Drive no respondió bien";
 }
 async function scriptList(url: string, secret: string){
@@ -617,7 +648,7 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       case "status":
         if (!admin) return json({ ok: false, error: "Solo Admin total" }, 403);
-        return json({ ok: true, giphy: !!c.giphy_key, stickers: !!c.sticker_url, scriptV: c.sticker_url ? await scriptVersion(c.sticker_url, c.sticker_secret) : 0, scriptNeed: SCRIPT_V });
+        return json({ ok: true, giphy: !!c.giphy_key, stickers: !!c.sticker_url, scriptV: c.sticker_url ? await scriptVersion(c.sticker_url, c.sticker_secret).catch(() => -1) : 0, scriptNeed: SCRIPT_V });
       case "set_giphy": {
         if (!admin) return json({ ok: false, error: "Solo Admin total" }, 403);
         const key = String(b.key || "").trim();

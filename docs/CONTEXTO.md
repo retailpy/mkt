@@ -198,6 +198,39 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v472 · Detener los contenidos repetitivos + Drive reintenta solo (09/12/2026):** dos pedidos de Admin total.
+  **1) «Los contenidos repetitivos tienen que tener la opción de detener… que no aparezca más, o por lo menos que tenga hasta ese
+  mes».** En la base había **28 originales que se repetían sin fecha de fin** (25 historias y posteos de CM cargados en octubre y
+  noviembre, y 3 pedidos de Diseño: «Ofertas de fin de semana» de Stock y Superseis y «Posteos shows y degustaciones Delimarket»).
+  Ya existía el campo «Hasta» en el formulario del original, pero había que entrar a «Editar la repetición» (el original es de
+  octubre) y en los pedidos no había forma de llegar al original desde la copia. Ahora:
+  - Panel **«Repetitivos activos»** (`repBar(scope)`, cerrado por defecto, con la cantidad): en Gestión Redes / Historia / Canal, en
+    el Plan de posteo / Temario y en Pedidos (scope `"cm"`: publicaciones, historias, Canal y pedidos de CM o Contenidos), y en
+    Diseño (Pedidos y Planificación de entregas, scope `"Diseño"`). Cada fila: tipo, marca, tema, días, desde cuándo, CM o
+    responsable, cuántas copias se cargaron, y los botones **Ver** (abre el original), **Hasta fin de mes** y **Detener**.
+  - **Detener la repetición** (`data-repstop="post|canal|job:id"`, dos toques): también en la copia (junto a «Editar la
+    repetición»; en los pedidos, en la nota «se cargó solo» y en la hoja del pedido) y en el original (debajo de «Hasta»).
+    `repStop()` pone `rep.until` = ayer, guarda `rep.stopAt` / `rep.stopBy` y saca las copias **de hoy en adelante que siguen en
+    Pendiente** (publicaciones con `syncRepCopies`; pedidos: los Pendiente con `due` ≥ hoy, y se dan por vistos sus avisos). Las
+    que ya tenían trabajo quedan. Ya no se cargan más (`spawnPostRepeats` / `spawnRepeats` respetan `until`).
+  - **Hasta fin de mes** (`data-repmonth`): `rep.until` = último día del mes actual (`monthEndOf`).
+  - Detenido, el original muestra «Ya no se repite: la detuvo X el dd/mm» (`.rsended`); para que vuelva a repetirse se borra el
+    «Hasta» y se guarda. El viejo «Dejar de repetir» de la hoja del pedido (borraba `rep` y dejaba las copias de los próximos 7
+    días) se reemplazó por esto. Clases del panel con prefijo `rs` (`.replist` ya era de Informes). `repText`/`recDays` dicen
+    «los sábados» / «los domingos» (antes «los domingo»).
+  - Pueden detener: publicaciones e historias, los CM y Admin total (`canEditPost`); pedidos, solo Admin total (`canCreateJobs`).
+  **2) Aviso rojo «Google Drive: no se pudo subir un archivo · El script de Drive no respondió bien» (Laura, 9/12 15:02).** El
+  script de Drive estaba bien (versión 11, responde): fue una **falla pasajera de Google** en el último paso de un documento del
+  chat (`doc_done`); el archivo quedó en Drive y el mensaje se mandó. Lo mismo pasó el 12/11 y el 30/11, y los avisos «Falta
+  actualizar el script…» del 2 y 4/12 eran porque, si Google no contestaba la versión, se tomaba como la 1. En `integraciones`:
+  `scriptPost` **reintenta hasta 3 veces** los pasos que no duplican nada (`SCRIPT_RETRY`: *_done, *_session, *_folder, leer
+  Comercial, respaldos, borrar); los que crean el archivo con los datos (foto, sticker, boceto chico) no. `scriptFail` anota en el
+  registro el código y el título de la página de Google; si es una falla de Google (sin respuesta, 5xx, 429, «no se puede abrir el
+  archivo en este momento») devuelve `GOOGLE_PASAJERO` («Google Drive no respondió (falla pasajera de Google)…»), que **no** avisa a
+  Admin total; lo demás (pide iniciar sesión, 404, falta autorizar) sigue avisando. `scriptVersion` pregunta 2 veces y, si Google no
+  contesta, usa la última versión que se supo (o error pasajero; en «status» devuelve `scriptV: -1` y Integraciones lo dice sin
+  pedir que actualices). Al abrir Integraciones con el script al día, los avisos de Drive sin leer se dan por vistos
+  (`integRefresh`). **Hay que publicar la función `integraciones`** junto con la app.
 - **v471 · Publicaciones en colaboración también cuentan para la marca invitada (03/12/2026):** Admin total preguntó por qué el Dashboard llegaba solo hasta el 1/12: Instagram de verdad no tenía publicaciones de feed de Superseis ni Stock del 2 y 3/12 (se verificó con Meta), pero había una **colaboración** que subió **PediWOW** el 2/12 (picadas, “¡Que estas fiestas tengan mucho sabor y un toque WOW!”) y Superseis aceptó. Instagram la guarda solo en la cuenta que la subió, así que no salía en Superseis. Ahora el lector (`api/publicaciones.js`) pregunta a Meta los **colaboradores** de cada publicación reciente (`/{media}/collaborators`; las de los últimos 15 días en cada lectura y las de 45 días una vez; se guarda en `co` con los ids de Instagram que **aceptaron**) y, si una de nuestras cuentas aceptó, la publicación **también va en esa marca** (copia con `colab: <la marca que la subió>`), en sus últimas 30 y en su archivo del mes; las invitaciones pendientes no cuentan; la vida útil no se duplica. En la app: `publicationsFor` trae `id` y `colab`; “Últimas publicaciones” (Dashboard y TV) muestra **“Colab con PediWOW”** sobre la imagen; el Resumen ejecutivo no cuenta dos veces una colaboración entre dos de las 3 marcas (queda en la que la subió). Se ve después de la próxima lectura de Meta (o tocando “Actualizar”). Pruebas: `t466/run.js` (lector con Meta simulado) y `t466app` (Dashboard y Resumen).
 - **v470 · Tablero de trabajos: «Seguimiento del trabajo» con nombres completos en vez de «Firmas de aprobación» (03/12/2026):**
   pedido de Admin total («que salgan los nombres completos… solo Marlene, Emanuel o Patricia… diseño es solo Alyssa si está en el
