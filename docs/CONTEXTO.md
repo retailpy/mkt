@@ -198,6 +198,24 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v474 · Locales del Excel 2024, locales en la Solicitud de pedidos, «No se hizo» de Joel y precios de proveedores (09/12/2026):**
+  pedido de Admin total con el Excel «Locales Stock, Superseis, Express 2024». **Locales** (`ADM_LOCALES`): nombres y direcciones del
+  Excel (`x`: cómo figura en el Excel, sirve para buscar); los `id` no cambian (los usa `j.ver`); se sumó **Stock San Lorenzo Centro (STK-61)**;
+  la fila repetida «STOCK ITAUGUA 2» del Excel se tomó una sola vez; Martín Ledesma (STK-57) y Carapeguá 2 (STK-60) no están en el Excel y
+  quedan. Hoy: Superseis 31, Stock 61, Stock Express 44, Superseis Express 9, Delimarket 1. **Solicitud de pedidos** (solo el formulario
+  del equipo, `eq`; Pedidos Comercial no cambia): «¿Para qué locales?» (`pcLocPick`) con los formatos de las marcas elegidas
+  (Superseis → S6 y S6 Express; Stock → Stock y Stock Express; Delimarket) y, por formato, **Todos** o **Solo algunos** (lista para tildar);
+  se guarda en `p.locs` (`{ S6:"*", STKX:["STKX-5", …] }`), sale en el detalle del pedido y pasa al trabajo del Tablero (`admNewJob`:
+  `j.loc`, `j.locSel` y la cantidad `j.locs`). En el **paso 1** del trabajo, «¿En qué locales?» (`admLocSelBox`) deja destildar locales
+  por marca (`j.locSel`); `admLocList` solo lista esos. **Verificación de Joel:** cada local tiene **Se hizo** (antes «Implementado»),
+  **No se hizo** (`st:"no"`, con el motivo `nota` y la foto de Evidencia; el motivo le llega a la líder, Marlene) y **—** (no aplica).
+  Con un «No se hizo» el trabajo no queda «Culminado 100%» y sigue en «Para verificar en los locales». **Precios de proveedores:**
+  los asientos de SAP con su monto pasaron de `s:ADM_PROV` (campo `reg`) a la clave nueva **`s:ADM_PROV_PRE`** (`{ idProveedor: [asientos] }`),
+  que solo bajan y guardan **Admin total, Admin y Marlene** (`private.can_access_state`: rol Administración con `person_id = 'marlene'`;
+  en `sync.js`, `PRICE_ONLY`/`isPrice`; en la app, `admPreCan()`). Diamela, Joel y Vivian ven Proveedores sin montos (sin el total de SAP, la
+  columna, los asientos, el monto de las facturas de la ficha ni esas columnas del Excel). Migración `20261209180000_precios_de_proveedores.sql`
+  (copia los asientos a la clave nueva y recién ahí los saca de la lista). Si cambia la líder, hay que cambiar `'marlene'` en la base y en
+  `sync.js`/`admPreCan`. La sección Administración de Marketing sigue siendo solo de Admin total, Admin y el rol Administración.
 - **v473 · Detener los contenidos repetitivos + Drive reintenta solo (09/12/2026):** dos pedidos de Admin total.
   **1) «Los contenidos repetitivos tienen que tener la opción de detener… que no aparezca más, o por lo menos que tenga hasta ese
   mes».** En la base había **28 originales que se repetían sin fecha de fin** (25 historias y posteos de CM cargados en octubre y
