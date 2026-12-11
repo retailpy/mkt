@@ -5795,6 +5795,13 @@ function upgradePerms(p){ const v = p.permsV || 1; if (v >= 12) return;
   p.permsV = 12; }
 let DESIGNERS = [];
 const ROLES = ["Admin total","Admin","Diseñador","CM","Administración","Revisor","Comercial","TV"]; // v401: Administración (Administración de Marketing)
+// v475 · «Admin digital» (Alyssa): por dentro sigue siendo Admin total (autoriza y confirma todo lo de Diseño gráfico y CM, recibe
+// sus avisos, usuarios y permisos), pero sin nada de Administración de Marketing: ni el menú, ni los datos (tampoco en sync.js ni
+// en la base: can_access_state la deja afuera de s:ADM_*), ni el chat de Administración. Fede queda como el único Admin total.
+const ADM_DIGITAL = ["alyssa"];
+const isDigital = pp => !!pp && pp.role === "Admin total" && ADM_DIGITAL.includes(pp.id);
+const roleTxt = pp => isDigital(pp) ? "Admin digital" : pp?.role || "";
+const roleList = () => ROLES.flatMap(r => r === "Admin total" && PEOPLE.some(pp => pp.active && isDigital(pp)) ? [r, "Admin digital"] : [r]); // para contar por rol
 // Revisor: el usuario de la revisión de Meta. Solo Mensajes de las cuentas (DM, comentarios y menciones, y contestar),
 // su cuenta y la guía. Sin chat, sin pedidos, sin datos del equipo: la base tampoco le deja leer otra cosa.
 const isRevisor = () => viewer?.role === "Revisor";
@@ -5811,6 +5818,7 @@ const TV_SEE = ["tvpant","tv","tvredes","tvimpacto"];
 const sinChat = pp => !!pp && (!!pp.noChat || pp.role === "Revisor" || pp.role === "Comercial" || pp.role === "TV");
 const ROLE_INFO = {
   "Admin total":"Configura y controla todo: usuarios, permisos, marcas y cierres de mes.",
+  "Admin digital":"Todo lo de Admin total (autoriza y confirma Diseño gráfico y CM, recibe sus avisos, usuarios y permisos) menos Administración de Marketing.",
   "Admin":"Ve todo el sitio para control, descarga informes. No modifica ni configura.",
   "Diseñador":"Ve todo menos Vista TV, los historiales, Pauta Meta Ads, el Informe mensual y Usuarios (esas son solo para Admin). Admin total puede sacarle o darle secciones. No ve los mensajes de las cuentas ni los reclamos.",
   "CM":"Ve todo menos Vista TV, los historiales, Pauta Meta Ads, el Informe mensual y Usuarios (esas son solo para Admin). Admin total puede sacarle o darle secciones.",
@@ -5843,10 +5851,10 @@ const activeAdmins = () => PEOPLE.filter(p => p.active && p.role === "Admin tota
 const VIEW_AS = { fede:null, alyssa:["gisella"] };
 const rmhMe = () => { try { return window.RMH?.me || ""; } catch { return ""; } }; // quién inició sesión (no cambia en “ver como”)
 const viewAsOk = id => { const me = rmhMe(), l = VIEW_AS[me]; return !!me && me in VIEW_AS && (id === me || !l || l.includes(id)); };
-const viewAsOpts = () => PEOPLE.filter(p => p.active && (!rmhMe() || viewAsOk(p.id))).map(p => `<option value="${p.id}">${p.name} — ${p.role}</option>`).join("");
+const viewAsOpts = () => PEOPLE.filter(p => p.active && (!rmhMe() || viewAsOk(p.id))).map(p => `<option value="${p.id}">${p.name} — ${roleTxt(p)}</option>`).join("");
 function refreshPeople(){
   DESIGNERS = PEOPLE.filter(p => p.role === "Diseñador" && p.active).map(p => p.name);
-  const opts = PEOPLE.filter(p => p.active).map(p => `<option value="${p.id}">${p.name} — ${p.role}</option>`).join("");
+  const opts = PEOPLE.filter(p => p.active).map(p => `<option value="${p.id}">${p.name} — ${roleTxt(p)}</option>`).join("");
   const v = document.getElementById("viewas"), l = document.getElementById("loginUser");
   if (v){ v.innerHTML = viewAsOpts(); v.dataset.me = rmhMe(); } if (l){ const cur = l.value; l.innerHTML = opts; if (cur) l.value = cur; }
 }
@@ -6433,7 +6441,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v474";
+const APP_VER = "v475";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7977,7 +7985,7 @@ function staffDrawer(){
   const pp = staffEdit && viewer.role === "Admin total" && PEOPLE.find(x => x.id === staffEdit); if (!pp) return "";
   const bd = pp.birthday ? [+pp.birthday.slice(3), +pp.birthday.slice(0, 2)] : [0, 0];
   return `<div class="drawer-bg" data-staffclose></div><aside class="drawer" aria-label="Editar datos de ${esc(pp.name)}">
-    <div class="drawer-h"><div><h2 style="margin:0">Editar datos</h2><div class="note">${esc(pp.name)} · ${pp.role}</div></div><button class="btn ib" data-staffclose aria-label="Cerrar">${icon("x")}</button></div>
+    <div class="drawer-h"><div><h2 style="margin:0">Editar datos</h2><div class="note">${esc(pp.name)} · ${roleTxt(pp)}</div></div><button class="btn ib" data-staffclose aria-label="Cerrar">${icon("x")}</button></div>
     <form id="staffForm" class="pform drawer-b" style="grid-template-columns:1fr 1fr">
       <label style="grid-column:1/-1">Nombre completo *<input class="base" id="sfName" required maxlength="80" value="${esc(pp.name)}"></label>
       <label>¿Cómo le dicen?<input class="base" id="sfNick" maxlength="30" value="${esc(pp.nick || "")}" placeholder="Ej.: ${esc(pp.name.split(" ")[0])}"><span class="note">Solo para saludarla cuando entra (“Buen día, …”). En tableros, carga de trabajo, informes y calendarios se ve su nombre completo. Vacío = primer nombre.</span></label>
@@ -14412,7 +14420,7 @@ function permSheet(){
   const secs = permSections(), groups = [...new Set(secs.map(sc => sc.g))];
   const members = PEOPLE.filter(pp => pp.active && !["Admin total","Admin","Revisor","Comercial","TV"].includes(pp.role)), admins = PEOPLE.filter(pp => pp.active && (pp.role === "Admin total" || pp.role === "Admin"));
   const card = pp => { const on = secs.filter(sc => pp.perms.has(sc.k)).length, basic = ROLE_BASIC.length === on && ROLE_BASIC.every(k => pp.perms.has(k));
-    return `<section class="pxcard"><header><div class="person">${avatarHTML(pp)}<div><b>${esc(pp.name)}</b><span>${esc(pp.role)}${pp.cargo ? " · " + esc(pp.cargo) : ""}</span></div></div>
+    return `<section class="pxcard"><header><div class="person">${avatarHTML(pp)}<div><b>${esc(pp.name)}</b><span>${esc(roleTxt(pp))}${pp.cargo ? " · " + esc(pp.cargo) : ""}</span></div></div>
       <div class="pxhead"><span class="pxsum${basic ? " basic" : ""}">${basic ? "Ve solo lo básico" : `Ve ${on} de ${secs.length}`}</span><button type="button" class="btn sm" data-pxpreset="${pp.id}|basic">Dejar solo lo básico</button><button type="button" class="btn sm" data-pxpreset="${pp.id}|all">Activar todo</button></div></header>
       <div class="pxbody">${groups.map(g => `<div class="pxg"><div class="pxl">${esc(g)}</div><div class="pxchips">${secs.filter(sc => sc.g === g).map(sc => { const v = pp.perms.has(sc.k); return `<button type="button" class="pxchip${v ? " on" : ""}" data-perm="${pp.id}|${sc.k}" aria-pressed="${v}" aria-label="${esc(sc.l)} para ${esc(pp.name)}">${v ? icon("check") : ""}${esc(PERM_EXTRA.includes(sc.k) ? sc.l : (sc.n || sc.l))}</button>`; }).join("")}</div></div>`).join("")}
         <div class="pxg"><div class="pxl">Marcas que ve</div><div class="pxchips">${GROUPS.map(b => { const v = !pp.brands || pp.brands.includes(b); return `<button type="button" class="bchip ${v ? "on" : ""}" style="--c:${GROUP_COLOR[b]}" data-pb="${pp.id}|${b}" aria-pressed="${v}">${b === "Otros" ? "Otras" : b}</button>`; }).join("")}</div></div></div></section>`; };
@@ -14461,11 +14469,11 @@ function pUsuarios(){
       : me ? `<span class="note">Sos vos · cambiá tu contraseña en “Mi perfil”</span>`
       : `${pp.active ? `<button class="btn" data-ureset="${pp.id}">${icon("key-round")} Restablecer contraseña</button>` : ""}<button class="btn" data-utoggle="${pp.id}">${pp.active ? "Desactivar" : "Reactivar"}</button><button class="btn danger" data-uconfirm="${pp.id}">Quitar</button>`;
     return `<tr class="${pp.active ? "" : "off"}"><td><div class="person">${avatarHTML(pp, pp.active ? "" : "off")}<div><b>${esc(pp.name)}${me ? " (vos)" : ""}</b><span>${pp.username ? `Usuario: ${esc(pp.username)}${mainEmail(pp) ? " · " : ""}` : ""}${esc(mainEmail(pp))}</span></div></div></td>
-      <td>${me ? `<b style="color:#fff">${pp.role}</b>` : `<select class="base" data-urole="${pp.id}" aria-label="Rol de ${esc(pp.name)}">${ROLES.map(r => `<option ${r === pp.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}<div class="note" style="margin-top:4px">${esc(pp.cargo || "")}</div>${at && !me && pp.role !== "Revisor" ? `<label class="uchat" title="Si se apaga, no ve ni recibe nada del Chat Retail MKT (los demás tampoco lo ven en el chat)"><input type="checkbox" data-unochat="${pp.id}" ${pp.noChat ? "" : "checked"}> Chat Retail MKT</label>` : sinChat(pp) ? `<div class="note">Sin chat</div>` : ""}</td>
+      <td>${me ? `<b style="color:#fff">${roleTxt(pp)}</b>` : `<select class="base" data-urole="${pp.id}" aria-label="Rol de ${esc(pp.name)}">${ROLES.map(r => `<option value="${r}" ${r === pp.role ? "selected" : ""}>${r === "Admin total" && isDigital(pp) ? "Admin digital" : r}</option>`).join("")}</select>`}<div class="note" style="margin-top:4px">${esc(pp.cargo || "")}</div>${at && !me && pp.role !== "Revisor" ? `<label class="uchat" title="Si se apaga, no ve ni recibe nada del Chat Retail MKT (los demás tampoco lo ven en el chat)"><input type="checkbox" data-unochat="${pp.id}" ${pp.noChat ? "" : "checked"}> Chat Retail MKT</label>` : sinChat(pp) ? `<div class="note">Sin chat</div>` : ""}</td>
       <td>${estado}</td><td class="num note">${pp.active ? esc(pp.last || "nunca") : "—"}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
-  const roleCards = `<div class="grid kpis">${ROLES.map(r => `<div class="panel kpi"><div class="l">${r}</div><div class="n">${PEOPLE.filter(pp => pp.active && pp.role === r).length}</div><div class="d">${ROLE_INFO[r]}</div></div>`).join("")}</div>`;
-  const counts = ROLES.map(r => `<span class="tag">${r}: ${PEOPLE.filter(pp => pp.active && pp.role === r).length}</span>`).join("");
+  const roleCards = `<div class="grid kpis">${roleList().map(r => `<div class="panel kpi"><div class="l">${r}</div><div class="n">${PEOPLE.filter(pp => pp.active && roleTxt(pp) === r).length}</div><div class="d">${ROLE_INFO[r]}</div></div>`).join("")}</div>`;
+  const counts = roleList().map(r => `<span class="tag">${r}: ${PEOPLE.filter(pp => pp.active && roleTxt(pp) === r).length}</span>`).join("");
   return `<div class="head"><div><h1>Usuarios y permisos</h1><p class="sub">Quién entra a la app, con qué rol, y qué ve cada uno.</p></div><button class="btn primary" data-unew>${icon("user-plus")} Nueva persona</button></div>
   ${pass}${orphBox}${form}${roleCards}${at ? accessPanel() : ""}${reqs}
   <div class="panel flush"><div class="panel-h cyan"><h2 class="pmh">${pmIco("users")}Personas del equipo</h2><div class="tag-row">${counts}<span class="tag">Admin total activos: ${activeAdmins().length} (se recomienda 2 o más)</span></div></div>
@@ -17078,7 +17086,7 @@ function pPerfil(){
         <div class="row"><div class="grow"><div class="m">Usuario de ingreso</div><div class="t">${v.username ? esc(v.username) : `<span class="note">Sin usuario · entrás con tu email</span>`}</div></div></div>
         <div class="row"><div class="grow"><div class="m">Email de la empresa</div><div class="t">${v.email ? esc(v.email) : `<span class="note">No tiene</span>`}</div></div></div>
         <div class="row"><div class="grow"><div class="m">Email personal</div><div class="t">${v.personalEmail ? esc(v.personalEmail) : `<span class="note">Sin cargar · lo podés agregar abajo</span>`}</div></div></div>
-        <div class="row"><div class="grow"><div class="m">Rol</div><div class="t">${v.role}${v.brands ? " · " + v.brands.map(g => g === "Otros" ? "Otras marcas" : g).join(", ") : ""}</div></div></div>
+        <div class="row"><div class="grow"><div class="m">Rol</div><div class="t">${roleTxt(v)}${v.brands ? " · " + v.brands.map(g => g === "Otros" ? "Otras marcas" : g).join(", ") : ""}</div></div></div>
       </div>
       <h2 style="margin-top:18px" class="pmh">${pmIco("camera")}Tu foto</h2>
       <div class="chips"><label class="btn primary" style="cursor:pointer">Subir foto<input type="file" id="photoIn" accept="image/png,image/jpeg,image/webp" hidden></label>${v.photo ? `<button class="btn" type="button" data-photo-del>Quitar foto</button>` : ""}</div>
@@ -18165,7 +18173,7 @@ document.addEventListener("submit", e => {
   nw.forEach(pp => notify({ to:pp.name, type:"nota", ped:p.id, head:"👀 Te sumaron al seguimiento", title:p.title, text:`${pcFirst(viewer.name)} te sumó para que también hagas el seguimiento del pedido${p.date ? " (para el " + dm(p.date) + ")" : ""}` }));
   const m = p.date.slice(0, 7); if (MONTHS_APP.some(x => x.v === m)) MONTH = m;
   pcUI.form = null; pcUI.open = null; pcUI.view = "tabla"; if (f.mode === "new") pcUI.tab = null; render(); window.RMH?.flushNow?.(); window.scrollTo(0, 0); // vuelve a la tabla, con el pedido como Enviado
-  toast(demo ? `Pedido de ejemplo “${p.title}”: así le queda a ${firstName(viewer.name)}. Es vista previa: no se guarda ni le llega a nadie.` : f.mode === "new" ? `Listo: tu pedido “${p.title}” le llegó a ${eqNew ? "Admin total" + (p.admReq !== false && admLeads().some(x => x.id !== viewer.id) ? " y a " + admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y ") : "") : "Marketing"}.` : "Cambios guardados.");
+  toast(demo ? `Pedido de ejemplo “${p.title}”: así le queda a ${firstName(viewer.name)}. Es vista previa: no se guarda ni le llega a nadie.` : f.mode === "new" ? `Listo: tu pedido “${p.title}” le llegó a ${eqNew ? (pcFirst(pcCoord()?.name) || "Admin total") + (p.admReq !== false && admLeads().some(x => x.id !== viewer.id) ? " y a " + admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y ") : "") : "Marketing"}.` : "Cambios guardados.");
 });
 // Admin total pasa el pedido: se abre el formulario de Diseño gráfico o de Gestión de Contenidos con lo del comprador.
 function pcToJob(p, area){
@@ -18258,7 +18266,7 @@ function agCtxSofia(){
     if (on("team")){
       const ppl = PEOPLE.filter(pp => pp.active !== false && ["Diseñador", "CM"].includes(pp.role));
       L.push("\nCarga del equipo (pendientes · atrasados · para hoy):", ...ppl.map(pp => { const w = pp.role === "CM" ? work.filter(x => cmIn(x, pp.name)) : dg.filter(j => hasJob(j, pp.name)).map(j => ({ ...j, date:j.due }));
-        return `- ${pp.name} (${pp.role}): ${w.length} · ${w.filter(x => x.date && x.date < TODAY).length} · ${w.filter(x => x.date === TODAY).length}${ONLINE[pp.id] ? " · conectado" : ""}`; }));
+        return `- ${pp.name} (${roleTxt(pp)}): ${w.length} · ${w.filter(x => x.date && x.date < TODAY).length} · ${w.filter(x => x.date === TODAY).length}${ONLINE[pp.id] ? " · conectado" : ""}`; }));
     }
     if (on("crono")){
       const all = crRows(), wk = addDays(TODAY, 7), cur = all.filter(r => crState(r) === "on"), st = all.filter(r => r.from > TODAY && r.from <= wk), en = all.filter(r => !crOpen(r) && r.to >= TODAY && r.to <= wk);
@@ -18448,7 +18456,7 @@ function agRobotSofia(text){
       return `- ${b}: ${ps.length} publicación${ps.length === 1 ? "" : "es"}; la que más llegó: «${agPlain(capTitle(best.cap)).slice(0, 50)}» (${isNum(best.reach) ? dots(best.reach) + " de alcance" : "alcance todavía sin dato"}).`; });
     L.push("**Lo de ayer en Instagram**", ...ig); }
   if (on("team")){ const ppl = PEOPLE.filter(pp => pp.active !== false && ["Diseñador", "CM"].includes(pp.role)).map(pp => ({ pp, n:pp.role === "CM" ? work.filter(x => cmIn(x, pp.name)).length : dg.filter(j => hasJob(j, pp.name)).length })).sort((a, b) => b.n - a.n).slice(0, 3);
-    if (ppl.length) L.push("**Los más cargados**", ...ppl.map(x => `- ${x.pp.name} (${x.pp.role}): ${x.n} pendientes`)); }
+    if (ppl.length) L.push("**Los más cargados**", ...ppl.map(x => `- ${x.pp.name} (${roleTxt(x.pp)}): ${x.n} pendientes`)); }
   if (on("crono")){ const cur = crRows().filter(r => crState(r) === "on"); if (cur.length) L.push("**Acciones en curso**", ...cur.slice(0, 6).map(r => `- ${r.name}: hasta ${crOpen(r) ? "el fin de la promo" : "el " + dm(r.to)}`)); }
   const acc = [];
   if (late) acc.push(`Resolver los ${late} atrasados, empezando por los más viejos.`);
@@ -20633,7 +20641,7 @@ let ADM_EVENTS = JSON.parse(JSON.stringify(ADM_SEED_EVENTS));
 const ADM_KEYS = ["admpanel", "admtab", "admev", "admfotos", "admfact", "admprov", "adminf"]; // v460: + Facturas · v472: + Proveedores
 const isAdmRole = () => viewer?.role === "Administración";
 // v433 · Alyssa no ve nada de Administración de Marketing (pedido de Admin total): ni el menú, ni las alertas, ni el cuadro en los pedidos.
-const ADM_HIDE = ["alyssa"], admOff = () => ADM_HIDE.includes(viewer?.id);
+const ADM_HIDE = ADM_DIGITAL, admOff = () => ADM_HIDE.includes(viewer?.id); // v475: Alyssa es «Admin digital»
 const admSees = () => !!viewer && !admOff() && (isAdmRole() || isAdminAny());
 const admInfCan = () => !!viewer && !admOff() && (isAdminAny() || admIsLead(viewer)); // v468: Informe del mes: la líder (Marlene), Admin y Admin total (no Diamela, Joel ni Vivian)
 const admEdit = () => !!viewer && !window.RMH?.previewing && !admOff() && (isAdmRole() || isAdminAny()); // v405: también los Admin (Patricia completa el proveedor confirmado)
@@ -20739,7 +20747,7 @@ function pAdmPanel(){
   const icons = tiles.map((x, i) => `<button type="button" class="picon" data-page="${x.k}" style="--i:${i}" aria-label="Abrir ${esc(x.t)}"><span class="pring" aria-hidden="true">${icon(x.i)}${x.n ? `<span class="count ibc new">+${x.n > 99 ? 99 : x.n}</span>` : ""}</span><b>${x.t}</b><small>${x.d}</small><span class="pmeta">${esc(x.m || "")}</span></button>`).join("");
   const ed = admEdit();
   const pcList = newPc.length ? `<section class="panel admnew"><h2 class="pmh">${pmIco("clipboard-list")}Pedidos nuevos para Administración <span class="note">${newPc.length}</span></h2>
-    <p class="note" style="margin:0 0 10px">Le llegaron también a Admin total, que sigue con el diseño. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).</p>
+    <p class="note" style="margin:0 0 10px">Le llegaron también a ${esc(pcFirst(pcCoord()?.name) || "Admin total")} (Diseño gráfico), que sigue con el diseño. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).</p>
     <div class="list">${newPc.map(p => `<div class="row"><span class="aico" style="--c:#38bdf8">${icon("clipboard-list")}</span><div class="grow"><div class="t">${esc(p.title)}</div><div class="m">${esc(p.byName || "")} · ${esc(pcBrandTxt(p))} · ${esc(pcAsk(p))}${p.date ? " · para el " + dm(p.date) : ""}</div></div>
       <div class="chips"><button type="button" class="btn sm" data-admpcview="${esc(p.id)}">${icon("eye")} Ver</button>${ed ? `<button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero</button>` : ""}</div></div>`).join("")}</div></section>` : "";
   const mineList = `<section class="panel"><h2 class="pmh">${pmIco("list-todo")}Lo que te toca${mine.length ? ` <span class="note">${mine.length}</span>` : ""}</h2>
@@ -21192,7 +21200,7 @@ function pAdmEv(){
 }
 function admEvPage(e){
   const ed = admEdit(), it = e.items || [], ok = it.filter(x => x.st === "Listo").length, groups = admEvGroups(e), st = admEvSt(e), tot = admEvTotal(e), niv = admNivel(tot), fac = admByFunc("medios") || admByFunc("factura"); // v460: los presupuestos, Diamela
-  const people = [...new Set([...admTeam(), ...PEOPLE.filter(pp => pp.active !== false && ["Admin", "Admin total"].includes(pp.role))].map(pp => pp.name))];
+  const people = [...new Set([...admTeam(), ...PEOPLE.filter(pp => pp.active !== false && ["Admin", "Admin total"].includes(pp.role) && !isDigital(pp))].map(pp => pp.name))];
   const row = x => { const S = ADM_EV_ST[x.st] || ADM_EV_ST.Pendiente;
     if (admUI.evItem === x.id && ed) return `<li class="admit edit"><form class="admitf" data-admitform="${esc(x.id)}">
       <label class="admw"><span>Qué hace falta</span><input class="base" name="t" value="${esc(x.t)}" maxlength="200" required></label>
@@ -22151,7 +22159,7 @@ function admSeed(){
   const norm = s => gsNorm(String(s || "")).trim();
   ADM_PEOPLE.forEach(x => { if (PEOPLE.some(pp => pp.id === x.id || norm(pp.name) === norm(x.name) || (pp.username || "").toLowerCase() === x.username.toLowerCase())) return;
     PEOPLE.push({ ...x, cargo:ADM_FUNCS[x.admFunc], role:"Administración", email:"", phone:"", workPhone:"", mainBrand:"Varias", skills:[], birthday:null, brands:null, perms:new Set(ROLE_DEFAULTS["Administración"]), permsV:11, active:true, mustChange:true, last:null }); });
-  if (!CHAT_GROUPS.some(g => g.id === "adm")) CHAT_GROUPS.push({ id:"adm", name:"Administración de Marketing", icon:"🗂️", color:"#0ea5e9", roles:["Administración", "Admin total"], members:[], all:false, archived:false });
+  if (!CHAT_GROUPS.some(g => g.id === "adm")) CHAT_GROUPS.push({ id:"adm", name:"Administración de Marketing", icon:"🗂️", color:"#0ea5e9", roles:["Administración"], members:PEOPLE.filter(pp => pp.role === "Admin total" && !isDigital(pp)).map(pp => pp.id), all:false, archived:false }); // v475: sin Admin digital
   APP_FLAGS.admSeed = TODAY; refreshPeople(); window.RMH?.flushNow?.();
 }
 // ---------- v400 · Resumen ejecutivo (reunión con el CEO, cada martes) · v401: en páginas, para la pantalla horizontal ----------
