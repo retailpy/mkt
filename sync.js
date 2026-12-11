@@ -95,6 +95,7 @@ const RMH = (() => {
     ADM_JOBS:[() => ADM_JOBS, v => { ADM_JOBS = Array.isArray(v) ? v : []; }], // v401: Tablero de trabajos de Administración de Marketing (solo Admin total, Admin y Administración; también en la base)
     ADM_EVENTS:[() => ADM_EVENTS, v => { ADM_EVENTS = Array.isArray(v) ? v : []; }], // v401: Eventos de Administración (lo mismo)
     ADM_PROV:[() => ADM_PROV, v => { ADM_PROV = Array.isArray(v) ? v : []; }], // v472: Proveedores de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
+    ADM_PROV_PRE:[() => ADM_PROV_PRE, v => { ADM_PROV_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v474: los precios de los proveedores (asientos de SAP con monto): solo Marlene, Admin y Admin total
     ADM_FACT:[() => ADM_FACT, v => { ADM_FACT = Array.isArray(v) ? v : []; }], // v460: Facturas del mes de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
     ADM_FOTOS:[() => ADM_FOTOS, v => { ADM_FOTOS = Array.isArray(v) ? v : []; }], // v405: Fotos en los locales (lo mismo) // v242: pedidos de activaciones de Comercial (los compradores)
     CAMP_FOLDERS:[() => CAMP_FOLDERS, v => { CAMP_FOLDERS = Array.isArray(v) ? v : CF_DEF.map(c => ({ ...c, brands:[...c.brands] })); }], // v344: campañas (carpetas de la Planificación)
@@ -128,6 +129,8 @@ const RMH = (() => {
   // v401: Administración de Marketing: solo la bajan y la guardan Admin total, Admin y el rol Administración (también en la base).
   const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV"]); // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
   const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role);
+  // v474: los precios de los proveedores los bajan y los guardan solo Admin total, Admin y Marlene (también en la base).
+  const PRICE_ONLY = new Set(["s:ADM_PROV_PRE"]), isPrice = () => isAdm() || (member?.role === "Administración" && me === "marlene");
   // Claves que todos leen pero solo Admin total guarda. (Los grupos de chat los crea cualquiera: la base controla
   // que cada uno cambie solo los suyos.)
   const ADMIN_WRITE = new Set(["s:TV_SCREENS", "s:CRONOGRAMA", "s:APP_VIDEO", "s:SEG_ACCESS"]); // v326: el Cronograma de Acciones lo mira Admin y lo cambia Admin total · v374: el video de la app · v375: quién ve el Panel de Seguimiento
@@ -141,7 +144,7 @@ const RMH = (() => {
   const base = new Map(); // clave → { v: versión en el servidor, json: lo último que coincidió con el servidor }
 
   function localKeys(){
-    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k)) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
+    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k)) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k)) && (isPrice() || !PRICE_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
       ...THREADS.filter(t => t.a === me || t.b === me).map(t => "thread:" + t.id),
       ...CHAT_GROUPS.filter(g => chatMember(g, { id:me, role:member?.role })).map(g => "chat:" + g.id)]; // siempre con quien inició sesión
   }
@@ -229,7 +232,7 @@ const RMH = (() => {
   const COMERCIAL_SAVE = new Set(["s:PEDIDOS_COM", "s:PRESENCE", "s:PEOPLE"]);
   // TV (v266, los televisores de la oficina) solo guarda su presencia y su perfil: la base tampoco le deja otra cosa.
   const TV_SAVE = new Set(["s:PRESENCE", "s:PEOPLE"]);
-  const noSave = k => READONLY.has(k) || (ADMIN_WRITE.has(k) && !isAT()) || (FEDE_ONLY.has(k) && !isFede()) || (member?.role === "Revisor" && !REVISOR_SAVE.has(k)) || (member?.role === "Comercial" && !COMERCIAL_SAVE.has(k)) || (member?.role === "TV" && !TV_SAVE.has(k));
+  const noSave = k => READONLY.has(k) || (ADMIN_WRITE.has(k) && !isAT()) || (FEDE_ONLY.has(k) && !isFede()) || (PRICE_ONLY.has(k) && !isPrice()) || (member?.role === "Revisor" && !REVISOR_SAVE.has(k)) || (member?.role === "Comercial" && !COMERCIAL_SAVE.has(k)) || (member?.role === "TV" && !TV_SAVE.has(k));
   function dirtyKeys(){ return localKeys().filter(k => { if (noSave(k) || getLocal(k) === undefined) return false; const b = base.get(k); return !b || b.v === 0 || C(enc(getLocal(k))) !== b.json; }); }
   async function saveKey(key){
     if (noSave(key)) return;
