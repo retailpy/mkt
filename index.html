@@ -5517,6 +5517,15 @@ html.light .nav-group.pcgrp > .nav-label{color:#92400e;background:linear-gradien
 .admpari{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;margin-top:4px}.admpari>div{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line);border-radius:14px}
 .admpvig{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--c)}.admpvig::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
 .admpcon{display:block;margin-top:2px}.admptw tbody tr{cursor:pointer}.admptw td{vertical-align:top}
+/* v478 · Eventos: coordinar con otras áreas y control final */
+.admevarea{border:1px solid var(--line-2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}.admevarea legend{font-weight:700;padding:0 6px;font-size:13.5px}
+.admevarea .admpk b{display:inline-flex;align-items:center;gap:6px}.admevarea .admpk b svg{width:16px;height:16px;color:var(--cyan)}.admevarea .admpk small{display:block;margin-top:2px}
+.admevareas{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 0}.admevareas svg{width:15px;height:15px;color:var(--cyan)}
+.admevctrl{border-color:color-mix(in srgb,var(--c) 45%,transparent)}.admevcst{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:var(--c)}.admevcst svg{width:20px;height:20px}.admevcst span{color:var(--muted);font-size:13px}
+.admevck{font-weight:700}.admevck.ok{color:#22c55e}.admevck.no{color:#ef4444}.admevck.pend{color:#f97316}
+/* v478 · Solicitud de pedidos sin Diseño gráfico */
+.pcndt{display:inline-flex;align-items:center;gap:4px;color:#94a3b8;font-weight:600;white-space:nowrap}.pcndt svg{width:13px;height:13px}
+.pcnodsg{border-color:color-mix(in srgb,#94a3b8 45%,transparent)}
 /* v477 · Locales */
 .admltw td{vertical-align:top}.admltw tr.admlgrp th{background:var(--inner-2);text-align:left;font-size:13px;letter-spacing:.02em;padding:8px 12px}.admltw tr.admlgrp{cursor:default}.admltw tr.admlgrp:hover{background:none}
 .admlname{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.admlname .brand{flex:none}.admlpend{color:#f59e0b!important;font-weight:600}.admlmap{width:1%;white-space:nowrap}.admlh{margin:4px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -6452,7 +6461,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v477";
+const APP_VER = "v478";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -8612,7 +8621,7 @@ function alerts(){
   if (viewer.role === "Admin total" && !isViewOnly()){ // v301: lo que está en pausa se le recuerda solo a Admin total
     jobs.filter(j => j.status === PAUSE && !j.ex && seesJob(j)).forEach(j => out.push({ go:"job:" + j.id, key:"hold:" + j.id + ":" + TODAY, ic:"pause", sev:"#94a3b8", rank:90, t:`En pausa: ${j.title}`, m:`${areaName(j.area)} · ${jobBrands(j).join(" + ")} · ${firstName(j.owner)}${j.holdAt ? ` · desde el ${dm(j.holdAt)}` : ""}${j.holdFrom ? ` · estaba en ${j.holdFrom}` : ""} · tocá para reanudarlo` }));
     [...posts.map(p => [p, "post"]), ...CHANNEL_POSTS.map(k => [k, "canal"])].filter(([p]) => p.status === PAUSE && !p.ex && seesBrand(p.brand)).forEach(([p, k]) => out.push({ go:"pub:" + k + ":" + p.id, key:"hold:" + k + p.id + ":" + TODAY, ic:"pause", sev:"#94a3b8", rank:90, t:`En pausa: ${p.title}`, m:`${k === "canal" ? "Canal de WhatsApp" : `${p.net || "IG"} ${p.format || "Post"}`} · ${p.brand} · ${firstName(p.cm || "")}${p.holdAt ? ` · desde el ${dm(p.holdAt)}` : ""} · tocá para reanudarla` })); }
-  if (viewer.role === "Admin total") PEDIDOS_COM.filter(p => p.st === "Enviado").forEach(p => out.push({ go:"com:" + p.id, key:"pc:" + p.id, ic:pcEq(p) ? "clipboard-list" : "shopping-bag", sev:"#38bdf8", rank:-5, t:`${pcEq(p) ? "Nueva solicitud de pedido" : "Nuevo pedido de Comercial"}: ${p.title}`, m:`${p.byName} · ${pcBrandTxt(p)} · ${pcEq(p) ? "para el" : "publicar el"} ${p.date ? dm(p.date) : "—"} · pasalo a Diseño gráfico o a un CM` })); // v421: la del equipo, con su nombre
+  if (viewer.role === "Admin total") PEDIDOS_COM.filter(p => p.st === "Enviado" && !pcNoDsg(p)).forEach(p => out.push({ go:"com:" + p.id, key:"pc:" + p.id, ic:pcEq(p) ? "clipboard-list" : "shopping-bag", sev:"#38bdf8", rank:-5, t:`${pcEq(p) ? "Nueva solicitud de pedido" : "Nuevo pedido de Comercial"}: ${p.title}`, m:`${p.byName} · ${pcBrandTxt(p)} · ${pcEq(p) ? "para el" : "publicar el"} ${p.date ? dm(p.date) : "—"} · pasalo a Diseño gráfico o a un CM` })); // v421: la del equipo, con su nombre
   if (pcReq()) PEDIDOS_COM.filter(p => pcOwn(p) && pcFinalWait(p)).forEach(p => out.push({ go:"com:" + p.id, key:"pcfin:" + p.id + ":" + (pcJob(p)?.approved || ""), ic:"user-check", sev:"#f59e0b", rank:-7, t:`Aprobá el diseño final: ${p.title}`, m:`${pcCoordN()} ya aprobó el diseño de ${pcFirst(pcJob(p)?.owner)}: miralo y aprobalo, o pedí cambios · tocá para verlo` })); // v412
   if (viewer.role === "Admin total") resetRequests.forEach(id => { const pp = PEOPLE.find(x => x.id === id); if (pp) out.push({ go:"usuarios", sev:"#22d3ee", rank:-1, ic:"key-round", t:`${pp.name} pidió restablecer su contraseña`, m:"Andá a Usuarios y permisos → Restablecer contraseña" }); });
   if (satPeople().includes(viewer) && !isViewOnly()){ const n = satList(SAT_TURN[CURRENT_MONTH] || {}, viewer.id).length;
@@ -17612,6 +17621,8 @@ const pcFind = id => pcById(id) || (id === "PC-ejemplo" && isComercial() ? pcExa
 const pcReq = () => isComercial() || viewer?.role === "Admin" || viewer?.role === "Administración"; // v401: también Administración (Marlene)
 const pcOwn = p => !!p && pcReq() && p.by === viewer?.id;
 const pcEq = p => p?.src === "eq";
+// v478 · No todo pedido pasa por Diseño gráfico (Alyssa): quien pide lo elige. p.dsgReq === false: lo trabaja solo Administración de Marketing.
+const pcNoDsg = p => !!p && pcEq(p) && p.dsgReq === false;
 const PC_PEDIDO_EQ = ["Post para redes", "Historia", "Post + Historia", "Carrusel", "Reel o video", "Canal de WhatsApp", "Cartelería", "Folleto o volante", "Pantallas (TV y tótems)", "Web", "Otro"];
 const pcBrandsFor = p => pcEq(p) || (!isComercial() && !p?.by) ? [...new Set([...PC_BRANDS, ...myBrands(), ...(p?.brands || [])])] : PC_BRANDS;
 const pcKind = p => pcEq(p) ? "Solicitud de pedido" : "Pedido de activación";
@@ -17634,7 +17645,7 @@ function pcNavPeople(){ const by = new Map(); PEDIDOS_COM.filter(p => p && pcEq(
   const rk = pp => pp.role === "Admin" ? 0 : admIsLead(pp) ? 1 : 2; // v426: Patricia y Emanuel, después Marlene (la líder de Administración también pide), después los demás
   return PEOPLE.filter(pp => pp.active !== false && (pp.role === "Admin" || admIsLead(pp) || (pp.role !== "Administración" && by.has(pp.id)))).sort((a, b) => rk(a) - rk(b) || (by.get(b.id) || 0) - (by.get(a.id) || 0) || a.name.localeCompare(b.name)); }
 // Lo que espera a quien mira, de los pedidos de esa persona: a quien pidió, sus novedades; a Admin total, lo nuevo o con mensaje; a la líder de Administración, lo que no tomó.
-const pcBadgeWho = id => PEDIDOS_COM.filter(p => p && pcEq(p) && p.by === id && !p.demo).filter(p => pcOwn(p) ? pcStNew(p) || pcUnread(p).length || pcFinalWait(p) : viewer?.role === "Admin total" ? p.st === "Enviado" || pcUnread(p).length : admIsLead(viewer) && admPcNew(p)).length;
+const pcBadgeWho = id => PEDIDOS_COM.filter(p => p && pcEq(p) && p.by === id && !p.demo).filter(p => pcOwn(p) ? pcStNew(p) || pcUnread(p).length || pcFinalWait(p) : viewer?.role === "Admin total" ? (p.st === "Enviado" && !pcNoDsg(p)) || pcUnread(p).length : admIsLead(viewer) && admPcNew(p)).length;
 function pcNavGroup(items, shut){
   const g = "Solicitud de pedidos", n = c => c ? `<span class="count ibc">+${c > 99 ? 99 : c}</span>` : "";
   if (isAdmRole()) return ""; // v423: Administración lo ve en su área (Panel de Trabajo → Solicitud de pedidos)
@@ -17703,6 +17714,7 @@ const pcInTab = (p, k) => { const st = pcSt(p); return k === "mios" ? p.by === v
 const pcArea = p => p.area === "Contenidos" ? "CM" : "Diseño gráfico";
 const pcWho = p => { const o = p.job && jobById(p.job)?.owner; return o && o !== "Sin asignar" ? o : ""; };
 const pcStTxt = p => p?._ev ? p._t : pcFinalWait(p) ? (pcOwn(p) ? "Falta tu aprobación final" : `Aprobación final: ${pcFirst(p.byName)}`) : p.finalOk && pcSt(p) === "En curso" && !isComercial() ? "Diseño final aprobado" // v412
+  : pcSt(p) === "En curso" && !isComercial() && pcNoDsg(p) && !p.job ? "En curso · Administración" // v478
   : pcSt(p) === "En curso" && !isComercial() && p.job ? `En curso · ${pcWho(p) ? firstName(pcWho(p)) + " (" + pcArea(p) + ")" : pcArea(p)}` : pcSt(p);
 const pcStColor = p => p?._ev ? p._c : pcFinalWait(p) ? "#f59e0b" : (PC_ST[pcSt(p)] || PC_ST.Enviado).c;
 const pcPill = p => `<span class="pcst" style="--c:${pcStColor(p)}">${icon(pcFinalWait(p) || (p.finalOk && pcSt(p) === "En curso" && !isComercial()) ? "user-check" : (PC_ST[pcSt(p)] || PC_ST.Enviado).ic)}${esc(pcStTxt(p))}</span>`;
@@ -17715,7 +17727,7 @@ const pcUnread = p => !p || !(p.msgs || []).length ? [] : pcOwn(p) ? p.msgs.filt
 // Comercial: un cambio de estado de su pedido que todavía no vio (stSeen guarda el último estado que vio).
 const pcStNew = p => pcOwn(p) && pcSt(p) !== "Enviado" && p.stSeen !== pcSt(p) && !(p.st === "Publicado" && p.pubSeen);
 const pcBadgeN = sc => { const inS = p => !sc || (sc === "eq" ? pcEq(p) : !pcEq(p)); // v421: por sección ("eq" Solicitud, "com" Comercial)
-  return pcReq() ? PEDIDOS_COM.filter(p => inS(p) && pcOwn(p) && (pcStNew(p) || pcUnread(p).length || pcFinalWait(p))).length + (sc !== "com" ? admPcForMe().length : 0) : viewer?.role === "Admin total" ? PEDIDOS_COM.filter(p => inS(p) && (p.st === "Enviado" || pcUnread(p).length)).length : 0; };
+  return pcReq() ? PEDIDOS_COM.filter(p => inS(p) && pcOwn(p) && (pcStNew(p) || pcUnread(p).length || pcFinalWait(p))).length + (sc !== "com" ? admPcForMe().length : 0) : viewer?.role === "Admin total" ? PEDIDOS_COM.filter(p => inS(p) && ((p.st === "Enviado" && !pcNoDsg(p)) || pcUnread(p).length)).length : 0; };
 const pcCanEdit = p => pcPrevOk(p) && ((pcOwn(p) && ["Enviado", "Con modificaciones"].includes(pcSt(p))) || viewer.role === "Admin total");
 const pcSeen = p => { if (!p || window.RMH?.previewing) return; if (pcStNew(p)) p.stSeen = pcSt(p);
   if (pcUnread(p).length) p[pcOwn(p) ? "rdCom" : "rdAt"] = new Date().toISOString(); };
@@ -17772,7 +17784,7 @@ function pcTeam(p){
 function pcPopItems(){
   const m = pcPopItems.m = pcPopItems.m || new Map(), one = (k, o) => m.get(k) || m.set(k, o).get(k);
   const msgs = PEDIDOS_COM.flatMap(p => pcUnread(p).map(m => one("pcmsg:" + m.id, { id:"pcmsg:" + m.id, type:"commsg", ped:p.id, msg:m.id, date:String(m.at || "").slice(0, 10) })));
-  if (viewer.role === "Admin total") return PEDIDOS_COM.filter(p => p.st === "Enviado" && p.by !== viewer.id).map(p => one("pc:" + p.id, { id:"pc:" + p.id, type:"comped", ped:p.id, date:String(p.at || "").slice(0, 10) })).concat(msgs);
+  if (viewer.role === "Admin total") return PEDIDOS_COM.filter(p => p.st === "Enviado" && !pcNoDsg(p) && p.by !== viewer.id).map(p => one("pc:" + p.id, { id:"pc:" + p.id, type:"comped", ped:p.id, date:String(p.at || "").slice(0, 10) })).concat(msgs);
   if (admIsLead(viewer)) return admPcForMe().map(p => one("pc:" + p.id, { id:"pc:" + p.id, type:"comped", ped:p.id, date:String(p.at || "").slice(0, 10) })).concat(msgs); // v401: a la líder de Administración, cada pedido nuevo
   if (isComercial()) return pcMine().filter(pcStNew).map(p => one("pcst:" + p.id + ":" + pcSt(p), { id:"pcst:" + p.id + ":" + pcSt(p), type:"compst", ped:p.id, st:pcSt(p), date:String(p.stAt || p.pubAt || "").slice(0, 10) || TODAY })).concat(msgs);
   return [];
@@ -17791,6 +17803,7 @@ function pcRead(){
   const ed = document.getElementById("pcBrief"); if (ed) p.brief = rtHtml(ed);
   cfSet(p, cfRead("pcCamp", p.brands)); // v344: campaña
   const pa = document.getElementById("pcAdm"); if (pa) p.admReq = pa.checked; // v405
+  const pd = document.getElementById("pcDsg"); if (pd && !pd.disabled){ if (pd.checked) delete p.dsgReq; else p.dsgReq = false; } // v478
   const lf = document.querySelectorAll('#pcForm input[name="pcLocF"]'); if (lf.length){ const locs = {}; // v474: para qué locales
     lf.forEach(c => { const box = c.closest(".pclf"); if (!c.checked || !box || box.hidden) return; const k = c.value, m = box.querySelector(`input[name="pcLocM_${k}"]:checked`)?.value;
       locs[k] = m === "some" ? [...box.querySelectorAll('input[name="pcLoc"]:checked')].map(x => x.value) : "*"; });
@@ -17804,7 +17817,7 @@ function pcFormPage(){
   const f = pcUI.form, p = f.p, nu = f.mode === "new", sel = (id, list, val) => `<select class="base" id="${id}">${list.map(x => `<option ${x === val ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   const eq = pcEq(p) || (nu && pcScope() === "eq"); // v397: lo pide alguien del equipo (v423: solo si se carga en Solicitud de pedidos; en Pedidos Comercial es el formulario de antes)
   return `<div class="jpage pcpage"><div class="jp-top"><button class="btn pback" type="button" data-pcclose>${icon("arrow-left")} Volver</button></div>
-  <div class="jp-h"><span class="note">${eq ? `Solicitud de pedido · ${esc(nu ? viewer.name : p.byName || "")}` : "Pedido de activación · Comercial"}</span><h1 style="margin:4px 0 0">${nu ? (eq ? "Nueva solicitud de pedido" : "Nuevo pedido") : "Editar pedido"}</h1>${eq && nu ? `<p class="note" style="margin:6px 0 0">Le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico): lo revisa, le suma lo que falte y lo pasa a Diseño gráfico o a CM.${admLeads().some(x => x.id !== viewer.id) ? ` A la vez le llega a ${esc(admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y "))} (Administración de Marketing), que se ocupa de la compra o la producción.` : ""}${viewer.role === "Admin total" ? "" : ` En el pedido ves todo el seguimiento: quién lo diseña, en qué etapa está y, cuando ${esc(pcCoordN())} apruebe el diseño, te llega para tu aprobación final.`} Te avisamos con cada cambio.</p>` : ""}</div>
+  <div class="jp-h"><span class="note">${eq ? `Solicitud de pedido · ${esc(nu ? viewer.name : p.byName || "")}` : "Pedido de activación · Comercial"}</span><h1 style="margin:4px 0 0">${nu ? (eq ? "Nueva solicitud de pedido" : "Nuevo pedido") : "Editar pedido"}</h1>${eq && nu ? `<p class="note" style="margin:6px 0 0">${admTeam().length && !admOff() ? `Abajo elegís quién lo trabaja. <b>Diseño gráfico</b>: le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico), que lo revisa, le suma lo que falte y lo pasa a Diseño gráfico o a CM.${admLeads().some(x => x.id !== viewer.id) ? ` <b>Administración de Marketing</b>: le llega a ${esc(admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y "))}, que se ocupa de la compra o la producción.` : ` <b>Administración de Marketing</b>: la compra o la producción.`}` : `Le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico): lo revisa, le suma lo que falte y lo pasa a Diseño gráfico o a CM.`}${viewer.role === "Admin total" ? "" : ` En el pedido ves todo el seguimiento: quién lo diseña, en qué etapa está y, cuando ${esc(pcCoordN())} apruebe el diseño, te llega para tu aprobación final.`} Te avisamos con cada cambio.</p>` : ""}</div>
   ${eq && nu && admEdit() && admSees() ? pcKindPick("ped") : ""}
   <form id="pcForm" class="panel pcform" autocomplete="off">
     <label class="pcw">${eq ? "Nombre del pedido" : "Nombre de la acción"} *<input class="base" id="pcTitle" maxlength="120" required value="${esc(p.title)}" placeholder="${eq ? "Ej.: Folleto quincenal del 23/11 al 08/12" : "Ej.: Día Internacional de las Pastas · 20% OFF"}"></label>
@@ -17813,8 +17826,10 @@ function pcFormPage(){
     <label class="pcw">${eq ? "Marcas o proveedores <span class=\"note\">(opcional)</span>" : "Marcas participantes"}<input class="base" id="pcMarcas" maxlength="300" value="${esc(p.marcas || "")}" placeholder="Ej.: Edward, Quiero Más, De la Nonna, Bianca"><span class="note">Las marcas de los productos (proveedores) que entran en la acción.</span></label>
     <label>¿Qué necesitás?${sel("pcPedido", eq ? PC_PEDIDO_EQ : PC_PEDIDO, p.pedido)}</label>
     <label>Si es “Otro”, ¿qué?<input class="base" id="pcOtro" maxlength="120" value="${esc(p.pedOtro || "")}" placeholder="Ej.: gráfica para pantallas"></label>
-    ${eq ? `<fieldset class="pcw pcadm"><legend>¿Quién lo trabaja?</legend><label class="pcadmo"><input type="checkbox" checked disabled><span><b>Diseño gráfico</b> · le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico)</span></label>
-      ${admTeam().length && !admOff() ? `<label class="pcadmo"><input type="checkbox" id="pcAdm" ${admReqOf(p) ? "checked" : ""}><span><b>También Administración de Marketing</b> · le llega a ${esc(admLeads().map(x => x.name.split(" ")[0]).join(" y ") || "Administración")} para el presupuesto y la impresión, en paralelo con el diseño</span></label>` : ""}</fieldset>` : ""}
+    ${eq ? (() => { const adm = admTeam().length && !admOff(), fix = !adm || !!p.job; // v478: Diseño gráfico se elige (queda fijo si no hay Administración o si ya está en Diseño)
+      return `<fieldset class="pcw pcadm"><legend>¿Quién lo trabaja? *</legend>${adm ? `<p class="note" style="margin:0 0 6px">Tildá uno o los dos.</p>` : ""}
+      <label class="pcadmo"><input type="checkbox" id="pcDsg" ${p.dsgReq !== false || fix ? "checked" : ""}${fix ? " disabled" : ""}><span><b>Diseño gráfico</b> · le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico) para el diseño o el arte${adm ? `. Destildalo si no hace falta diseño (por ejemplo, una compra o algo que se imprime con el arte que ya está)` : ""}</span></label>
+      ${adm ? `<label class="pcadmo"><input type="checkbox" id="pcAdm" ${admReqOf(p) ? "checked" : ""}><span><b>Administración de Marketing</b> · le llega a ${esc(admLeads().map(x => x.name.split(" ")[0]).join(" y ") || "Administración")} para el presupuesto, la compra y la impresión</span></label>` : ""}</fieldset>`; })() : ""}
     ${eq && pcWatchPeople(p).length ? `<fieldset class="pcw pcwatch"><legend>¿Alguien más lo sigue? <span class="note">(opcional)</span></legend><div class="chips">${pcWatchPeople(p).map(pp => `<label class="pcchk"><input type="checkbox" name="pcWatch" value="${esc(pp.id)}" ${(p.watch || []).includes(pp.id) ? "checked" : ""}><span>${esc(pp.name)}</span></label>`).join("")}</div><span class="note">Le avisamos para que también haga el seguimiento: lo ve en «Mis pedidos» y le llega cada cambio.</span></fieldset>` : ""}
     <label>${eq ? "¿Para cuándo lo necesitás?" : "Fecha de publicación que te gustaría"} *<input class="base" type="date" id="pcDate" required value="${esc(p.date || "")}" min="${TODAY}"><span class="note">También podés tocar el día en el calendario.</span></label>
     <div class="pcvig"><label>Vigencia desde<input class="base" type="date" id="pcFrom" value="${esc(p.from || "")}"></label><label>Vigencia hasta<input class="base" type="date" id="pcUntil" value="${esc(p.until || "")}"></label></div>
@@ -17911,8 +17926,9 @@ function pcFlow(p){
   const pp = n => n && n !== "Sin asignar" ? PEOPLE.find(x => x.name === n) || null : null;
   const add = (o) => out.push(o);
   add({ ic:"send", c:"#38bdf8", t:own ? "Enviaste el pedido" : `${byN || "Quien lo pide"} envió el pedido`, who:personById(p.by), txt:pcWhen(p.at), s:"done" });
-  const ap = (p.log || []).filter(x => pcSt(x) === "Aprobado").pop(), noEj = st === "No ejecutable", mod = st === "Con modificaciones" && !j;
-  add({ ic:"clipboard-check", c:"#14b8a6", t:`${coordN} · Coordinación de Diseño gráfico`, who:pcCoord(), s:noEj ? "no" : j ? "done" : "cur",
+  const ap = (p.log || []).filter(x => pcSt(x) === "Aprobado").pop(), noEj = st === "No ejecutable", mod = st === "Con modificaciones" && !j, nd = pcNoDsg(p) && !j; // v478: sin Diseño gráfico
+  if (nd) add({ ic:"palette", c:"#94a3b8", t:"Diseño gráfico", who:null, s:"no", txt:`No hace falta: ${own ? "elegiste" : esc(byN || "quien lo pidió") + " eligió"} que lo trabaje solo Administración de Marketing (no pasa por ${esc(coordN)}).` });
+  else add({ ic:"clipboard-check", c:"#14b8a6", t:`${coordN} · Coordinación de Diseño gráfico`, who:pcCoord(), s:noEj ? "no" : j ? "done" : "cur",
     txt:noEj ? `No se va a realizar${p.stNote ? `: “${esc(p.stNote)}”` : "."}` : mod ? `Pidió modificaciones al pedido${p.stNote ? `: “${esc(p.stNote)}”` : "."}`
       : j ? `Lo aprobó y lo pasó a Diseño gráfico${p.takenAt ? " el " + pcWhen(p.takenAt) : ""}.` : ap ? `Lo aprobó el ${pcWhen(ap.at)}: ahora elige quién lo diseña.` : "Le llegó el pedido: lo está revisando." });
   if (noEj) return out;
@@ -17920,18 +17936,18 @@ function pcFlow(p){
   const stg = j ? stagesOf(j).filter(x => x !== VAL_COM || j.status === VAL_COM) : [], ci = j ? stg.indexOf(j.status) : -1;
   const chips = j && !cont && !appr ? `<div class="pcfst">${stg.map((x, i) => `<i class="${i < ci || appr ? "done" : ""}${i === ci && !appr ? " on" : ""}" style="--c:${JOB_COLOR[x] || "#94a3b8"}">${esc(x)}</i>`).join("")}</div>` : "";
   const rounds = j ? jobRounds(j) : 0;
-  add({ ic:cont ? "shapes" : "palette", c:"#a855f7", t:`${ow ? pcFirst(ow) + " · " : ""}${cont ? "Community Manager (contenido gráfico)" : "Diseño gráfico"}`, who:pp(ow), s:!j ? "todo" : appr || rev ? "done" : "cur",
+  if (!nd) add({ ic:cont ? "shapes" : "palette", c:"#a855f7", t:`${ow ? pcFirst(ow) + " · " : ""}${cont ? "Community Manager (contenido gráfico)" : "Diseño gráfico"}`, who:pp(ow), s:!j ? "todo" : appr || rev ? "done" : "cur",
     txt:!j ? `Cuando ${coordN} lo pase, acá ves quién lo diseña.` : !ow ? `${coordN} todavía no eligió quién lo diseña.`
       : appr || rev ? `${pcFirst(ow)} terminó el diseño${rev && !appr ? " y se lo mandó a " + coordN : ""}.` : fixing ? `${pcFirst(ow)} está haciendo los cambios que se pidieron.` : `${pcFirst(ow)} lo está diseñando · ${esc(j.status)}${j.due ? ` · entrega el ${dm(j.due)}` : ""}.`,
     extra:chips + (rounds ? `<small class="pcfn">Cambios pedidos: ${rounds} ${rounds === 1 ? "vez" : "veces"}</small>` : "") + (j && !isComercial() ? `<div class="chips" style="margin-top:6px"><button type="button" class="btn sm" data-pcjob="${esc(j.id)}">${icon("eye")} Ver el trabajo</button></div>` : "") });
-  add({ ic:"list-checks", c:"#06b6d4", t:`Revisión de ${coordN}`, who:pcCoord(), s:appr ? "done" : rev ? "cur" : "todo",
+  if (!nd) add({ ic:"list-checks", c:"#06b6d4", t:`Revisión de ${coordN}`, who:pcCoord(), s:appr ? "done" : rev ? "cur" : "todo",
     txt:appr ? `${j.approvedBy && pcFirst(j.approvedBy) !== coordN ? pcFirst(j.approvedBy) : coordN} aprobó el diseño${j.approved ? " el " + dm(j.approved) : ""}.` : rev ? `${coordN} lo está revisando: lo aprueba o pide cambios.` : `Cuando el diseño esté listo, ${coordN} lo revisa.` });
   if (pcNeedsFinal(p)){ const fx = p.finalFix || [];
     add({ ic:"user-check", c:"#f59e0b", t:own ? "Tu aprobación final" : `Aprobación final de ${byN}`, who:personById(p.by), s:p.finalOk ? "done" : pcFinalWait(p) ? "cur" : "todo", key:"fin",
       txt:p.finalOk ? `${own ? "Lo aprobaste" : byN + " lo aprobó"} el ${pcWhen(p.finalOk.at)}${p.finalOk.note ? `: “${esc(p.finalOk.note)}”` : "."}` : pcFinalWait(p) ? (own ? "Te toca: mirá el diseño abajo y aprobalo, o pedí cambios." : `Esperando que ${byN} lo apruebe (el diseño ya lo aprobó ${coordN}).`)
         : `Cuando ${coordN} apruebe el diseño, ${own ? "te llega para que lo apruebes" : "le llega a " + byN + " para que lo apruebe"}: recién ahí se manda a imprimir o se publica.`,
       extra:fx.length ? `<small class="pcfn">${own ? "Pediste" : "Pidió"} cambios ${fx.length === 1 ? "1 vez" : fx.length + " veces"} · último: “${esc(fx[fx.length - 1].text)}”</small>` : "" }); }
-  if (pcPrint(p)){ const ok2 = !!j && appr && pcGateOk(j), sp = p.provSent, prov = sp?.prov || p.admProv || "", dgN = ow ? pcFirst(ow) : "el diseñador"; // v460
+  if (pcPrint(p) && !nd){ const ok2 = !!j && appr && pcGateOk(j), sp = p.provSent, prov = sp?.prov || p.admProv || "", dgN = ow ? pcFirst(ow) : "el diseñador"; // v460
     add({ ic:"printer", c:"#f97316", t:`${ow ? pcFirst(ow) + " · " : ""}Envío al proveedor que imprime`, who:pp(sp?.by) || pp(ow), s:sp ? "done" : ok2 ? "cur" : "todo",
       txt:sp ? `${esc(pcFirst(sp.by) || sp.by)} mandó el material ${prov ? "a <b>" + esc(prov) + "</b>" : "al proveedor"} el ${pcWhen(sp.at || sp.d)}. Ahí termina el diseño.`
         : ok2 ? `Diseño aprobado: ${esc(dgN)} manda el material ${prov ? "a <b>" + esc(prov) + "</b>" : "al proveedor que confirma Administración de Marketing"} (no pasa a CM).`
@@ -18027,7 +18043,8 @@ const pcNotifAlert = n => { const p = pcById(n.ped); if (!p || n.fin === "ask") 
 function pcDetail(p){
   const at = viewer.role === "Admin total" && !window.RMH?.previewing, j = p.job ? jobById(p.job) : null, html = p.brief ? cleanRich(p.brief) : "";
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-  const st = pcSt(p), fin = pcFinal(p), derive = at && !fin && !j, other = firstName(p.byName || "Comercial");
+  const st = pcSt(p), fin = pcFinal(p), nd = pcNoDsg(p) && !j, derive = at && !fin && !j && !nd, other = firstName(p.byName || "Comercial"); // v478: sin Diseño gráfico no se pasa
+  const dsgOff = pcEq(p) && pcAdmOn(p) && !p.demo; // v478: Admin total puede marcar que no necesita Diseño gráfico (lo trabaja Administración)
   return `<div class="jpage pcpage"><div class="jp-top"><button class="btn pback" type="button" data-pcback>${icon("arrow-left")} Volver</button></div>
   <div class="jp-h">${p.id === "PC-ejemplo" ? `<span class="exbadge sm">Pedido de ejemplo: así se ve un pedido. Para cargar el tuyo, volvé y tocá Nuevo pedido</span> ` : p.demo ? `<span class="exbadge sm">Pedido de ejemplo (vista previa): no se guarda ni le llega a nadie</span> ` : ""}<span class="note">${pcKind(p)} · ${esc(p.byName || "Comercial")} · ${dm(String(p.at).slice(0, 10))}${!pcOwn(p) && !at ? " · solo para ver" : ""}</span><h1 style="margin:4px 0 6px">${esc(p.title)}</h1>${pcPill(p)}</div>
   ${pcEq(p) ? pcFlowBox(p) + pcFinalBox(p) : pcTrack(p)}
@@ -18041,13 +18058,14 @@ function pcDetail(p){
       ${j ? `<button type="button" class="btn" data-pcst="Finalizado">${icon("badge-check")} Marcar como finalizado</button>` : ""}
       <button type="button" class="btn danger" data-pcst="No ejecutable">${icon("ban")} No ejecutable</button></div>`}</section>` : ""}
   ${derive ? `<section class="panel pcderive"><h2 class="pmh">${pmIco("route")}Pasar el pedido</h2><p class="note" style="margin:0 0 10px">Se abre el pedido con todo lo que cargó ${esc(other)} (nombre, supermercados, la hoja, los archivos y la fecha de publicación). Completá lo que falte y guardalo: queda en su sección, le llega a quien lo tenga que hacer y el pedido pasa a <b style="color:#a855f7">En curso</b>. Cuando el CM lo aprueba para publicar, pasa solo a <b style="color:#22c55e">Finalizado</b>.</p>
-    <div class="chips"><button type="button" class="btn primary" data-pcderive="Diseño">${icon("palette")} Pasar a Diseño gráfico</button><button type="button" class="btn primary" data-pcderive="Contenidos">${icon("shapes")} Pasar a CM (contenidos gráficos)</button></div></section>` : ""}
+    <div class="chips"><button type="button" class="btn primary" data-pcderive="Diseño">${icon("palette")} Pasar a Diseño gráfico</button><button type="button" class="btn primary" data-pcderive="Contenidos">${icon("shapes")} Pasar a CM (contenidos gráficos)</button>${dsgOff ? `<button type="button" class="btn" data-pcdsg="off" title="Lo trabaja solo Administración de Marketing">${icon("ban")} No necesita Diseño gráfico</button>` : ""}</div></section>` : ""}
+  ${nd && !fin ? `<section class="panel pcnodsg"><h2 class="pmh">${pmIco("palette")}Sin Diseño gráfico</h2><p class="note" style="margin:0${at ? " 0 10px" : ""}">Este pedido no pasa por Diseño gráfico: lo trabaja solo Administración de Marketing (${esc(pcAdmLeadN())}). Pasa a <b style="color:#a855f7">En curso</b> cuando lo pasan al Tablero de trabajos y a <b style="color:#22c55e">Finalizado</b> cuando está en los locales.</p>${at ? `<div class="chips"><button type="button" class="btn" data-pcdsg="on">${icon("palette")} Sí necesita Diseño gráfico</button></div>` : ""}</section>` : ""}
   ${!isComercial() && j && !pcEq(p) ? `<section class="panel"><h2 class="pmh">${pmIco("route")}Dónde está</h2><p style="margin:0 0 8px">${j.area === "Contenidos" ? "Gestión de Contenidos (CM)" : "Diseño gráfico"} · <b>${esc(j.title)}</b> · ${esc(j.owner || "Sin asignar")} · ${esc(j.status)}${jobPubsOf(j).length ? " · publicación: " + jobPubsOf(j).map(x => `${esc(x.cm || "")} ${dm(x.date)} (${esc(x.status)})`).join(", ") : ""}</p>
     <div class="chips"><button type="button" class="btn" data-pcjob="${esc(j.id)}">${icon("eye")} Ver el trabajo</button></div><p class="note" style="margin:8px 0 0">Pasa solo a Finalizado cuando el CM deja la publicación Programada, Publicada o Pautada.</p></section>` : ""}
   ${!isComercial() && p.job && !j ? `<p class="note">${icon("triangle-alert")} El trabajo que salió de este pedido ya no está (lo borraron).${at ? ` Podés volver a pasarlo:` : ""}</p>${at ? `<div class="chips"><button type="button" class="btn" data-pcderive="Diseño">${icon("palette")} Pasar a Diseño gráfico</button><button type="button" class="btn" data-pcderive="Contenidos">${icon("shapes")} Pasar a CM</button></div>` : ""}` : ""}
   ${pcSt(p) === "No ejecutable" || pcEq(p) ? "" : pcTeam(p)}
   <section class="panel"><h2 class="pmh">${pmIco("clipboard-list")}El pedido</h2><dl class="pcdl">
-    ${row(pcEq(p) ? "Para" : "Supermercados", (p.brands || []).map(brandTag).join(" "))}${pcEq(p) ? row("Locales", pcLocTxt(p.locs).map(x => `<span class="pcfl">${esc(x)}</span>`).join("")) : ""}${row(pcEq(p) ? "Marcas o proveedores" : "Marcas", esc(p.marcas || ""))}${row("Qué necesita", esc(p.pedido === "Otro" ? p.pedOtro || "Otro" : p.pedido || ""))}${pcEq(p) ? row("Quién lo trabaja", `Diseño gráfico${admOff() ? "" : p.admReq !== false ? " + Administración de Marketing (presupuesto e impresión)" : " (sin Administración)"}`) : ""}
+    ${row(pcEq(p) ? "Para" : "Supermercados", (p.brands || []).map(brandTag).join(" "))}${pcEq(p) ? row("Locales", pcLocTxt(p.locs).map(x => `<span class="pcfl">${esc(x)}</span>`).join("")) : ""}${row(pcEq(p) ? "Marcas o proveedores" : "Marcas", esc(p.marcas || ""))}${row("Qué necesita", esc(p.pedido === "Otro" ? p.pedOtro || "Otro" : p.pedido || ""))}${pcEq(p) ? row("Quién lo trabaja", nd ? "Solo Administración de Marketing (sin Diseño gráfico)" : `Diseño gráfico${admOff() ? "" : p.admReq !== false ? " + Administración de Marketing (presupuesto e impresión)" : " (sin Administración)"}`) : ""}
     ${row("Publicar el", p.date ? `<b>${dm(p.date)}</b> (${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][new Date(p.date + "T12:00").getDay()]})` : "")}${row("Vigencia", esc(pcRange(p)))}${row("Cargado por", esc(p.byName || "") + (pcEq(p) ? "" : " · Comercial"))}${row("Lo siguen", (p.watch || []).map(personById).filter(Boolean).map(pp => esc(pp.name)).join(", "))}</dl></section>
   <section class="panel"><h2 class="pmh">${pmIco("file-text")}La hoja</h2><div class="rtview${rtBgCls(rtBgOf(html))}"${rtBgStyle(rtBgOf(html))}>${html || `<p class="rtempty">Sin texto.</p>`}</div></section>
   <section class="panel"><h2 class="pmh">${pmIco("paperclip")}Bocetos y archivos adjuntos</h2>${(p.files || []).length ? `<div class="jfiles">${p.files.map((x, i) => pcFileRow(p, x, i, false)).join("")}</div>` : `<p class="note" style="margin:0 0 8px">Todavía no hay archivos.</p>`}
@@ -18061,7 +18079,7 @@ function pcTable(list){
   const team = p => { const t = (p.job && jobById(p.job) ? pcTeamOf(jobById(p.job)) : p.team) || {}; return [t.dg, t.cm].filter(Boolean).map(n => esc(n.split(" ")[0])).join(" · ") || (p.job ? "Sin asignar" : "—"); }; // v302
   return `<div class="tw pctw"><table><thead><tr><th>Pedido</th><th>${adm ? "Marca" : "Supermercado"}</th><th>Qué pide</th>${adm ? "<th>Lo pidió</th>" : "<th>Quién lo hace</th>"}<th>Pedido el</th><th>${adm ? "Para el" : "Publicar el"}</th><th>Vigencia</th><th>Estado</th></tr></thead><tbody>
     ${list.map(p => p._ev ? pcEvRow(p) : `<tr class="${pcSt(p) === "Finalizado" ? "pub" : pcSt(p) === "No ejecutable" ? "nox" : ""}" data-pcopen="${esc(p.id)}" role="button" tabindex="0" title="Tocá para ver el pedido"><td><b>${esc(p.title)}</b>${p.demo ? ` <span class="exbadge sm">Ejemplo · no se guarda</span>` : ""}${pcUnread(p).length ? ` <span class="pcnew">${icon("message-circle")} ${pcUnread(p).length}</span>` : (p.msgs || []).length ? ` <span class="pcnew old">${icon("message-circle")} ${p.msgs.length}</span>` : ""}${p.marcas ? `<small>${esc(p.marcas)}</small>` : ""}</td>
-      <td><div class="chips" style="flex-wrap:nowrap">${(p.brands || []).map(brandTag).join("")}</div></td><td>${esc(pcAsk(p))}</td>${adm ? `<td>${esc(p.byName || "")}<small class="pcby">${pcEq(p) ? "Equipo" : "Comercial"}</small></td>` : `<td>${team(p)}</td>`}
+      <td><div class="chips" style="flex-wrap:nowrap">${(p.brands || []).map(brandTag).join("")}</div></td><td>${esc(pcAsk(p))}${pcNoDsg(p) ? `<small class="pcby">Sin Diseño gráfico</small>` : ""}</td>${adm ? `<td>${esc(p.byName || "")}<small class="pcby">${pcEq(p) ? "Equipo" : "Comercial"}</small></td>` : `<td>${team(p)}</td>`}
       <td class="num">${p.at ? dm(String(p.at).slice(0, 10)) : ""}</td><td class="num"><b>${p.date ? dm(p.date) : "Sin fecha"}</b></td><td>${esc(pcRange(p))}</td><td>${pcPill(p)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
@@ -18111,6 +18129,7 @@ document.addEventListener("click", async e => {
   const dl = t.closest("[data-pcdel]"); if (dl){ const p = pcById(dl.dataset.pcdel); if (!p || !pcCanEdit(p) || (viewer.role !== "Admin total" && pcSt(p) !== "Enviado") || !confirmTap(dl, "pcdel:" + p.id, "¿Seguro? Tocá de nuevo")) return;
     PEDIDOS_COM = PEDIDOS_COM.filter(x => x !== p); pcUI.open = null; render(); window.RMH?.flushNow?.(); toast(`Pedido “${p.title}” borrado.`); return; }
   const dv = t.closest("[data-pcderive]"); if (dv){ const p = pcById(pcUI.open); if (p && viewer.role === "Admin total") pcToJob(p, dv.dataset.pcderive); return; }
+  const dg = t.closest("[data-pcdsg]"); if (dg){ const p = pcById(pcUI.open); if (p && viewer.role === "Admin total" && !window.RMH?.previewing) pcDsgSet(p, dg.dataset.pcdsg === "on"); return; } // v478
   const sm = t.closest("[data-pcmsg]"); if (sm){ const p = pcById(sm.dataset.pcmsg), ta = document.getElementById("pcMsgText"), text = (ta?.value || "").trim(); if (!p || !pcCanMsg(p)) return;
     if (!text) return toast("Escribí el mensaje."); const at = new Date().toISOString();
     (p.msgs = p.msgs || []).push({ id:"M-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), by:viewer.id, name:viewer.name, at, text });
@@ -18162,6 +18181,9 @@ document.addEventListener("change", async e => {
   }
   pcUI.busy = Math.max(0, pcUI.busy - 1); if (pcUI.form?.p === p) render();
 });
+// v478 · A quién le llegó la solicitud: Diseño gráfico (Alyssa) si lo eligió y Administración (la líder) si también.
+const pcSentTxt = p => { const to = [p.dsgReq !== false ? pcFirst(pcCoord()?.name) || "Admin total" : "", p.admReq !== false ? admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y ") : ""].filter(Boolean);
+  return to.length ? `Listo: tu pedido “${p.title}” le llegó a ${to.join(" y a ")}.${p.dsgReq === false ? " No pasa por Diseño gráfico." : ""}` : `Listo: tu pedido “${p.title}” quedó cargado. Pasalo al Tablero de trabajos desde tu Panel.`; };
 document.addEventListener("submit", e => {
   if (e.target.id !== "pcForm") return; e.preventDefault();
   const f = pcUI.form; if (!f) return;
@@ -18175,6 +18197,7 @@ document.addEventListener("submit", e => {
   if (f.mode === "new" && p.date < TODAY) return toast("La fecha de publicación ya pasó: elegí una de hoy en adelante.");
   if (p.from && p.until && p.until < p.from) return toast("La vigencia termina antes de empezar: revisá las fechas.");
   const locNone = PC_LOCF.find(([k]) => Array.isArray((p.locs || {})[k]) && !p.locs[k].length); if (locNone) return toast(`Elegí los locales de ${ADM_LOC_NAME[locNone[0]]} (o marcá Todos).`); // v474
+  if ((eqNew || pcEq(p)) && p.dsgReq === false && p.admReq === false) return toast("Elegí quién lo trabaja: Diseño gráfico, Administración de Marketing o los dos."); // v478
   if (p.pedido !== "Otro") delete p.pedOtro;
   const prevW = f.mode === "new" ? [] : [...(pcById(p.id)?.watch || [])]; // v460: a quién ya le avisamos que lo siga
   const demo = !!window.RMH?.previewing; // v298: en “ver como”, queda de ejemplo: se ve como lo vería el comprador, pero no se guarda ni le llega a nadie
@@ -18184,8 +18207,17 @@ document.addEventListener("submit", e => {
   nw.forEach(pp => notify({ to:pp.name, type:"nota", ped:p.id, head:"👀 Te sumaron al seguimiento", title:p.title, text:`${pcFirst(viewer.name)} te sumó para que también hagas el seguimiento del pedido${p.date ? " (para el " + dm(p.date) + ")" : ""}` }));
   const m = p.date.slice(0, 7); if (MONTHS_APP.some(x => x.v === m)) MONTH = m;
   pcUI.form = null; pcUI.open = null; pcUI.view = "tabla"; if (f.mode === "new") pcUI.tab = null; render(); window.RMH?.flushNow?.(); window.scrollTo(0, 0); // vuelve a la tabla, con el pedido como Enviado
-  toast(demo ? `Pedido de ejemplo “${p.title}”: así le queda a ${firstName(viewer.name)}. Es vista previa: no se guarda ni le llega a nadie.` : f.mode === "new" ? `Listo: tu pedido “${p.title}” le llegó a ${eqNew ? (pcFirst(pcCoord()?.name) || "Admin total") + (p.admReq !== false && admLeads().some(x => x.id !== viewer.id) ? " y a " + admLeads().filter(x => x.id !== viewer.id).map(x => x.name.split(" ")[0]).join(" y ") : "") : "Marketing"}.` : "Cambios guardados.");
+  toast(demo ? `Pedido de ejemplo “${p.title}”: así le queda a ${firstName(viewer.name)}. Es vista previa: no se guarda ni le llega a nadie.` : f.mode === "new" ? (eqNew ? pcSentTxt(p) : `Listo: tu pedido “${p.title}” le llegó a Marketing.`) : "Cambios guardados.");
 });
+// v478 · Admin total cambia si el pedido pasa por Diseño gráfico: sin diseño lo trabaja solo Administración de Marketing.
+function pcDsgSet(p, on){
+  if (!p || p.job || pcFinal(p) || (!on && !pcAdmOn(p))) return;
+  if (on) delete p.dsgReq; else p.dsgReq = false;
+  const note = on ? "Sí necesita Diseño gráfico" : "No necesita Diseño gráfico: lo trabaja Administración de Marketing";
+  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at:new Date().toISOString(), by:viewer.name, note });
+  const to = pcByName(p); if (to && to !== viewer.name) notify({ to, type:"nota", ped:p.id, head:on ? "🎨 Pasa por Diseño gráfico" : "🎨 Sin Diseño gráfico", title:p.title, text:`${pcFirst(viewer.name)}: ${note}` });
+  render(); window.RMH?.flushNow?.(); toast(on ? "Listo: ahora pasa por Diseño gráfico. Pasalo cuando quieras." : `Listo: lo trabaja solo Administración de Marketing (${pcAdmLeadN()}).`);
+}
 // Admin total pasa el pedido: se abre el formulario de Diseño gráfico o de Gestión de Contenidos con lo del comprador.
 function pcToJob(p, area){
   const brands = (p.brands || []).length ? p.brands : [PC_BRANDS[0]], pd = p.date || "";
@@ -20717,6 +20749,7 @@ const ADM_REQ_DEF = ["Cartelería", "Folleto o volante", "Otro"];
 const admReqOf = p => p?.admReq !== undefined ? !!p.admReq : ADM_REQ_DEF.includes(p?.pedido);
 const admPcNew = p => !!p && pcEq(p) && p.admReq !== false && !p.adm && !p.admNo && !pcFinal(p);
 document.addEventListener("change", e => { if (!pcUI.form) return; if (e.target.id === "pcAdm") pcUI.form.admT = true;
+  if (e.target.id === "pcDsg" && !e.target.checked){ const c = document.getElementById("pcAdm"); if (c && !c.checked){ c.checked = true; pcUI.form.admT = true; toast("Sin Diseño gráfico: lo trabaja Administración de Marketing."); } } // v478
   if (e.target.id === "pcPedido" && !pcUI.form.admT){ const c = document.getElementById("pcAdm"); if (c) c.checked = ADM_REQ_DEF.includes(e.target.value); } });
 const admPcForMe = own => admIsLead(viewer) ? PEDIDOS_COM.filter(p => admPcNew(p) && (own || p.by !== viewer.id)) : []; // own (v460): en su Panel también los que cargó ella, para pasarlos al Tablero (sin aviso)
 const admMine = () => ADM_JOBS.filter(j => j.resp && j.resp === viewer.name && !admClosed(j) && j.st !== "Suspendido");
@@ -20729,8 +20762,11 @@ function admAlerts(){
   if (!viewer || admOff()) return []; // v433
   const apr = admEvApprover() ? ADM_EVENTS.filter(e => admEvSt(e) === "Propuesta").map(e => ({ go:"admev:" + e.id, key:`admevap:${e.id}`, ic:"hourglass", sev:"#a855f7", rank:-4, t:`Evento para aprobar: ${e.name}`, m:`${(e.items || []).length} cosas elegidas${e.date ? " · " + dm(e.date) : ""} · al aprobarlo le avisamos a Diamela para los presupuestos` })) : []; // v416
   if (!(isAdmRole() || viewer.role === "Admin total")) return apr;
-  const out = [...apr, ...admPcForMe().map(p => ({ go:"com:" + p.id, key:"admpc:" + p.id, ic:"clipboard-list", sev:"#38bdf8", rank:-5, t:`Nueva solicitud de pedido: ${p.title}`, m:`${p.byName || ""} · ${pcBrandTxt(p)}${p.date ? " · para el " + dm(p.date) : ""} · pasalo al Tablero de trabajos` }))];
+  const out = [...apr, ...admPcForMe().map(p => ({ go:"com:" + p.id, key:"admpc:" + p.id, ic:"clipboard-list", sev:"#38bdf8", rank:-5, t:`Nueva solicitud de pedido: ${p.title}`, m:`${p.byName || ""} · ${pcBrandTxt(p)}${p.date ? " · para el " + dm(p.date) : ""}${pcNoDsg(p) ? " · sin Diseño gráfico" : ""} · pasalo al Tablero de trabajos` }))];
   ADM_JOBS.filter(j => j.dsgOk && !j.fSolProv && !admClosed(j) && j.st !== "Suspendido" && (j.resp ? j.resp === viewer.name : admIsLead(viewer))).forEach(j => out.push({ go:"adm:" + j.id, key:`admdsg:${j.id}`, ic:"palette", sev:"#22c55e", rank:-4, t:`Diseño aprobado: ${j.title}`, m:`${j.prov ? `Ya se puede enviar a ${j.prov}` : "Falta elegir el proveedor"} · ${j.code || ""}` })); // v405
+  const lgC = admByFunc("logistica"); // v478: el control final del evento, a Logística (Joel) desde el día del evento (si no hay, a la líder)
+  if (lgC ? viewer.id === lgC.id : admIsLead(viewer)) ADM_EVENTS.filter(e => admEvCtrlPend(e) && admEvDays(e) >= -7).forEach(e => { const d = admEvDays(e);
+    out.push({ go:"admev:" + e.id, key:`admevctrl:${e.id}`, ic:"clipboard-check", sev:"#f97316", rank:-3, t:`Control final: ¿se hizo “${e.name}”?`, m:`${d === 0 ? "Es hoy" : d === -1 ? "Fue ayer" : `Fue hace ${-d} días`}${e.place ? " · " + e.place : ""} · marcá si se hizo y subí las fotos` }); });
   ADM_EVENTS.forEach(e => { const d = admEvDays(e); if (d === null || d < 0 || d > 7) return;
     const pend = admEvPend(e), mine = admEvMine(e);
     if (mine.length) out.push({ go:"admev:" + e.id, key:`admevm:${e.id}:${TODAY}`, ic:"list-checks", sev:d <= 2 ? "#ef4444" : "#f59e0b", rank:d - 3, t:`Te ${mine.length === 1 ? "toca 1 cosa" : `tocan ${mine.length} cosas`} para “${e.name}”`, m:`${mine.slice(0, 3).map(x => x.t).join(" · ")}${mine.length > 3 ? "…" : ""} · el evento es ${d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`}` });
@@ -20760,8 +20796,8 @@ function pAdmPanel(){
   const icons = tiles.map((x, i) => `<button type="button" class="picon" data-page="${x.k}" style="--i:${i}" aria-label="Abrir ${esc(x.t)}"><span class="pring" aria-hidden="true">${icon(x.i)}${x.n ? `<span class="count ibc new">+${x.n > 99 ? 99 : x.n}</span>` : ""}</span><b>${x.t}</b><small>${x.d}</small><span class="pmeta">${esc(x.m || "")}</span></button>`).join("");
   const ed = admEdit();
   const pcList = newPc.length ? `<section class="panel admnew"><h2 class="pmh">${pmIco("clipboard-list")}Pedidos nuevos para Administración <span class="note">${newPc.length}</span></h2>
-    <p class="note" style="margin:0 0 10px">Le llegaron también a ${esc(pcFirst(pcCoord()?.name) || "Admin total")} (Diseño gráfico), que sigue con el diseño. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).</p>
-    <div class="list">${newPc.map(p => `<div class="row"><span class="aico" style="--c:#38bdf8">${icon("clipboard-list")}</span><div class="grow"><div class="t">${esc(p.title)}</div><div class="m">${esc(p.byName || "")} · ${esc(pcBrandTxt(p))} · ${esc(pcAsk(p))}${p.date ? " · para el " + dm(p.date) : ""}</div></div>
+    <p class="note" style="margin:0 0 10px">Le llegaron también a ${esc(pcFirst(pcCoord()?.name) || "Admin total")} (Diseño gráfico), que sigue con el diseño${newPc.some(pcNoDsg) ? " (salvo los «sin Diseño gráfico», que los trabajás solo vos)" : ""}. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).</p>
+    <div class="list">${newPc.map(p => `<div class="row"><span class="aico" style="--c:#38bdf8">${icon("clipboard-list")}</span><div class="grow"><div class="t">${esc(p.title)}</div><div class="m">${esc(p.byName || "")} · ${esc(pcBrandTxt(p))} · ${esc(pcAsk(p))}${p.date ? " · para el " + dm(p.date) : ""}${pcNoDsg(p) ? ` <b class="pcndt">${icon("palette")} sin Diseño gráfico</b>` : ""}</div></div>
       <div class="chips"><button type="button" class="btn sm" data-admpcview="${esc(p.id)}">${icon("eye")} Ver</button>${ed ? `<button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero</button>` : ""}</div></div>`).join("")}</div></section>` : "";
   const mineList = `<section class="panel"><h2 class="pmh">${pmIco("list-todo")}Lo que te toca${mine.length ? ` <span class="note">${mine.length}</span>` : ""}</h2>
     ${mine.length ? `<div class="list">${mine.map(j => `<div class="row arow ago" data-ago="adm:${j.id}" role="button" tabindex="0"><span class="aico" style="--c:${(ADM_ST[j.st] || { c:"#64748b" }).c}">${icon("table-2")}</span><div class="grow"><div class="t">${esc(j.title)}</div><div class="m">${esc(j.code || "Sin código")} · ${esc(j.by || "")}${j.prov ? " · " + esc(j.prov) : ""} · ${admDoneN(j)} de 5 pasos</div></div>${admStPill(j)}</div>`).join("")}</div>`
@@ -20844,6 +20880,7 @@ function admVerSync(j){ const S = admVerStats(j); if (!S.started || !S.all) retu
 function admDsg(j){
   if (!j.ped) return null; const p = pcById(j.ped), dj = p?.job ? jobById(p.job) : null;
   if (!p) return { t:"El pedido ya no está en Solicitud de pedidos", c:"#64748b" };
+  if (pcNoDsg(p) && !dj) return null; // v478: no pasa por Diseño gráfico
   if (dj && isFin(dj) && !pcGateOk(dj)) return { t:`Diseño aprobado por ${pcCoordN()} · falta la aprobación final de ${pcFirst(p.byName)}`, c:"#f59e0b" }; // v412
   if (dj && isFin(dj)) return { ok:true, t:`Diseño aprobado${p.finalOk ? ` por ${pcFirst(p.byName)} (aprobación final)` : ""}${j.dsgOk ? " el " + dm(j.dsgOk) : ""}`, c:"#22c55e" };
   if (dj) return { t:`Diseño: ${dj.status} · ${String(dj.owner || "Sin asignar").split(" ")[0]}`, c:"#a855f7" };
@@ -20859,6 +20896,15 @@ function admDesignWatch(){
     if (!j.ped || j.dsgOk || admClosed(j)) return; const d = admDsg(j); if (!d?.ok) return;
     j.dsgOk = TODAY; admLog(j, "El diseño quedó aprobado"); ch = true;
     const to = j.resp || admLeads()[0]?.name; if (to && to !== viewer.name) notify({ to, type:"nuevo", adm:j.id, title:j.title, text:`El diseño está aprobado: ya se puede enviar${j.prov ? " a " + j.prov : " al proveedor"}` }); });
+  if (ch) window.RMH?.flushNow?.();
+}
+// v478 · El pedido sin Diseño gráfico lo mueve Administración: pasa a En curso cuando está en el Tablero de trabajos y a Finalizado
+// cuando está en los locales (o el trabajo se cerró). Lo hace la app de quien edita en Administración (Marlene, los Admin, Fede).
+function pcAdmSync(){
+  if (!viewer || !admEdit() || !window.RMH?.me) return; let ch = false;
+  PEDIDOS_COM.forEach(p => { if (!pcNoDsg(p) || p.job || !p.adm || p.demo || pcFinal(p)) return; const a = admById(p.adm); if (!a || a.st === "Cancelado") return;
+    if (admStepDone(a, "ent") || admClosed(a)){ pcSetSt(p, "Finalizado"); ch = true; }
+    else if (["Enviado", "Aprobado"].includes(pcSt(p))){ pcSetSt(p, "En curso"); ch = true; } });
   if (ch) window.RMH?.flushNow?.();
 }
 // v472 · Cuando se manda a imprimir, le avisa a quien registra las facturas (lo hace a la par de la implementación en los locales).
@@ -20895,7 +20941,7 @@ function admFormPage(){
   const team = admTeam().map(pp => pp.name), resp = j.resp && !team.includes(j.resp) ? [j.resp, ...team] : team;
   const ped = j.ped ? pcById(j.ped) : null, dsg = admDsg(j);
   const pedBox = j.ped ? `<section class="panel admped"><h2 class="pmh">${pmIco("shopping-bag")}Viene de la Solicitud de pedidos</h2>${ped ? `<p style="margin:0 0 6px"><b>${esc(ped.title)}</b> · lo pidió ${esc(ped.byName || "")} el ${dm(String(ped.at || "").slice(0, 10))}${ped.date ? ` · para el ${dm(ped.date)}` : ""}</p>
-    <p class="admdsg" style="--c:${dsg.c}">${icon("palette")} ${esc(dsg.t)}${dsg.ok ? " · ya se puede producir" : ""}</p>
+    ${dsg ? `<p class="admdsg" style="--c:${dsg.c}">${icon("palette")} ${esc(dsg.t)}${dsg.ok ? " · ya se puede producir" : ""}</p>` : `<p class="admdsg" style="--c:#94a3b8">${icon("palette")} No pasa por Diseño gráfico: lo trabaja solo Administración de Marketing</p>`}
     <div class="chips"><button type="button" class="btn sm" data-admpcview="${esc(ped.id)}">${icon("eye")} Ver el pedido</button></div>` : `<p class="note" style="margin:0">El pedido ya no está en Solicitud de pedidos (lo borraron).</p>`}</section>` : "";
   const nx = nu ? null : admNext(j);
   const ADM_SEND = { medios:"presupuestos y compras BIS", logistica:"verificar en los locales", factura:"factura y SAP" }; // v460
@@ -21123,7 +21169,7 @@ function pcAdmBox(p){
   const j = p.adm && admById(p.adm), ed = admEdit();
   const body = j ? `<p style="margin:0 0 8px">En el Tablero de trabajos: <b>${esc(j.code || "Sin código")} · ${esc(j.title)}</b> · ${admStPill(j)} · ${admDoneN(j)} de 5 pasos${j.resp ? ` · le toca a ${esc(j.resp.split(" ")[0])}` : ""}${j.prov ? ` · proveedor: ${esc(j.prov)}` : ""}</p><div class="chips"><button type="button" class="btn sm" data-admgo="${esc(j.id)}">${icon("table-2")} Ver en el Tablero</button></div>`
     : p.admNo || p.admReq === false ? `<p class="note" style="margin:0 0 8px">${p.admNo ? `${esc(p.admNoBy ? p.admNoBy.split(" ")[0] : "Administración")} marcó que no necesita Administración (no hay compra ni producción).` : `${esc(String(p.byName || "Quien lo pidió").split(" ")[0])} lo pidió solo para Diseño gráfico (sin Administración).`}</p>${ed ? `<div class="chips"><button type="button" class="btn sm" data-admno="${esc(p.id)}">${icon("rotate-ccw")} Tomarlo igual</button></div>` : ""}`
-    : `<p class="note" style="margin:0 0 8px">${ed ? "Pasalo al Tablero de trabajos para seguir la compra en paralelo con el diseño: le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos)." : `Le llegó a ${esc((admLeads()[0]?.name || "Administración").split(" ")[0])}: todavía no lo pasó al Tablero de trabajos.`}</p>${ed ? `<div class="chips"><button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero de trabajos</button><button type="button" class="btn sm" data-admno="${esc(p.id)}">${icon("ban")} No necesita Administración</button></div>` : ""}`;
+    : `<p class="note" style="margin:0 0 8px">${ed ? (pcNoDsg(p) ? "No pasa por Diseño gráfico: lo trabaja solo Administración. Pasalo al Tablero de trabajos y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos)." : "Pasalo al Tablero de trabajos para seguir la compra en paralelo con el diseño: le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).") : `Le llegó a ${esc((admLeads()[0]?.name || "Administración").split(" ")[0])}: todavía no lo pasó al Tablero de trabajos.`}</p>${ed ? `<div class="chips"><button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero de trabajos</button>${pcNoDsg(p) ? "" : `<button type="button" class="btn sm" data-admno="${esc(p.id)}">${icon("ban")} No necesita Administración</button>`}</div>` : ""}`; // v478: sin diseño, Administración no lo puede soltar
   return `<section class="panel admpcbox"><h2 class="pmh">${pmIco("briefcase")}Administración de Marketing</h2>${body}</section>`;
 }
 // Excel del tablero: las mismas columnas del Excel de Marlene (del mes que se ve, o de todo el año).
@@ -21173,6 +21219,21 @@ const admEvSt = e => ADM_EV_EST[e?.st] ? e.st : "Aprobado"; // los de antes (sin
 const admEvPill = e => { const S = ADM_EV_EST[admEvSt(e)]; return `<span class="pcst sm" style="--c:${S.c}">${icon(S.ic)}${esc(S.t)}</span>`; };
 const admEvApprover = () => !!viewer && !window.RMH?.previewing && !admOff() && isAdminAny(); // aprueban Admin total y los Admin (gerencia)
 const admEvTotal = e => (e.items || []).reduce((a, x) => a + (+x.monto || 0), 0);
+// v478 · Con qué áreas hay que coordinar el evento (la gente operativa, no los proveedores): Sí / No en Logística, Comercial y
+// Operaciones (e.areas = { log, com, ope }). Cada Sí queda en la lista como «Coordinar con …» (x.area), con su estado y quién se ocupa.
+const ADM_EV_AREAS = [["log", "Logística", "truck", "Traslados, entrega y retiro de materiales"], ["com", "Comercial", "shopping-bag", "Compradores, proveedores y productos"], ["ope", "Operaciones", "store", "Los locales: gerentes, espacio y personal"]];
+const ADM_EV_AREA_G = "Coordinación con otras áreas";
+function admEvAreaSync(ev){ const a = ev.areas || {}; ev.items = ev.items || [];
+  ADM_EV_AREAS.forEach(([k, n]) => { const has = ev.items.find(x => x.area === k);
+    if (a[k] === true && !has) ev.items.push({ id:admItId(), g:ADM_EV_AREA_G, t:`Coordinar con ${n}`, area:k, st:"Pendiente" });
+    else if (a[k] !== true && has && has.st !== "Listo") ev.items = ev.items.filter(x => x !== has); }); }
+const admEvAreaHTML = (areas = {}) => `<fieldset class="admw admevarea"><legend>¿Hay que coordinar con otras áreas? <span class="note">(la gente operativa; lo de proveedores va en la lista de arriba)</span></legend>${ADM_EV_AREAS.map(([k, n, ic, d]) => { const v = areas[k];
+  return `<div class="admpk${v === true ? " si" : v === false ? " no" : ""}"><span class="grow"><b>${icon(ic)} ${n}</b><small class="note">${d}</small></span><span class="admyn" role="group" aria-label="Coordinar con ${n}"><button type="button" class="si${v === true ? " on" : ""}" data-admevarea="${k}|1" aria-pressed="${v === true}">Sí</button><button type="button" class="no${v === false ? " on" : ""}" data-admevarea="${k}|0" aria-pressed="${v === false}">No</button></span></div>`; }).join("")}</fieldset>`;
+const admEvAreaSi = e => ADM_EV_AREAS.filter(([k]) => (e.areas || {})[k] === true).map(x => x[1]);
+const admEvAreaNo = e => ADM_EV_AREAS.filter(([k]) => (e.areas || {})[k] === false).map(x => x[1]);
+// v478 · Control final del evento: Logística (Joel) marca si se hizo, con nota y fotos. e.ctrl = { st:"ok"|"no", at, by, nota, fotos:[ids] }.
+const admEvCtrlPend = e => { const d = admEvDays(e); return admEvSt(e) === "Aprobado" && !e.ctrl && d !== null && d <= 0 && d >= -30; }; // hasta un mes después
+const admEvCtrlTxt = e => e.ctrl ? (e.ctrl.st === "ok" ? "Control final: se hizo" : "Control final: no se hizo") : admEvCtrlPend(e) ? "Falta el control final" : "";
 // El catálogo con Sí / No. pk: { sel:{ clave:true|false }, qty:{ clave:"…" }, extra:[{ t, qty }] } · have: lo que el evento ya tiene (no se repite).
 function admPickHTML(pk, tipo, have = new Set()){
   const sug = admEvSug(tipo).filter(k => ADM_EV_ITEM[k] && !have.has(ADM_EV_ITEM[k].t)), sugS = new Set(sug);
@@ -21205,7 +21266,7 @@ function pAdmEv(){
     .sort((a, b) => tab === "pas" ? String(b.date).localeCompare(String(a.date)) : (a.date || "9999").localeCompare(b.date || "9999"));
   const card = e => { const it = e.items || [], ok = it.filter(x => x.st === "Listo").length, pct = it.length ? Math.round(ok / it.length * 100) : 0, d = admEvDays(e), mine = admEvMine(e), tot = admEvTotal(e);
     return `<button type="button" class="panel admev${admEvSt(e) === "Cancelado" ? " off" : ""}" data-admev="${esc(e.id)}" style="--p:${pct}%;--c:${admEvSt(e) === "Propuesta" ? "#a855f7" : d !== null && d >= 0 && d <= 3 && ok < it.length ? "#f97316" : pct === 100 ? "#22c55e" : "#22d3ee"}"><span class="admevd">${e.date ? `<b>${e.date.slice(8, 10)}</b><small>${MONTHS_ES[+e.date.slice(5, 7) - 1].slice(0, 3)}</small>` : `<b>?</b><small>fecha</small>`}</span>
-      <span class="grow"><span class="admevt"><b>${esc(e.name)}</b>${admEvPill(e)}</span><small>${esc(admEvWhen(e))}${e.place ? " · " + esc(e.place) : ""}${e.tipo ? " · " + esc(e.tipo.split(" (")[0]) : ""}</small><span class="admbar2"><i></i></span><small>${ok} de ${it.length} listas${it.length - ok ? ` · faltan ${it.length - ok}` : ""}${tot ? ` · ${admGs(tot)}` : ""}${mine.length ? ` · ${mine.length} ${mine.length === 1 ? "es tuya" : "son tuyas"}` : ""}</small></span>${icon("chevron-right")}</button>`; };
+      <span class="grow"><span class="admevt"><b>${esc(e.name)}</b>${admEvPill(e)}</span><small>${esc(admEvWhen(e))}${e.place ? " · " + esc(e.place) : ""}${e.tipo ? " · " + esc(e.tipo.split(" (")[0]) : ""}</small><span class="admbar2"><i></i></span><small>${ok} de ${it.length} listas${it.length - ok ? ` · faltan ${it.length - ok}` : ""}${tot ? ` · ${admGs(tot)}` : ""}${mine.length ? ` · ${mine.length} ${mine.length === 1 ? "es tuya" : "son tuyas"}` : ""}${admEvCtrlTxt(e) ? ` · <b class="admevck ${e.ctrl ? e.ctrl.st : "pend"}">${esc(admEvCtrlTxt(e))}</b>` : ""}</small></span>${icon("chevron-right")}</button>`; };
   return `<div class="head"><div><h1 class="pmh">${pmIco("calendar-check")}Eventos</h1><p class="sub">Cargá el evento y elegí lo que va a necesitar (Sí / No). Cuando se aprueba, le avisamos a Diamela para los presupuestos. Se marca cada cosa cuando está lista; unos días antes llega el recordatorio.</p></div>
     ${ed ? `<button type="button" class="btn primary" data-admevnew>${icon("plus")} Nuevo evento</button>` : ""}</div>
   ${prop.length && admEvApprover() ? `<div class="panel admevprop">${icon("hourglass")}<span><b>${prop.length === 1 ? "1 evento para aprobar" : `${prop.length} eventos para aprobar`}:</b> ${prop.map(e => `<button type="button" class="linkish" data-admev="${esc(e.id)}">${esc(e.name)}</button>`).join(", ")}</span></div>` : ""}
@@ -21232,10 +21293,21 @@ function admEvPage(e){
       ${admEvApprover() ? `<div class="chips"><button type="button" class="btn primary" data-admevap="${esc(e.id)}">${icon("badge-check")} Aprobar el evento</button><button type="button" class="btn danger" data-admevno="${esc(e.id)}">${icon("ban")} No se hace</button></div>` : `<span class="note">Lo aprueba Admin total o un Admin.</span>`}</section>`
     : st === "Cancelado" ? `<section class="panel admnext" style="--c:#ef4444"><span class="admsi">${icon("ban")}</span><div class="grow"><small>Estado</small><b>No se hace</b><span>${e.apBy ? `Lo decidió ${esc(e.apBy.split(" ")[0])}${e.apAt ? " el " + dm(String(e.apAt).slice(0, 10)) : ""}.` : ""}</span></div>${admEvApprover() ? `<button type="button" class="btn" data-admevre="${esc(e.id)}">${icon("rotate-ccw")} Volver a “Para aprobar”</button>` : ""}</section>`
     : e.apAt ? `<p class="note admevapok">${icon("badge-check")} Aprobado por ${esc(String(e.apBy || "").split(" ")[0])} el ${dm(String(e.apAt).slice(0, 10))}${fac ? ` · se le avisó a ${esc(admFirst(fac))} para los presupuestos` : ""}.</p>` : "";
+  const aSi = admEvAreaSi(e), aNo = admEvAreaNo(e), lg = admByFunc("logistica"), lgN = lg ? admFirst(lg) : "Logística", C = e.ctrl, dd = admEvDays(e); // v478
+  const areasP = aSi.length || aNo.length ? `<p class="admevareas">${icon("users")} ${aSi.length ? `Coordinar con <b>${aSi.map(esc).join(", ")}</b>` : "No hace falta coordinar con otras áreas"}${aNo.length && aSi.length ? ` <span class="note">· no hace falta con ${aNo.map(esc).join(", ")}</span>` : ""}</p>`
+    : ed ? `<p class="note admevareas">${icon("users")} ¿Hay que coordinar con Logística, Comercial u Operaciones? Tocá «Editar datos del evento».</p>` : "";
+  const cFotos = ADM_FOTOS.filter(x => x.ev === e.id).slice(-12); if (cFotos.length) setTimeout(admHydrate, 0); // las del evento (quedan aunque vuelva a pendiente)
+  const ctrlBox = st !== "Aprobado" ? "" : `<section class="panel admevctrl" style="--c:${C ? (C.st === "ok" ? "#22c55e" : "#ef4444") : admEvCtrlPend(e) ? "#f97316" : "#64748b"}"><h2 class="pmh">${pmIco("clipboard-check")}Control final <span class="note">${esc(lgN)}</span></h2>
+    ${C ? `<p class="admevcst">${icon(C.st === "ok" ? "badge-check" : "ban")}<b>${C.st === "ok" ? "Se hizo" : "No se hizo"}</b><span>${esc(String(C.by || "").split(" ")[0])} lo marcó el ${dm(String(C.at || "").slice(0, 10))}${C.at && String(C.at).length > 10 ? " " + axHM(C.at) : ""}</span></p>`
+      : `<p class="note" style="margin:0 0 10px">${dd !== null && dd > 0 ? `Después del evento, ${esc(lgN)} controla si se hizo todo lo de la lista y sube las fotos de evidencia.` : `${esc(lgN)}: controlá si se hizo el evento (todo lo de la lista) y subí las fotos de evidencia.`}</p>`}
+    ${ed && C ? `<label class="admvno">${icon("message-square-warning")}<input class="base" data-admevnota="${esc(e.id)}" value="${esc(C?.nota || "")}" maxlength="300" placeholder="${C?.st === "no" ? "¿Por qué no se hizo? Ej.: se suspendió por lluvia" : "Comentario (opcional): qué faltó o qué salió distinto"}"></label>` : C?.nota ? `<p class="admvno">${icon("message-square-warning")}<span>${esc(C.nota)}</span></p>` : ""}
+    ${cFotos.length ? `<div class="admthumbs">${cFotos.map(ft => `<button type="button" class="admth" data-admfoto="${esc(ft.id)}" aria-label="Ver la foto"><img data-admsrc="${esc(ft.t || ft.p)}" alt=""></button>`).join("")}</div>` : ""}
+    ${ed ? `<div class="chips" style="margin-top:10px"><button type="button" class="btn sm admok${C?.st === "ok" ? " on" : ""}" data-admevctrl="${esc(e.id)}|ok" aria-pressed="${C?.st === "ok"}">${icon("check")} Se hizo</button><button type="button" class="btn sm admno${C?.st === "no" ? " on" : ""}" data-admevctrl="${esc(e.id)}|no" aria-pressed="${C?.st === "no"}">${icon("x")} No se hizo</button>
+      <label class="btn sm fup" title="Sacar o subir las fotos de evidencia del evento">${icon("camera")}<span>Fotos de evidencia</span><input type="file" accept="image/*" capture="environment" multiple hidden data-admevfoto="${esc(e.id)}"></label>${C ? `<button type="button" class="btn sm" data-admevctrl="${esc(e.id)}|x">${icon("rotate-ccw")} Volver a pendiente</button>` : ""}</div>` : ""}</section>`;
   const pick = admUI.evPick && ed ? `<section class="panel"><form id="admEvPick" onsubmit="return false">${admPickHTML(admUI.evPick, e.tipo || "", new Set(it.map(x => x.t)))}</form><div class="chips" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" data-admevpickx>Cancelar</button><button type="button" class="btn primary" data-admevpickok>${icon("check")} Agregar los elegidos</button></div></section>` : "";
   return `<div class="jpage admpage"><div class="jp-top"><button class="btn pback" type="button" data-admevback>${icon("arrow-left")} Volver a Eventos</button></div>
   <div class="jp-h"><span class="note">Administración de Marketing · Evento${e.tipo ? " · " + esc(e.tipo) : ""}</span><h1 style="margin:4px 0 4px">${esc(e.name)}</h1><div class="chips">${admEvPill(e)}<span class="note">${icon("calendar-days")} ${esc(admEvWhen(e))}${e.place ? ` · ${icon("map-pin")} ${esc(e.place)}` : ""}</span></div>${e.notes ? `<p style="margin:8px 0 0">${esc(e.notes)}</p>` : ""}
-    <div class="admevprog" style="--p:${it.length ? Math.round(ok / it.length * 100) : 0}%"><span class="admbar2"><i></i></span><b>${ok} de ${it.length} listas</b></div>
+    ${areasP}<div class="admevprog" style="--p:${it.length ? Math.round(ok / it.length * 100) : 0}%"><span class="admbar2"><i></i></span><b>${ok} de ${it.length} listas</b></div>
     ${tot ? `<p class="admniv">${icon("receipt")} <b>Presupuesto: ${admGs(tot)}</b> (${it.filter(x => +x.monto).length} de ${it.length} con monto)${niv ? ` · ${esc(niv.n)}: ${esc(niv.d)}` : ""}</p>` : ""}
     <div class="chips" style="margin-top:8px">${ed ? `<button type="button" class="btn sm" data-admevedit="${esc(e.id)}">${icon("pencil")} Editar datos del evento</button><button type="button" class="btn sm" data-admevpick>${icon("list-checks")} Elegir más elementos</button>` : ""}<button type="button" class="btn sm" data-admevcopy="${esc(e.id)}">${icon("copy")} Copiar la lista</button><button type="button" class="btn sm" data-admevxls="${esc(e.id)}">${icon("download")} Excel</button></div></div>
   ${apBox}${pick}
@@ -21245,8 +21317,10 @@ function admEvPage(e){
       ${ed ? `<form class="admadd" data-admadd="${esc(g)}"><input class="base" name="t" maxlength="200" placeholder="Agregar algo que hace falta…" aria-label="Agregar a ${esc(g)}"><input class="base sm" name="qty" maxlength="30" placeholder="Cant." aria-label="Cantidad"><button type="submit" class="btn sm">${icon("plus")} Agregar</button></form>` : ""}</section>`; }).join("")}
   ${!groups.length ? `<div class="panel"><div class="empty">Todavía no hay nada en la lista.${ed ? " Tocá <b>Elegir más elementos</b>." : ""}</div></div>` : ""}
   ${e.no?.length ? `<p class="note">${icon("ban")} No van: ${e.no.map(esc).join(", ")}.</p>` : ""}
+  ${ctrlBox}
   ${ed ? `<section class="panel"><form class="admadd" data-admadd=""><input class="base" name="g" maxlength="80" placeholder="Nuevo grupo (ej.: Capacitación, Reserva en diarios)" aria-label="Nuevo grupo"><input class="base" name="t" maxlength="200" placeholder="Primera cosa del grupo" aria-label="Primera cosa"><button type="submit" class="btn sm">${icon("plus")} Agregar grupo</button></form></section>
-    <div class="chips" style="justify-content:flex-end"><button type="button" class="btn danger" data-admevdel="${esc(e.id)}">${icon("trash-2")} Borrar el evento</button></div>` : ""}</div>`;
+    <div class="chips" style="justify-content:flex-end"><button type="button" class="btn danger" data-admevdel="${esc(e.id)}">${icon("trash-2")} Borrar el evento</button></div>` : ""}</div>
+  ${admFotoView()}`;
 }
 function admEvFormPage(){
   const f = admUI.evForm, e = f.e, nu = f.mode === "new";
@@ -21262,12 +21336,15 @@ function admEvFormPage(){
     <label><span>Lugar</span><input class="base" name="place" value="${esc(e.place || "")}" maxlength="140" placeholder="Ej.: Superseis España"></label>
     <label class="admw"><span>Notas</span><textarea class="base" name="notes" rows="2" maxlength="1000" placeholder="Ej.: capacitación el día anterior, fecha a confirmar">${esc(e.notes || "")}</textarea></label>
     ${nu ? `<div class="admw">${admPickHTML(f.pk, e.tipo || "")}</div>` : ""}
+    ${admEvAreaHTML(e.areas)}
     ${nu && ADM_EVENTS.length ? `<label class="admw"><span>Sumar también la lista de otro evento <small class="note">(opcional: todo vuelve a Pendiente)</small></span><select class="base" name="from"><option value="">No</option>${ADM_EVENTS.map(x => `<option value="${esc(x.id)}" ${x.id === e.from ? "selected" : ""}>${esc(x.name)} (${(x.items || []).length} cosas)</option>`).join("")}</select></label>` : ""}
   </div><div class="chips" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-admevcancel>Cancelar</button><button type="submit" class="btn primary">${icon("check")} ${nu ? "Crear evento" : "Guardar"}</button></div></form></div>`;
 }
 // Sí / No del catálogo, el tipo de evento, aprobar y elegir más elementos.
 document.addEventListener("click", e => {
   if (!viewer || !admSees() || !admEdit()) return; const t = e.target, pk = admUI.evForm?.pk || admUI.evPick;
+  const ar = t.closest("[data-admevarea]"); if (ar && admUI.evForm){ admEvRead(); const [k, v] = ar.dataset.admevarea.split("|"), f = admUI.evForm, a = f.e.areas = { ...(f.e.areas || {}) }, val = v === "1"; // v478
+    if (a[k] === val) delete a[k]; else a[k] = val; if (!Object.keys(a).length) delete f.e.areas; render(); return; }
   const b = t.closest("[data-admpk]"); if (b && pk){ admEvRead(); const [k, v] = b.dataset.admpk.split("|"), val = v === "1"; if (pk.sel[k] === val) delete pk.sel[k]; else pk.sel[k] = val; render(); return; }
   if (t.closest("[data-admpksug]") && pk){ admEvRead(); admEvSug(admUI.evForm?.e?.tipo || admEvById(admUI.ev)?.tipo || "").forEach(k => { if (pk.sel[k] === undefined) pk.sel[k] = true; }); render(); return; }
   if (t.closest("[data-admpkrest]") && pk){ admEvRead(); const have = new Set((admEvById(admUI.ev)?.items || []).map(x => x.t)); Object.keys(ADM_EV_ITEM).forEach(k => { if (pk.sel[k] === undefined && !(admUI.evPick && have.has(ADM_EV_ITEM[k].t))) pk.sel[k] = false; }); render(); return; }
@@ -21288,7 +21365,8 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => { if (!e.target.closest?.("[data-admevtipo]") || !admUI.evForm) return; admEvRead(); render(); });
 // Aprobar: lo que va y todavía no tiene proveedor queda a nombre de Diamela (“Pedir presupuesto”: compras BIS, v460; antes Vivian) y le llega el aviso (también a la líder).
 function admEvApprove(ev){
-  const fac = admByFunc("medios") || admByFunc("factura"), lead = admLeads()[0], open = (ev.items || []).filter(x => x.st !== "Listo" && !x.prov);
+  const fac = admByFunc("medios") || admByFunc("factura"), lead = admLeads()[0], open = (ev.items || []).filter(x => x.st !== "Listo" && !x.prov && !x.area);
+  if (lead) (ev.items || []).filter(x => x.area && !x.resp && x.st !== "Listo").forEach(x => { x.resp = lead.name; }); // v478: coordinar con otras áreas, la líder
   if (fac) open.forEach(x => { if (!x.resp) x.resp = fac.name; if (!/presupuesto/i.test(x.note || "")) x.note = "Pedir presupuesto" + (x.note ? " · " + x.note : ""); });
   Object.assign(ev, { st:"Aprobado", apAt:new Date().toISOString(), apBy:viewer.name });
   const text = `Evento aprobado${ev.date ? " para el " + dm(ev.date) : ""} · pedí los presupuestos de ${open.length} ${open.length === 1 ? "cosa" : "cosas"}`;
@@ -21296,7 +21374,29 @@ function admEvApprove(ev){
   render(); window.RMH?.flushNow?.();
   toast(`Aprobado: “${ev.name}”.${fac && fac.name !== viewer.name ? ` Le avisamos a ${admFirst(fac)} para los presupuestos (${open.length}).` : ""}`);
 }
-const admEvText = e => [`${e.name}${e.date ? " · " + admEvWhen(e) : ""}${e.place ? " · " + e.place : ""}`, ...admEvGroups(e).flatMap(g => ["", g.toUpperCase(), ...(e.items || []).filter(x => (x.g || "Lo que hace falta") === g).map(x => `${x.st === "Listo" ? "✅" : x.st === "En gestión" ? "⏳" : "⬜"} ${x.t}${x.qty ? ` (${x.qty})` : ""}${x.prov ? ` · ${x.prov}` : ""}${x.monto ? ` · ${admGs(x.monto)}` : ""}${x.resp ? ` · ${x.resp}` : ""}${x.note ? ` · ${x.note}` : ""}`)])].join("\n");
+// v478 · Control final del evento: Se hizo / No se hizo, el comentario y las fotos de evidencia (le avisa a la líder).
+function admEvCtrlSet(ev, st, fotos){
+  const was = ev.ctrl?.st;
+  if (st === "x"){ delete ev.ctrl; render(); window.RMH?.flushNow?.(); toast("El control final vuelve a estar pendiente."); return; }
+  ev.ctrl = { ...(ev.ctrl || {}), st, at:new Date().toISOString(), by:viewer.name, ...(fotos?.length ? { fotos:[...(ev.ctrl?.fotos || []), ...fotos] } : {}) };
+  const lead = admLeads()[0]; if (was !== st && lead && lead.name !== viewer.name) notify({ to:lead.name, type:"nuevo", admev:ev.id, title:ev.name, text:`Control final de ${pcFirst(viewer.name)}: ${st === "ok" ? "se hizo" : "no se hizo"}${ev.ctrl.nota ? " · " + ev.ctrl.nota : ""}` });
+  render(); window.RMH?.flushNow?.(); if (fotos) return;
+  toast(st === "ok" ? `“${ev.name}”: se hizo. Subí las fotos de evidencia si las tenés.` : `“${ev.name}”: no se hizo. Escribí el motivo.`);
+  if (st === "no" && !ev.ctrl.nota) setTimeout(() => document.querySelector(`[data-admevnota="${CSS.escape(ev.id)}"]`)?.focus(), 0);
+}
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-admevctrl]"); if (!b || !viewer || !admEdit()) return;
+  const [id, st] = b.dataset.admevctrl.split("|"), ev = admEvById(id); if (ev) admEvCtrlSet(ev, st); });
+document.addEventListener("change", async e => { const t = e.target;
+  if (t.matches?.("[data-admevnota]")){ const ev = admEvById(t.dataset.admevnota); if (!ev?.ctrl || !admEdit()) return; const v = t.value.trim(); // sin render: se guarda al salir del campo (como el motivo de un local)
+    if ((ev.ctrl.nota || "") === v) return; if (v) ev.ctrl.nota = v; else delete ev.ctrl.nota;
+    const lead = admLeads()[0]; if (v && ev.ctrl.st === "no" && lead && lead.name !== viewer.name) notify({ to:lead.name, type:"nuevo", admev:ev.id, title:ev.name, text:`Control final de ${pcFirst(viewer.name)}: no se hizo · ${v}` });
+    window.RMH?.flushNow?.(); if (v) toast("Guardado el comentario."); return; }
+  if (t.matches?.("[data-admevfoto]")){ const ev = admEvById(t.dataset.admevfoto); if (!ev || !admEdit()) return;
+    const files = [...(t.files || [])].filter(x => /^image\//.test(x.type)); t.value = ""; if (!files.length) return;
+    const ids = await admUploadFotos(files, { ev:ev.id, localName:ev.name, note:ev.place || "" }); if (!ids.length) return;
+    admEvCtrlSet(ev, ev.ctrl?.st || "ok", ids); }
+});
+const admEvText = e => [`${e.name}${e.date ? " · " + admEvWhen(e) : ""}${e.place ? " · " + e.place : ""}`, ...(admEvAreaSi(e).length ? [`Coordinar con: ${admEvAreaSi(e).join(", ")}`] : []), ...(e.ctrl ? [`Control final: ${e.ctrl.st === "ok" ? "se hizo" : "no se hizo"}${e.ctrl.nota ? " · " + e.ctrl.nota : ""}`] : []), ...admEvGroups(e).flatMap(g => ["", g.toUpperCase(), ...(e.items || []).filter(x => (x.g || "Lo que hace falta") === g).map(x => `${x.st === "Listo" ? "✅" : x.st === "En gestión" ? "⏳" : "⬜"} ${x.t}${x.qty ? ` (${x.qty})` : ""}${x.prov ? ` · ${x.prov}` : ""}${x.monto ? ` · ${admGs(x.monto)}` : ""}${x.resp ? ` · ${x.resp}` : ""}${x.note ? ` · ${x.note}` : ""}`)])].join("\n");
 const admItId = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 document.addEventListener("click", e => {
   if (!viewer || !admSees()) return;
@@ -21306,7 +21406,7 @@ document.addEventListener("click", e => {
   if (t.closest("[data-admevback]")){ admUI.ev = null; admUI.evItem = null; admUI.evPick = null; if (admUI.evBack){ page = admUI.evBack; admUI.evBack = null; } render(); window.scrollTo(0, 0); return; }
   if (t.closest("[data-admevcopy]")){ const x = admEvById(t.closest("[data-admevcopy]").dataset.admevcopy); if (x) navigator.clipboard?.writeText(admEvText(x)).then(() => toast("Lista copiada: pegala en WhatsApp o en un correo."), () => toast("No se pudo copiar.")); return; }
   const xl = t.closest("[data-admevxls]"); if (xl){ const x = admEvById(xl.dataset.admevxls); if (!x) return;
-    admDownload(xlsxBlob([{ name:"Evento", rows:[[{ v:x.name, s:1 }], [admEvWhen(x) + (x.place ? " · " + x.place : "")], [], ["Grupo", "Qué hace falta", "Cantidad", "Proveedor o contacto", "Presupuesto (Gs.)", "Quién se ocupa", "Estado", "Nota"].map(v => ({ v, s:1 })), ...(x.items || []).map(y => [y.g || "", y.t, y.qty || "", y.prov || "", +y.monto || "", y.resp || "", y.st || "Pendiente", { v:y.note || "", s:2 }]), ...(admEvTotal(x) ? [[], ["", "Total", "", "", admEvTotal(x)]] : [])], freeze:4 }]), `Evento_${admFileName(x.name).slice(0, 50)}.xlsx`); return; }
+    admDownload(xlsxBlob([{ name:"Evento", rows:[[{ v:x.name, s:1 }], [admEvWhen(x) + (x.place ? " · " + x.place : "")], [], ["Grupo", "Qué hace falta", "Cantidad", "Proveedor o contacto", "Presupuesto (Gs.)", "Quién se ocupa", "Estado", "Nota"].map(v => ({ v, s:1 })), ...(x.items || []).map(y => [y.g || "", y.t, y.qty || "", y.prov || "", +y.monto || "", y.resp || "", y.st || "Pendiente", { v:y.note || "", s:2 }]), ...(admEvTotal(x) ? [[], ["", "Total", "", "", admEvTotal(x)]] : []), [], ["Coordinar con", admEvAreaSi(x).join(", ") || (admEvAreaNo(x).length ? "No hace falta" : "Sin elegir")], ["Control final", x.ctrl ? (x.ctrl.st === "ok" ? "Se hizo" : "No se hizo") : "Pendiente", x.ctrl?.by || "", x.ctrl?.at ? admDmy(String(x.ctrl.at).slice(0, 10)) : "", "", "", "", x.ctrl?.nota || ""]], freeze:4 }]), `Evento_${admFileName(x.name).slice(0, 50)}.xlsx`); return; }
   if (!admEdit()) return;
   if (t.closest("[data-admevnew]")){ admUI.evForm = { mode:"new", e:{} }; render(); window.scrollTo(0, 0); return; }
   const eed = t.closest("[data-admevedit]"); if (eed){ const x = admEvById(eed.dataset.admevedit); if (x){ admUI.evForm = { mode:"edit", e:{ ...x } }; render(); } return; }
@@ -21325,16 +21425,17 @@ document.addEventListener("submit", e => {
   if (fm.id === "admEvForm"){ e.preventDefault(); if (!admEdit()) return;
     const v = n => String(fm.elements[n]?.value || "").trim(), f = admUI.evForm; if (!v("name")){ toast("Escribí el nombre del evento."); return; }
     const data = { name:v("name"), date:v("date"), time:v("time"), place:v("place"), notes:v("notes"), tipo:v("tipo") }; if (!data.tipo) delete data.tipo;
+    if (f.e.areas && Object.keys(f.e.areas).length) data.areas = { ...f.e.areas }; // v478
     if (f.mode === "new"){ admEvRead(); const src = v("from") && admEvById(v("from")), pk = f.pk || { sel:{}, qty:{}, extra:[] }, mine = admPickItems(pk), have = new Set(mine.map(y => y.t));
       const copied = src ? (src.items || []).filter(y => !have.has(y.t)).map(y => ({ id:admItId(), g:y.g, t:y.t, ...(y.qty ? { qty:y.qty } : {}), ...(y.prov ? { prov:y.prov } : {}), ...(y.resp ? { resp:y.resp } : {}), ...(y.note ? { note:y.note } : {}), st:"Pendiente" })) : [];
-      if (!mine.length && !copied.length){ toast("Marcá Sí en al menos una cosa que haga falta (o sumá la lista de otro evento)."); return; }
+      if (!mine.length && !copied.length && !admEvAreaSi(data).length){ toast("Marcá Sí en al menos una cosa que haga falta (o sumá la lista de otro evento)."); return; }
       const no = Object.entries(pk.sel).filter(([, val]) => val === false).map(([k]) => ADM_EV_ITEM[k]?.t).filter(Boolean);
       const fromSol = f.from === "solped", x = { id:"ev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), ...data, st:"Propuesta", by:viewer.name, at:new Date().toISOString(), items:[...mine, ...copied], ...(no.length ? { no } : {}), ...(fromSol ? { src:"solped" } : {}) };
-      ADM_EVENTS.push(x); if (!fromSol) admUI.ev = x.id; admUI.evPick = null;
+      admEvAreaSync(x); ADM_EVENTS.push(x); if (!fromSol) admUI.ev = x.id; admUI.evPick = null;
       const lead = admLeads()[0], told = lead && lead.name !== viewer.name; // v432: le llega a Marlene para que lo tenga en cuenta
       if (told) notify({ to:lead.name, type:"nuevo", admev:x.id, evNew:1, title:x.name, text:`Nuevo evento de ${String(viewer.name).split(" ")[0]}${x.date ? " para el " + dm(x.date) : ""} · ${x.items.length} ${x.items.length === 1 ? "cosa" : "cosas"} para tener en cuenta` });
       toast(`Evento creado: “${x.name}” con ${x.items.length} ${x.items.length === 1 ? "cosa" : "cosas"}.${told ? ` Le avisamos a ${admFirst(lead)}.` : ""} Queda para aprobar${admEvApprover() ? (fromSol ? ": lo aprobás en Administración de Marketing → Eventos." : ": tocá “Aprobar el evento” para avisarle a Diamela.") : "."}`); }
-    else { const x = admEvById(f.e.id); if (x) Object.assign(x, data); toast("Guardado."); }
+    else { const x = admEvById(f.e.id); if (x){ Object.assign(x, data); if (!data.areas) delete x.areas; admEvAreaSync(x); } toast("Guardado."); }
     admUI.evForm = null; render(); window.RMH?.flushNow?.(); return; }
   if (fm.matches?.("[data-admitform]")){ e.preventDefault(); if (!admEdit()) return; const x = admEvById(admUI.ev), y = x && (x.items || []).find(z => z.id === fm.dataset.admitform); if (!y) return;
     ["t", "qty", "prov", "resp", "g", "note"].forEach(k => { const val = String(fm.elements[k]?.value || "").trim(); if (val) y[k] = val; else if (k !== "t") delete y[k]; });
@@ -24879,7 +24980,7 @@ function stickBottom(cm){
   if (window.ResizeObserver && !cm._ro){ cm._ro = new ResizeObserver(() => { if (cm.dataset.pin) cm.scrollTop = cm.scrollHeight; }); cm._ro.observe(cm); cm.querySelectorAll("img, .cmsg:last-child").forEach(x => cm._ro.observe(x)); }
 }
 function render(){
-  stampPubDone(); pcSync(); pubBrandFix(); nameFix(); admSeed(); admDesignWatch(); // v401: las fichas y el chat de Administración (una vez) · v405: aviso cuando se aprueba el diseño de un pedido del Tablero
+  stampPubDone(); pcSync(); pubBrandFix(); nameFix(); admSeed(); admDesignWatch(); pcAdmSync(); // v401: las fichas y el chat de Administración (una vez) · v405: aviso cuando se aprueba el diseño de un pedido del Tablero
   { const gb = document.getElementById("gsBtn"); if (gb) gb.hidden = !gsCan(); if (gsUI.open && !gsCan()) gsClose(); } // v313: la lupa de pedidos
   if (page !== render.planPage){ if (render.planForced) brandFilter = "Todas"; render.planForced = false; render.planPage = page;
     if (render.planBrandNext && ["calcm","plan"].includes(page)){ brandFilter = render.planBrandNext; render.planForced = true; } // v265: desde el Panel de CM, con la marca del Panel
