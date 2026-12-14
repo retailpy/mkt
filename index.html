@@ -17869,11 +17869,11 @@ function pcSync(){
   if (!viewer || !["Admin total", "CM"].includes(viewer.role) || window.RMH?.previewing || !PEDIDOS_COM.length) return;
   PEDIDOS_COM.forEach(p => { if (!p.job) return; const j = jobById(p.job); if (!j) return;
     const t = pcTeamOf(j); if ((p.team?.dg || "") !== t.dg || (p.team?.cm || "") !== t.cm) p.team = t;
-    if (!pcFinal(p) && jobPubsOf(j).some(x => ["Programado", "Publicado", "Pautado"].includes(x.status))) pcSetSt(p, "Finalizado");
+    if (!pcFinal(p) && !p.reAb && jobPubsOf(j).some(x => ["Programado", "Publicado", "Pautado"].includes(x.status))) pcSetSt(p, "Finalizado");
     if (pcFinalWait(p) && p.finalAsk !== (j.approved || TODAY)){ p.finalAsk = j.approved || TODAY; const to = pcByName(p); // v412: le toca la aprobación final a quien lo pidió
       if (to && to !== viewer.name){ notify({ to, type:"nota", job:j.id, ped:p.id, fin:"ask", who:viewer.name, head:"🎨 Tu diseño está listo para aprobar", title:p.title, text:`${pcCoordN()} ya aprobó el diseño de ${pcFirst(j.owner)}: miralo y aprobalo, o pedí cambios` });
         if (viewer.role === "Admin total") setTimeout(() => toast(`Le llegó a ${pcFirst(to)} (quien lo pidió) para la aprobación final: recién ahí se imprime o se publica.`), 2600); } }
-    const a = p.adm && admById(p.adm); if (!pcFinal(p) && pcEq(p) && a && !jobPubsOf(j).length && (!pcNeedsFinal(p) || p.finalOk) && admStepDone(a, "ent")) pcSetSt(p, "Finalizado"); }); // v412
+    const a = p.adm && admById(p.adm); if (!pcFinal(p) && !p.reAb && pcEq(p) && a && !jobPubsOf(j).length && (!pcNeedsFinal(p) || p.finalOk) && admStepDone(a, "ent")) pcSetSt(p, "Finalizado"); }); // v412
 }
 function pcTeam(p){
   const j = p.job && jobById(p.job), t = j ? pcTeamOf(j) : p.team || { dg:"", cm:"" }, cont = (j ? j.area : p.area) === "Contenidos", com = isComercial();
@@ -18241,10 +18241,11 @@ document.addEventListener("click", async e => {
   const jb = t.closest("[data-pcjob]"); if (jb){ goAlert("job:" + jb.dataset.pcjob); return; }
   const sb = t.closest("[data-pcst]"); if (sb){ const p = pcById(pcUI.open); if (!p || viewer.role !== "Admin total" || window.RMH?.previewing) return;
     let st = sb.dataset.pcst; const note = (document.getElementById("pcStNote")?.value || "").trim();
-    if (st === "reabrir") st = p.job && jobById(p.job) ? "En curso" : "Aprobado";
+    const reAb = st === "reabrir"; if (reAb) st = (p.job && jobById(p.job)) || (p.adm && admById(p.adm)) ? "En curso" : "Aprobado"; // v482: + el trabajo del Tablero
     if (st === "No ejecutable" && !note) { document.getElementById("pcStNote")?.focus(); return toast("Escribí el motivo de por qué no es viable comunicarlo en redes."); }
     if (st === "Con modificaciones" && !note) { document.getElementById("pcStNote")?.focus(); return toast("Escribí qué modificaciones se hacen al pedido."); }
     if (["No ejecutable", "Finalizado"].includes(st) && !confirmTap(sb, "pcst:" + p.id + st, st === "Finalizado" ? "¿Finalizado? Tocá de nuevo" : "¿No ejecutable? Tocá de nuevo")) return;
+    if (reAb) p.reAb = new Date().toISOString(); else if (PC_FINAL.includes(st)) delete p.reAb; // v482: lo reabierto a mano no se finaliza solo
     pcSetSt(p, st, note); render(); window.RMH?.flushNow?.(); toast(`Listo: el pedido quedó ${st}. Le avisamos a ${firstName(p.byName || "Comercial")}.`); return; }
   const fd = t.closest("[data-pcfdl]"); if (fd){ const [id, i] = fd.dataset.pcfdl.split("|"), p = pcUI.form?.p?.id === id ? pcUI.form.p : pcById(id), f = p?.files?.[+i]; if (!f) return;
     const w = window.open("", "_blank"); const u = window.RMH?.fileUrl ? await RMH.fileUrl(f.p) : null; if (u && w) w.location = u; else { w?.close(); toast("No se pudo abrir el archivo."); } return; }
@@ -20809,7 +20810,8 @@ const admEdit = area => !!viewer && !window.RMH?.previewing && !admOff() && (["A
 const admAreaWho = area => { const t = admTeam(), l = t.filter(pp => admBoss(pp) || (ADM_AREA[area] || []).includes(pp.admFunc)),
     n = admFlowFirst([...l, ...PEOPLE.filter(pp => pp.active !== false && pp.role === "Admin")]);
   return n.length > 1 ? n.slice(0, -1).join(", ") + " y " + n[n.length - 1] : n[0] || "Administración y los Admin"; };
-const admRo = area => `<div class="ro">${icon("eye")} Solo para ver: ${area && ADM_AREA[area] ? `${esc(ADM_AREA_N[area])} lo cargan y lo cambian ${esc(admAreaWho(area))}.` : "lo cargan y lo cambian Administración y los Admin."}</div>`;
+const admRo = area => window.RMH?.previewing ? `<div class="ro">${icon("eye")} Estás en vista previa («ver como»): se ve como lo ve esa persona, pero no se guarda ningún cambio. Para cambiar un estado o un dato, entrá con tu propio usuario.</div>` // v482
+  : `<div class="ro">${icon("eye")} Solo para ver: ${area && ADM_AREA[area] ? `${esc(ADM_AREA_N[area])} lo cargan y lo cambian ${esc(admAreaWho(area))}.` : "lo cargan y lo cambian Administración y los Admin."}</div>`;
 const admTeam = () => PEOPLE.filter(pp => pp.active !== false && pp.role === "Administración");
 // Quién recibe los pedidos nuevos: la líder (admLead en su ficha); si nadie está marcado, todo el equipo del área.
 const admLeads = () => { const t = admTeam(), l = t.filter(pp => pp.admLead); return l.length ? l : t; };
@@ -21014,7 +21016,7 @@ function admDsg(j){
 }
 // Cuando se aprueba el diseño de un pedido que está en el Tablero, le llega el aviso a quien lo tiene (o a la líder).
 function admDesignWatch(){
-  if (!viewer || !admEdit() || !window.RMH?.me) return; let ch = false;
+  if (!viewer || !admEdit() || admWatch() || !window.RMH?.me) return; let ch = false; // v482: no en la app de Fede (no le llegan ni manda avisos del área)
   ADM_JOBS.forEach(j => { const p0 = j.ped && pcById(j.ped); // v460: el envío al proveedor y el proveedor confirmado, entre el Tablero y el pedido
     if (p0){ if (j.prov && p0.admProv !== j.prov){ p0.admProv = j.prov; ch = true; }
       if (p0.provSent && !j.fSolProv){ j.fSolProv = p0.provSent.d || TODAY; if (!j.st || j.st === "En gestión") j.st = "En producción"; admLog(j, `${pcFirst(p0.provSent.by) || p0.provSent.by} mandó el material a ${p0.provSent.prov || j.prov || "el proveedor"}`); admFactAviso(j); ch = true; }
@@ -21027,8 +21029,8 @@ function admDesignWatch(){
 // v478 · El pedido sin Diseño gráfico lo mueve Administración: pasa a En curso cuando está en el Tablero de trabajos y a Finalizado
 // cuando está en los locales (o el trabajo se cerró). Lo hace la app de quien edita en Administración (Marlene y su equipo, los Admin; v480: Fede, no).
 function pcAdmSync(){
-  if (!viewer || !admEdit() || !window.RMH?.me) return; let ch = false;
-  PEDIDOS_COM.forEach(p => { if (!pcNoDsg(p) || p.job || !p.adm || p.demo || pcFinal(p)) return; const a = admById(p.adm); if (!a || a.st === "Cancelado") return;
+  if (!viewer || !admEdit() || admWatch() || !window.RMH?.me) return; let ch = false; // v482: Fede corrige datos, pero su app no mueve estados sola
+  PEDIDOS_COM.forEach(p => { if (!pcNoDsg(p) || p.job || !p.adm || p.demo || pcFinal(p) || p.reAb) return; // v482: si se volvió a abrir a mano, no se finaliza solo const a = admById(p.adm); if (!a || a.st === "Cancelado") return;
     if (admStepDone(a, "ent") || admClosed(a)){ pcSetSt(p, "Finalizado"); ch = true; }
     else if (["Enviado", "Aprobado"].includes(pcSt(p))){ pcSetSt(p, "En curso"); ch = true; } });
   if (ch) window.RMH?.flushNow?.();
