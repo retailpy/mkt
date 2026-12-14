@@ -1,4 +1,4 @@
--- v482 · Publicidad en medios de Administración de Marketing (TV, radio, prensa, vía pública, digital e influencers): los avisos
+-- v484 · Publicidad en medios de Administración de Marketing (TV, radio, prensa, vía pública, digital e influencers): los avisos
 -- van en s:ADM_MEDIOS y, como todo lo del área, los leen y los guardan solo Admin total (no Admin digital: Alyssa), Admin y
 -- Administración. Lo que cuesta cada aviso va aparte, en s:ADM_MED_PRE, y lo ven solo los que ven los precios de los proveedores
 -- (Marlene, Admin y Admin total; no Admin digital). Se parte de la función que está en la base (la de v477, md5

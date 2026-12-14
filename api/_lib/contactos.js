@@ -1,4 +1,4 @@
-// v482 · Locales de Administración de Marketing: lee un archivo con los datos de contacto de los locales (PDF, foto, o un Excel que
+// v484 · Locales de Administración de Marketing: lee un archivo con los datos de contacto de los locales (PDF, foto, o un Excel que
 // la app ya pasó a texto en el navegador) con Claude y devuelve una fila por local, unida al local de la app que corresponde.
 // La app muestra la vista previa y, cuando la persona confirma, carga encargado, teléfono, correo y horario en cada local.
 // No es una función aparte (el plan de Vercel admite 12): la atiende /api/agente con action:"contactos".
