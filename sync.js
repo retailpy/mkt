@@ -97,6 +97,8 @@ const RMH = (() => {
     ADM_PROV:[() => ADM_PROV, v => { ADM_PROV = Array.isArray(v) ? v : []; }], // v472: Proveedores de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
     ADM_PROV_PRE:[() => ADM_PROV_PRE, v => { ADM_PROV_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v474: los precios de los proveedores (asientos de SAP con monto): solo Marlene, Admin y Admin total
     ADM_LOC:[() => ADM_LOC, v => { ADM_LOC = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v477: lo que se completa de cada local (ciudad, encargado, teléfono…): solo Admin total, Admin y Administración
+    ADM_MEDIOS:[() => ADM_MEDIOS, v => { ADM_MEDIOS = Array.isArray(v) ? v : []; }], // v486: Publicidad en medios (TV, radio, prensa, vía pública, influencers): como todo lo del área
+    ADM_MED_PRE:[() => ADM_MED_PRE, v => { ADM_MED_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v486: el costo de cada aviso: solo Marlene, Admin y Admin total
     ADM_FACT:[() => ADM_FACT, v => { ADM_FACT = Array.isArray(v) ? v : []; }], // v460: Facturas del mes de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
     ADM_FOTOS:[() => ADM_FOTOS, v => { ADM_FOTOS = Array.isArray(v) ? v : []; }], // v405: Fotos en los locales (lo mismo) // v242: pedidos de activaciones de Comercial (los compradores)
     CAMP_FOLDERS:[() => CAMP_FOLDERS, v => { CAMP_FOLDERS = Array.isArray(v) ? v : CF_DEF.map(c => ({ ...c, brands:[...c.brands] })); }], // v344: campañas (carpetas de la Planificación)
@@ -128,12 +130,13 @@ const RMH = (() => {
   const ADM_ONLY = new Set(["s:AGENTS", "s:AGENT_CHAT", "s:CRONOGRAMA", "s:RESUMEN_EJEC"]); // v400: + el Resumen ejecutivo // solo Admin total y Admin (también en la base) · v394: s:APP_VIDEO lo lee todo el equipo
   const isAdm = () => ["Admin total", "Admin"].includes(member?.role);
   // v401: Administración de Marketing: solo la bajan y la guardan Admin total, Admin y el rol Administración (también en la base).
-  const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC"]); // v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
+  const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC", "s:ADM_MEDIOS"]); // v486: + la publicidad en medios · v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
   // v475: Alyssa es «Admin digital»: Admin total en todo lo demás, pero no baja ni guarda nada de Administración de Marketing.
   const ADM_DIGITAL = new Set(["alyssa"]), isDigital = () => member?.role === "Admin total" && ADM_DIGITAL.has(me);
   const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role) && !isDigital();
   // v474: los precios de los proveedores los bajan y los guardan solo Admin total, Admin y Marlene (también en la base).
-  const PRICE_ONLY = new Set(["s:ADM_PROV_PRE"]), isPrice = () => (isAdm() && !isDigital()) || (member?.role === "Administración" && me === "marlene");
+  const PRICE_ONLY = new Set(["s:ADM_PROV_PRE", "s:ADM_MED_PRE"]), // v486: + el costo de los avisos en medios
+    isPrice = () => (isAdm() && !isDigital()) || (member?.role === "Administración" && me === "marlene");
   // v476: la pauta de Meta Ads (campañas, anuncios, las pautas del mes, el plan y el presupuesto) la bajan y la guardan solo
   // Admin total (Fede y Alyssa, Admin digital) y Admin (también en la base).
   const PAUTA_ONLY = new Set(["s:CAMPAIGNS", "s:META_ADS", "s:META_CREATIVES", "s:PAUTA_PLAN", "s:PAUTA_LIMITS"]);
