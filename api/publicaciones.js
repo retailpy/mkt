@@ -11,6 +11,7 @@
 //
 // Probar sin guardar:  /api/publicaciones?dry=1&secret=EL_CRON_SECRET
 const { ORDEN, cronOrUser, graph, brandPages, save, readMeta, today, tokenHint } = require("./_lib/meta");
+const { code: igCode } = require("./_lib/influencers"); // v483: el código del link de Instagram (para los links cargados a mano)
 
 const FIELDS = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count";
 const FIRST_MONTH = "2026-08"; // la app arranca en septiembre 2026; agosto se trae una vez para TV Impacto (el mes en curso y los dos anteriores)
@@ -124,7 +125,8 @@ const handler = async (req, res) => {
   if (!process.env.META_TOKEN){ console.error("ERROR: falta la variable META_TOKEN en Vercel"); return res.status(500).json({ ok: false, error: "Falta la variable META_TOKEN en Vercel" }); }
   const dry = req.query.dry === "1" && who === "cron";
   try {
-    const [{ byBrand }, old] = await Promise.all([brandPages(), readMeta("s:META_POSTS").catch(() => null)]);
+    const [{ byBrand }, old, influ, iMarks, iPlan] = await Promise.all([brandPages(), readMeta("s:META_POSTS").catch(() => null),
+      readMeta("s:META_INFLU").catch(() => null), readMeta("s:INFLU_MARKS").catch(() => null), readMeta("s:INFLU_PLAN").catch(() => null)]); // v483: lo de los influencers
     const prevData = old && typeof old === "object" ? old : {};
     const { at, month } = today(), prev = prevOf(month);
     // El de antes del anterior (ej. agosto en octubre) se trae una sola vez, si todavía no está guardado: TV Impacto muestra el mes en
@@ -178,6 +180,28 @@ const handler = async (req, res) => {
       got[b2].posts.push({ ...x, colab: b }); nColab++;
     }
     if (nColab) summary.colaboraciones = nColab;
+    // v483 · Videos y publicaciones de los influencers con una de nuestras marcas (s:META_INFLU: los que la nombran, la etiquetan, se los
+    // mandaron por mensaje o se cargaron a mano en Influencers). En Instagram salen también en la cuenta de la marca (colaboración): acá
+    // van en esa marca con colab: "@usuario" e infl: true, en sus últimas y en su archivo del mes. No van los que en Influencers se marcaron
+    // como “no cuenta”. Meta no da el alcance de publicaciones de otras cuentas: solo me gusta y comentarios (el alcance queda vacío).
+    const skip = new Set((Array.isArray(iMarks) ? iMarks : []).filter(m => m && m.auto && m.skip).map(m => String(m.auto)));
+    const handBrand = new Map((Array.isArray(iMarks) ? iMarks : []).filter(m => m && !m.off && m.link && m.brand).map(m => [igCode(m.link), m.brand]).filter(([k]) => k));
+    // El nombre corto del influencer (de la lista de Influencers): “Tania”; si un acuerdo tiene dos cuentas (“Tito Torres y Stephanie Ríos”), el de cada una.
+    const nick = new Map();
+    (Array.isArray(iPlan) ? iPlan : []).forEach(x => { const ig = (x && Array.isArray(x.ig) ? x.ig : []).map(u => String(u || "").replace(/^@/, "").toLowerCase()), parts = String(x?.name || "").split(/\s+y\s+/);
+      ig.forEach((u, i) => { const n = String((ig.length > 1 && parts.length === ig.length ? parts[i] : parts[0]) || "").trim().split(/\s+/)[0]; if (u && n) nick.set(u, n); }); });
+    let nInfl = 0;
+    for (const m of months) for (const x of Object.values((influ && typeof influ === "object" && influ["m" + m]) || {})){
+      if (!x || !x.id || !x.ts || !x.u || skip.has(String(x.id)) || ym(x.ts) !== m) continue;
+      const brs = Array.isArray(x.br) && x.br.length ? x.br : [handBrand.get(igCode(x.link))].filter(Boolean);
+      for (const b of new Set(brs)){
+        if (!got[b] || got[b].posts.some(y => y.id === x.id)) continue;
+        got[b].posts.push({ id: String(x.id), type: x.type || "Post", cap: String(x.cap || ""), img: x.img || "", link: x.link || null, ts: x.ts,
+          likes: x.likes ?? null, comments: x.comments ?? null, reach: null, saved: null, shares: null, views: null, colab: "@" + x.u, infl: true, ...(nick.get(String(x.u).toLowerCase()) ? { who: nick.get(String(x.u).toLowerCase()) } : {}) });
+        nInfl++;
+      }
+    }
+    if (nInfl) summary.influencers = nInfl;
     for (const [b, g] of Object.entries(got)){
       const posts = [...g.posts].sort((a, c) => String(c.ts).localeCompare(String(a.ts)));
       payload[b] = { handle: g.handle, posts: posts.slice(0, LATEST) };
@@ -191,7 +215,7 @@ const handler = async (req, res) => {
     // Meses ya cerrados (más viejos que el anterior): quedan como estaban, con las imágenes renovadas.
     const archived = Object.keys(prevData).filter(k => k.startsWith("m:") && k.slice(2) >= FIRST_MONTH && !months.includes(k.slice(2)));
     if (archived.length){
-      const ids = [...new Set(archived.flatMap(k => Object.values(prevData[k] || {}).flatMap(list => (list || []).filter(hasImg).map(p => p.id))))]; // v317: solo las que llevan imagen
+      const ids = [...new Set(archived.flatMap(k => Object.values(prevData[k] || {}).flatMap(list => (list || []).filter(p => hasImg(p) && !p.infl).map(p => p.id))))]; // v317: solo las que llevan imagen (v483: las de los influencers no son nuestras: Meta no las da por número)
       const fresh2 = await refreshMedia(ids).catch(() => ({}));
       for (const k of archived){
         payload[k] = Object.fromEntries(Object.entries(prevData[k] || {}).map(([b, list]) => [b, monthPick((list || []).map(p => { const f = fresh2[p.id];
