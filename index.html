@@ -5551,6 +5551,8 @@ html.light .nav-group.pcgrp > .nav-label{color:#92400e;background:linear-gradien
 .afst{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}.afst>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.afst small{color:var(--muted);font-size:12.5px}
 .afmini{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.afmst{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--inner-2)}.afmst svg{width:15px;height:15px;color:var(--cyan);flex:none}.afmst b{font-size:12.5px}.afmst small{color:var(--muted);font-size:11.5px}.afmar{color:var(--faint);display:inline-flex}.afmar svg{width:14px;height:14px}
 @media (max-width:760px){.aflanes{grid-template-columns:1fr;gap:10px}.afsplit::after,.afjoin::before{width:2px;height:10px;border:0;border-radius:0;background:var(--afl)}}
+/* v480 · Admin total solo mira Administración de Marketing */
+.afobs,.admwatch .note{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;line-height:1.45}.admwatch .note{margin:0}.afobs svg,.admwatch .note svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--cyan)}
 /* v478 · Eventos: coordinar con otras áreas y control final */
 .admevarea{border:1px solid var(--line-2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}.admevarea legend{font-weight:700;padding:0 6px;font-size:13.5px}
 .admevarea .admpk b{display:inline-flex;align-items:center;gap:6px}.admevarea .admpk b svg{width:16px;height:16px;color:var(--cyan)}.admevarea .admpk small{display:block;margin-top:2px}
@@ -6496,7 +6498,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v479";
+const APP_VER = "v480";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -20722,7 +20724,10 @@ const isAdmRole = () => viewer?.role === "Administración";
 const ADM_HIDE = ADM_DIGITAL, admOff = () => ADM_HIDE.includes(viewer?.id); // v475: Alyssa es «Admin digital»
 const admSees = () => !!viewer && !admOff() && (isAdmRole() || isAdminAny());
 const admInfCan = () => !!viewer && !admOff() && (isAdminAny() || admIsLead(viewer)); // v468: Informe del mes: la líder (Marlene), Admin y Admin total (no Diamela, Joel ni Vivian)
-const admEdit = () => !!viewer && !window.RMH?.previewing && !admOff() && (isAdmRole() || isAdminAny()); // v405: también los Admin (Patricia completa el proveedor confirmado)
+// v480 · Fede (Admin total) no es parte de Administración de Marketing (pedido de él): ve todo el área, pero no aprueba, no carga
+// ni cambia nada y no le llegan las alertas ni los avisos del área. Cargan y cambian Administración y los Admin (Patricia y Emanuel).
+const admWatch = () => !!viewer && !admOff() && viewer.role === "Admin total";
+const admEdit = () => !!viewer && !window.RMH?.previewing && !admOff() && (isAdmRole() || viewer.role === "Admin"); // v405: también los Admin (Patricia completa el proveedor confirmado) · v480: Admin total, no
 const admTeam = () => PEOPLE.filter(pp => pp.active !== false && pp.role === "Administración");
 // Quién recibe los pedidos nuevos: la líder (admLead en su ficha); si nadie está marcado, todo el equipo del área.
 const admLeads = () => { const t = admTeam(), l = t.filter(pp => pp.admLead); return l.length ? l : t; };
@@ -20796,7 +20801,7 @@ const admEvMine = (e, pp = viewer) => admEvPend(e).filter(x => x.resp && pp && (
 function admAlerts(){
   if (!viewer || admOff()) return []; // v433
   const apr = admEvApprover() ? ADM_EVENTS.filter(e => admEvSt(e) === "Propuesta").map(e => ({ go:"admev:" + e.id, key:`admevap:${e.id}`, ic:"hourglass", sev:"#a855f7", rank:-4, t:`Evento para aprobar: ${e.name}`, m:`${(e.items || []).length} cosas elegidas${e.date ? " · " + dm(e.date) : ""} · al aprobarlo le avisamos a Diamela para los presupuestos` })) : []; // v416
-  if (!(isAdmRole() || viewer.role === "Admin total")) return apr;
+  if (!isAdmRole()) return apr; // v480: Admin total (Fede) no recibe las alertas del área
   const out = [...apr, ...admPcForMe().map(p => ({ go:"com:" + p.id, key:"admpc:" + p.id, ic:"clipboard-list", sev:"#38bdf8", rank:-5, t:`Nueva solicitud de pedido: ${p.title}`, m:`${p.byName || ""} · ${pcBrandTxt(p)}${p.date ? " · para el " + dm(p.date) : ""}${pcNoDsg(p) ? " · sin Diseño gráfico" : ""} · pasalo al Tablero de trabajos` }))];
   ADM_JOBS.filter(j => j.dsgOk && !j.fSolProv && !admClosed(j) && j.st !== "Suspendido" && (j.resp ? j.resp === viewer.name : admIsLead(viewer))).forEach(j => out.push({ go:"adm:" + j.id, key:`admdsg:${j.id}`, ic:"palette", sev:"#22c55e", rank:-4, t:`Diseño aprobado: ${j.title}`, m:`${j.prov ? `Ya se puede enviar a ${j.prov}` : "Falta elegir el proveedor"} · ${j.code || ""}` })); // v405
   const lgC = admByFunc("logistica"); // v478: el control final del evento, a Logística (Joel) desde el día del evento (si no hay, a la líder)
@@ -20805,7 +20810,7 @@ function admAlerts(){
   ADM_EVENTS.forEach(e => { const d = admEvDays(e); if (d === null || d < 0 || d > 7) return;
     const pend = admEvPend(e), mine = admEvMine(e);
     if (mine.length) out.push({ go:"admev:" + e.id, key:`admevm:${e.id}:${TODAY}`, ic:"list-checks", sev:d <= 2 ? "#ef4444" : "#f59e0b", rank:d - 3, t:`Te ${mine.length === 1 ? "toca 1 cosa" : `tocan ${mine.length} cosas`} para “${e.name}”`, m:`${mine.slice(0, 3).map(x => x.t).join(" · ")}${mine.length > 3 ? "…" : ""} · el evento es ${d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`}` });
-    else if (pend.length && (isAdmRole() || viewer.role === "Admin total")) out.push({ go:"admev:" + e.id, key:`admev:${e.id}:${TODAY}`, ic:"calendar-check", sev:d <= 2 ? "#ef4444" : "#f59e0b", rank:d - 2, t:`Evento ${d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`}: ${e.name}`, m:`Faltan ${pend.length} de ${(e.items || []).length} cosas · tocá para ver la lista` });
+    else if (pend.length && isAdmRole()) out.push({ go:"admev:" + e.id, key:`admev:${e.id}:${TODAY}`, ic:"calendar-check", sev:d <= 2 ? "#ef4444" : "#f59e0b", rank:d - 2, t:`Evento ${d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`}: ${e.name}`, m:`Faltan ${pend.length} de ${(e.items || []).length} cosas · tocá para ver la lista` });
   });
   return out;
 }
@@ -20835,7 +20840,8 @@ function pAdmPanel(){
     <p class="note" style="margin:0 0 10px">Le llegaron también a ${esc(pcFirst(pcCoord()?.name) || "Admin total")} (Diseño gráfico), que sigue con el diseño${newPc.some(pcNoDsg) ? " (salvo los «sin Diseño gráfico», que los trabajás solo vos)" : ""}. Vos lo pasás al Tablero y le avisás a quien sigue (por ejemplo, a Diamela para los presupuestos).</p>
     <div class="list">${newPc.map(p => `<div class="row"><span class="aico" style="--c:#38bdf8">${icon("clipboard-list")}</span><div class="grow"><div class="t">${esc(p.title)}</div><div class="m">${esc(p.byName || "")} · ${esc(pcBrandTxt(p))} · ${esc(pcAsk(p))}${p.date ? " · para el " + dm(p.date) : ""}${pcNoDsg(p) ? ` <b class="pcndt">${icon("palette")} sin Diseño gráfico</b>` : ""}</div></div>
       <div class="chips"><button type="button" class="btn sm" data-admpcview="${esc(p.id)}">${icon("eye")} Ver</button>${ed ? `<button type="button" class="btn sm primary" data-admfrom="${esc(p.id)}">${icon("table-2")} Pasar al Tablero</button>` : ""}</div></div>`).join("")}</div></section>` : "";
-  const mineList = `<section class="panel"><h2 class="pmh">${pmIco("list-todo")}Lo que te toca${mine.length ? ` <span class="note">${mine.length}</span>` : ""}</h2>
+  const mineList = admWatch() ? `<section class="panel admwatch"><p class="note">${icon("eye")}<span><b>Solo para ver.</b> Ves todo lo del área, pero no sos parte del proceso: no aprobás ni cargás nada y no te llegan las alertas ni los avisos. Lo trabajan ${esc(admFlowList(admTeam()) || "las personas del área")}; los eventos los aprueba ${esc(admEvAprTxt())}.</span></p></section>` // v480
+    : `<section class="panel"><h2 class="pmh">${pmIco("list-todo")}Lo que te toca${mine.length ? ` <span class="note">${mine.length}</span>` : ""}</h2>
     ${mine.length ? `<div class="list">${mine.map(j => `<div class="row arow ago" data-ago="adm:${j.id}" role="button" tabindex="0"><span class="aico" style="--c:${(ADM_ST[j.st] || { c:"#64748b" }).c}">${icon("table-2")}</span><div class="grow"><div class="t">${esc(j.title)}</div><div class="m">${esc(j.code || "Sin código")} · ${esc(j.by || "")}${j.prov ? " · " + esc(j.prov) : ""} · ${admDoneN(j)} de 5 pasos</div></div>${admStPill(j)}</div>`).join("")}</div>`
       : `<div class="empty">${icon("check")} No tenés trabajos a tu nombre ahora.</div>`}</section>`;
   // El camino de un pedido, en corto (v479: el dibujo completo está en «Cómo trabajamos»).
@@ -20932,7 +20938,7 @@ function admDesignWatch(){
   if (ch) window.RMH?.flushNow?.();
 }
 // v478 · El pedido sin Diseño gráfico lo mueve Administración: pasa a En curso cuando está en el Tablero de trabajos y a Finalizado
-// cuando está en los locales (o el trabajo se cerró). Lo hace la app de quien edita en Administración (Marlene, los Admin, Fede).
+// cuando está en los locales (o el trabajo se cerró). Lo hace la app de quien edita en Administración (Marlene y su equipo, los Admin; v480: Fede, no).
 function pcAdmSync(){
   if (!viewer || !admEdit() || !window.RMH?.me) return; let ch = false;
   PEDIDOS_COM.forEach(p => { if (!pcNoDsg(p) || p.job || !p.adm || p.demo || pcFinal(p)) return; const a = admById(p.adm); if (!a || a.st === "Cancelado") return;
@@ -21014,7 +21020,7 @@ function admFormPage(){
   setTimeout(admHydrate, 0);
   return `<div class="jpage admpage"><div class="jp-top"><button class="btn pback" type="button" data-admclose>${icon("arrow-left")} Volver al tablero</button></div>
   <div class="jp-h"><span class="note">Administración de Marketing · Tablero de trabajos${nu ? "" : ` · N° ${esc(String(j.n || ""))}`}</span><h1 style="margin:4px 0 6px">${nu ? "Nuevo trabajo" : esc(j.title)}</h1>${nu ? "" : `<div class="chips">${admStPill(j)}${admDots(j)}<span class="note">${admDoneN(j)} de 5 pasos</span>${dsg ? `<span class="pcst" style="--c:${dsg.c}">${icon("palette")}${esc(dsg.ok ? "Diseño aprobado" : "Diseño en curso")}</span>` : ""}</div>`}</div>
-  ${ed ? "" : `<div class="ro">👁 Solo para ver: lo cargan y lo cambian Administración, Admin y Admin total.</div>`}
+  ${ed ? "" : `<div class="ro">👁 Solo para ver: lo cargan y lo cambian Administración y los Admin.</div>`}
   ${nextBox}${sendBox}
   <form id="admForm" class="admform" autocomplete="off">
     <section class="panel admtop"><div class="admgrid">
@@ -21025,7 +21031,7 @@ function admFormPage(){
     ${pedBox}
     <datalist id="admProvL">${[...new Set([...ADM_JOBS.map(x => x.prov), ...ADM_JOBS.flatMap(x => (x.pres || []).map(y => y.prov))].filter(Boolean))].sort().map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     ${step(ADM_STEPS[0], `${lab("Trabajo / proyecto *", inp("title", j.title, ` maxlength="160" required placeholder="Ej.: Cenefas Los Imbatibles"`), "admw")}
-      ${lab("Fecha de solicitud", date("at"))}${lab("Solicitado por", inp("by", j.by, ` list="admWhoL" maxlength="80" placeholder="Ej.: Patricia Chapp"`) + `<datalist id="admWhoL">${[...new Set([...PEOPLE.filter(pp => ["Admin", "Admin total", "Administración"].includes(pp.role)).map(pp => pp.name), ...ADM_JOBS.map(x => x.by).filter(Boolean)])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>`)}
+      ${lab("Fecha de solicitud", date("at"))}${lab("Solicitado por", inp("by", j.by, ` list="admWhoL" maxlength="80" placeholder="Ej.: Patricia Chapp"`) + `<datalist id="admWhoL">${[...new Set([...PEOPLE.filter(pp => ["Admin", "Administración"].includes(pp.role)).map(pp => pp.name), ...ADM_JOBS.map(x => x.by).filter(Boolean)])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>`)}
       ${lab("Tipo de proceso", sel("proc", ADM_PROC))}${lab("¿Necesita muestra?", sel("muestra", ["Sí", "No", "Hecho"]))}${lab("Cantidad de locales implicados", num("locs", j.locs))}
       <div class="admw"><span class="admlbl">Marcas y locales (tocá para marcar: ✔ va · ✖ no va · — no aplica)</span><div class="admmarks">${ADM_LOCS.map(([k, t]) => mark("loc", k, t, true)).join("")}</div></div>${admLocSelBox(j, ed)}`)}
     ${step(ADM_STEPS[1], `${presBox}${lab("Compras ByS", sel("compras", ADM_COMPRAS))}${lab("Fecha de compromiso", date("fComp") + (j.fCompTxt ? `<small class="note">En el Excel: “${esc(j.fCompTxt)}”</small>` : ""))}
@@ -21073,10 +21079,10 @@ document.addEventListener("input", e => { const fm = e.target.closest?.("#admFor
   if (["locImp", "locOk"].includes(e.target.name)){ const o = fm.querySelector(".admout"), a = +fm.querySelector('[name="locImp"]').value, b = +fm.querySelector('[name="locOk"]').value || 0; if (o) o.textContent = fm.querySelector('[name="locImp"]').value === "" ? "—" : Math.max(0, a - b); } });
 document.addEventListener("input", e => { if (e.target.id !== "admQ") return; admUI.q = e.target.value; clearTimeout(admUI.qt); admUI.qt = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = document.getElementById("admQ"); if (q){ q.focus(); try { q.setSelectionRange(pos, pos); } catch {} } }, 250); });
 document.addEventListener("input", e => { if (e.target.id !== "admVerQ") return; admUI.verQ = e.target.value; clearTimeout(admUI.vqt); admUI.vqt = setTimeout(() => { admRead(); const pos = e.target.selectionStart; render(); const q = document.getElementById("admVerQ"); if (q){ q.focus(); try { q.setSelectionRange(pos, pos); } catch {} } }, 250); });
-const admDelOk = () => !window.RMH?.previewing && (isAdmRole() || viewer?.role === "Admin total");
+const admDelOk = () => !window.RMH?.previewing && isAdmRole(); // v480: Admin total ya no borra (solo mira)
 // Guarda la hoja abierta. stay: queda abierta (los botones del siguiente paso); si no, vuelve al tablero.
 function admSave(stay, noRead){ // noRead: la hoja ya se leyó y se le aplicaron cambios (botones del siguiente paso): no se vuelve a leer
-  if (!admEdit()){ toast("Solo Administración, Admin y Admin total cargan trabajos."); return null; }
+  if (!admEdit()){ toast("Solo Administración y los Admin cargan trabajos."); return null; }
   const f = admUI.form, j = noRead ? f?.j : admRead(); if (!j) return null;
   if (!j.title){ toast("Escribí el nombre del trabajo."); return null; }
   const was = f.mode === "edit" ? admById(j.id) : null, prevResp = was ? was.resp || "" : null, prevProv = was ? was.prov || "" : ""; // antes de actualizarlo (si no, el aviso a quien le toca no salía)
@@ -21222,7 +21228,7 @@ const admEvWhen = e => { const d = admEvDays(e); if (d === null) return "Fecha a
   return `${wd} ${dm(e.date)}${e.time ? ` · ${e.time} h` : ""} · ${d === 0 ? "hoy" : d === 1 ? "mañana" : d > 1 ? `en ${d} días` : d === -1 ? "fue ayer" : `fue hace ${-d} días`}`; };
 const admEvGroups = e => [...new Set((e.items || []).map(x => x.g || "Lo que hace falta"))];
 // v416 · Al crear un evento: el tipo (Día de la Madre, Cocina en vivo, lanzamiento…) y el catálogo de lo que suele hacer falta,
-// con Sí / No en cada cosa (los sugeridos del tipo, arriba). Queda “Para aprobar”; cuando Admin total o un Admin lo aprueba,
+// con Sí / No en cada cosa (los sugeridos del tipo, arriba). Queda “Para aprobar”; cuando un Admin lo aprueba (v480: Admin total, no),
 // le llega el aviso a Vivian (y a la líder) para pedir los presupuestos de lo que va. Cada cosa puede llevar su presupuesto (Gs.).
 const ADM_EV_CAT = [
   ["Lugar y montaje", [["sala", "Alquiler de sala o espacio"], ["mesas", "Mesas y sillas"], ["carpa", "Carpa o toldo"], ["escenario", "Escenario o tarima"], ["decoracion", "Ambientación y decoración"], ["globos", "Globos"], ["mantel", "Mantelería"], ["generador", "Generador eléctrico"]]],
@@ -21250,7 +21256,8 @@ const admEvSug = tipo => (ADM_EV_TIPOS.find(x => x[0] === tipo) || [null, []])[1
 const ADM_EV_EST = { "Propuesta":{ c:"#a855f7", ic:"hourglass", t:"Para aprobar" }, "Aprobado":{ c:"#22c55e", ic:"badge-check", t:"Aprobado" }, "Cancelado":{ c:"#ef4444", ic:"ban", t:"No se hace" } };
 const admEvSt = e => ADM_EV_EST[e?.st] ? e.st : "Aprobado"; // los de antes (sin estado) ya estaban en marcha
 const admEvPill = e => { const S = ADM_EV_EST[admEvSt(e)]; return `<span class="pcst sm" style="--c:${S.c}">${icon(S.ic)}${esc(S.t)}</span>`; };
-const admEvApprover = () => !!viewer && !window.RMH?.previewing && !admOff() && isAdminAny(); // aprueban Admin total y los Admin (gerencia)
+const admEvApprover = () => !!viewer && !window.RMH?.previewing && !admOff() && viewer.role === "Admin"; // aprueban los Admin (gerencia: Patricia y Emanuel) · v480: Admin total, no
+const admEvAprTxt = () => admFlowList(PEOPLE.filter(pp => pp.active !== false && pp.role === "Admin")) || "un Admin";
 const admEvTotal = e => (e.items || []).reduce((a, x) => a + (+x.monto || 0), 0);
 // v478 · Con qué áreas hay que coordinar el evento (la gente operativa, no los proveedores): Sí / No en Logística, Comercial y
 // Operaciones (e.areas = { log, com, ope }). Cada Sí queda en la lista como «Coordinar con …» (x.area), con su estado y quién se ocupa.
@@ -21308,7 +21315,7 @@ function pAdmEv(){
 }
 function admEvPage(e){
   const ed = admEdit(), it = e.items || [], ok = it.filter(x => x.st === "Listo").length, groups = admEvGroups(e), st = admEvSt(e), tot = admEvTotal(e), niv = admNivel(tot), fac = admByFunc("medios") || admByFunc("factura"); // v460: los presupuestos, Diamela
-  const people = [...new Set([...admTeam(), ...PEOPLE.filter(pp => pp.active !== false && ["Admin", "Admin total"].includes(pp.role) && !isDigital(pp))].map(pp => pp.name))];
+  const people = [...new Set([...admTeam(), ...PEOPLE.filter(pp => pp.active !== false && pp.role === "Admin" && !isDigital(pp))].map(pp => pp.name))]; // v480: sin Admin total
   const row = x => { const S = ADM_EV_ST[x.st] || ADM_EV_ST.Pendiente;
     if (admUI.evItem === x.id && ed) return `<li class="admit edit"><form class="admitf" data-admitform="${esc(x.id)}">
       <label class="admw"><span>Qué hace falta</span><input class="base" name="t" value="${esc(x.t)}" maxlength="200" required></label>
@@ -21323,7 +21330,7 @@ function admEvPage(e){
       <div class="grow"><span class="admitt"><b>${esc(x.t)}</b>${x.qty ? `<span class="admqty">${esc(x.qty)}${/^\d+$/.test(x.qty) ? " u." : ""}</span>` : ""}${x.monto ? `<span class="admqty gs">${admGs(x.monto)}</span>` : ""}</span><small>${[x.prov ? `${icon("store")} ${esc(x.prov)}` : "", x.resp ? `${icon("user-round")} ${esc(x.resp)}` : "", x.note ? esc(x.note) : ""].filter(Boolean).join(" · ")}</small></div>
       <span class="pcst sm" style="--c:${S.c}">${esc(x.st || "Pendiente")}</span>${ed ? `<button type="button" class="btn ib sm" data-admitedit="${esc(x.id)}" aria-label="Editar">${icon("pencil")}</button>` : ""}</li>`; };
   const apBox = st === "Propuesta" ? `<section class="panel admnext" style="--c:#a855f7"><span class="admsi">${icon("hourglass")}</span><div class="grow"><small>Para aprobar</small><b>¿Se hace este evento?</b><span>${it.length} ${it.length === 1 ? "cosa elegida" : "cosas elegidas"}${e.no?.length ? ` · ${e.no.length} que no van` : ""}. Al aprobarlo le avisamos a ${fac ? admFirst(fac) : "Administración"} para pedir los presupuestos a los proveedores.</span></div>
-      ${admEvApprover() ? `<div class="chips"><button type="button" class="btn primary" data-admevap="${esc(e.id)}">${icon("badge-check")} Aprobar el evento</button><button type="button" class="btn danger" data-admevno="${esc(e.id)}">${icon("ban")} No se hace</button></div>` : `<span class="note">Lo aprueba Admin total o un Admin.</span>`}</section>`
+      ${admEvApprover() ? `<div class="chips"><button type="button" class="btn primary" data-admevap="${esc(e.id)}">${icon("badge-check")} Aprobar el evento</button><button type="button" class="btn danger" data-admevno="${esc(e.id)}">${icon("ban")} No se hace</button></div>` : `<span class="note">Lo aprueba ${esc(admEvAprTxt())}.</span>`}</section>`
     : st === "Cancelado" ? `<section class="panel admnext" style="--c:#ef4444"><span class="admsi">${icon("ban")}</span><div class="grow"><small>Estado</small><b>No se hace</b><span>${e.apBy ? `Lo decidió ${esc(e.apBy.split(" ")[0])}${e.apAt ? " el " + dm(String(e.apAt).slice(0, 10)) : ""}.` : ""}</span></div>${admEvApprover() ? `<button type="button" class="btn" data-admevre="${esc(e.id)}">${icon("rotate-ccw")} Volver a “Para aprobar”</button>` : ""}</section>`
     : e.apAt ? `<p class="note admevapok">${icon("badge-check")} Aprobado por ${esc(String(e.apBy || "").split(" ")[0])} el ${dm(String(e.apAt).slice(0, 10))}${fac ? ` · se le avisó a ${esc(admFirst(fac))} para los presupuestos` : ""}.</p>` : "";
   const aSi = admEvAreaSi(e), aNo = admEvAreaNo(e), lg = admByFunc("logistica"), lgN = lg ? admFirst(lg) : "Logística", C = e.ctrl, dd = admEvDays(e); // v478
@@ -21849,7 +21856,7 @@ const admFlowArrow = (lbl = "") => `<div class="afar" aria-hidden="true"><svg vi
 const admFlowEnd = (ic, t, c) => `<div class="afend" style="--c:${c}">${icon(ic)}<b>${t}</b></div>`;
 function pAdmFlujo(){
   const P = admFlowPpl(), C = admFlowCounts(), F = pp => pp ? pp.name.split(" ")[0] : "", leadN = F(P.lead) || "la líder", medN = F(P.med) || "Compras", lgN = F(P.lg) || "Logística", facN = F(P.fac) || "Facturación", coN = F(P.coord) || "Coordinación de Diseño";
-  const pide = [...P.adm, P.lead], aprueban = [...P.at, ...P.adm];
+  const pide = [...P.adm, P.lead], aprueban = [...P.adm]; // v480: Admin total (Fede) no aprueba
   const tab = (k = "") => ["admtab", "Tablero de trabajos" + k];
   const ped = `<section class="panel afsec" id="afPed"><h2 class="pmh">${pmIco("clipboard-list")}El camino de un pedido de materiales</h2>
     <p class="note afintro">Cartelería, folletos, impresiones, compras: todo lo que se pide en <b>Solicitud de pedidos</b>. Las flechas muestran el orden; lo que está lado a lado pasa <b>al mismo tiempo</b>.</p>
@@ -21901,10 +21908,10 @@ function pAdmFlujo(){
     [P.lg, "Logística y locales", ["Verifica cada local con foto", "Control final de los eventos"]],
     [P.fac, "Facturas y SAP", ["Registra las facturas mientras se imprime", "Entrada al SAP y el pago"]],
     ...P.adm.map(pp => [pp, "Pide y aprueba", ["Carga solicitudes de pedido y eventos", "Revisa los presupuestos y aprueba los eventos"]]),
-    ...P.at.map(pp => [pp, "Aprueba y ve todo", ["Aprueba los eventos", "Ve el área completa"]]),
     [P.coord, "Diseño gráfico", ["Recibe los pedidos que necesitan diseño", "Aprueba el diseño antes de imprimir"]]].filter(([pp]) => pp);
   const team = `<section class="panel afsec" id="afTeam"><h2 class="pmh">${pmIco("users")}Quién es quién</h2>
-    <div class="afteam">${mates.map(([pp, r, l]) => `<div class="afmate${pp.id === viewer?.id ? " afyou" : ""}">${avatarHTML(pp)}<div><b>${esc(pp.name)}${pp.id === viewer?.id ? ` <span class="afme">Vos</span>` : ""}</b><span>${esc(r)}</span><ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>`).join("")}</div></section>`;
+    <div class="afteam">${mates.map(([pp, r, l]) => `<div class="afmate${pp.id === viewer?.id ? " afyou" : ""}">${avatarHTML(pp)}<div><b>${esc(pp.name)}${pp.id === viewer?.id ? ` <span class="afme">Vos</span>` : ""}</b><span>${esc(r)}</span><ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>`).join("")}</div>
+    ${P.at.length ? `<p class="note afobs">${icon("eye")}<span><b>${esc(admFlowFirst(P.at).join(" y "))}</b> (Admin total) ve todo el área, pero no es parte del proceso: no aprueba ni carga nada, y nada queda esperando su aprobación.</span></p>` : ""}</section>`;
   const sts = `<section class="panel afsec"><h2 class="pmh">${pmIco("info")}Qué quiere decir cada estado del Tablero</h2>
     <div class="afst">${[["En gestión", "Se está pidiendo el presupuesto o eligiendo el proveedor"], ["En producción", "El proveedor lo está haciendo"], ["En entrega", "Se está colocando en los locales"], ["Entregado", "Ya está en los locales"], ["Suspendido", "Quedó en pausa"], ["Cancelado", "No se hace"]].map(([s, d]) => `<div><span class="pcst" style="--c:${(ADM_ST[s] || {}).c || "#64748b"}">${icon((ADM_ST[s] || {}).ic || "circle")}${esc(s)}</span><small>${esc(d)}</small></div>`).join("")}</div></section>`;
   return `<div class="head"><div><h1 class="pmh">${pmIco("route")}Cómo trabajamos</h1><p class="sub">El camino de un pedido y de un evento en Administración de Marketing: quién hace cada paso, a quién le llega el aviso y dónde se marca en la app. Los números muestran cuántos hay en cada paso ahora.</p></div></div>
