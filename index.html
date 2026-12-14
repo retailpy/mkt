@@ -4563,7 +4563,7 @@ td svg{width:15px;height:15px;vertical-align:-2px;color:var(--cyan)}
 .rewkr.zero{opacity:.55}.rewkth{padding-top:0;padding-bottom:2px;background:none!important}.rewkth > span{font-size:11.5px;color:var(--muted);font-weight:600;padding-bottom:4px;border-bottom:2px solid var(--c,transparent)}.rewkth > span:first-child{border-bottom-color:transparent}
 .rewkday{display:flex;flex-direction:column;gap:1px}.rewkday b{font-size:13.5px}.rewkday small{font-size:11px;color:var(--muted);white-space:nowrap}
 .rewkb{display:flex;flex-direction:column;gap:1px;min-width:0}.rewki{font-size:12.5px;font-weight:600;line-height:1.3;color:inherit;text-decoration:none;border-radius:6px;padding:1px 4px;margin:0 -4px}.rewki:hover,.rewki:focus-visible{background:var(--racbg);outline:none}
-.rewki em{font-style:normal;font-weight:700;color:#fcd34d;white-space:nowrap}.rewki b{color:var(--racs);font-size:11px}.rewkm,.rewkhs{font-size:11px;color:var(--muted)}.rewk0{font-size:11.5px;color:var(--faint)}
+.rewki{overflow-wrap:anywhere}.rewki em{font-style:normal;font-weight:700;color:#fcd34d}.rewki b{color:var(--racs);font-size:11px}.rewkm,.rewkhs{font-size:11px;color:var(--muted)}.rewk0{font-size:11.5px;color:var(--faint)}
 .retag{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}.retag svg{width:14px;height:14px}.retag.good{background:rgba(74,222,128,.15);color:#86efac}.retag.bad{background:rgba(248,113,113,.16);color:#fca5a5}.retag.mid{background:rgba(250,204,21,.13);color:#fde68a}.retag.neu{background:rgba(148,163,184,.14);color:#cbd5e1}
 .rearea{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}.rearea li{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 46px;gap:10px;align-items:center;font-size:14px}
 .rean{display:flex;gap:7px;align-items:center;line-height:1.3}.rean i{width:9px;height:9px;border-radius:99px;flex:none}.reab{display:flex;height:12px;border-radius:99px;overflow:hidden}.reab i{display:block;height:100%}.rearea b{text-align:right;font-variant-numeric:tabular-nums}
@@ -23453,68 +23453,149 @@ function reKeywords(L, opt = {}){
   out.sort((a, b) => (opt.groups ? b.g.size - a.g.size : 0) || b.c - a.c || b.kind - a.kind);
   return out.map(x => [x.l, opt.groups ? x.g.size : x.c, x.c, x.g.size]);
 }
-// v451 · Producto y promo concretos para la lista de lo que se publicó cada día y el Excel. Todo sale del texto de la
-// publicación: el producto (helados, pavita, árboles navideños…), la marca si la nombra (“helados Monthelado”, “de las marcas
-// Franz y Grande”) y la promo (20 % desc., G. 62.900 el kg, desde G. 69.900, regalo). Si no es un producto, qué es (ofertas
-// quincenales, cocina en vivo, juego para comentar…). Nunca frases del copy.
-const RE_PUB_KB = ["Monthelado", "Sadia", "Santa Helena", "Whiskas", "Temple", "Conaprole", "Franz", "Bianca", "Wow", "Dayo", "Bellagio", "Kzero"];
-const RE_PUB_NOT = new Set(["stock", "superseis", "super", "seis", "delimarket", "express", "supermercados", "supermercado", "hiperseis", "navidad", "navidena", "navidenas", "navideno", "navidenos", "gourmet", "especial", "especiales", "seleccion", "nuevo", "nuevos", "nueva", "nuevas", "gran", "off", "gs", "g", "dulce", "dulces", "variedad", "promo", "promocion", "ofertas", "oferta", "imbatibles", "quincenal", "quincenales"]);
-const RE_PUB_P = [["Bocaditos navideños", /bocaditos?( gourmet)? navide/], ["Canastas navideñas", /\bcanastas?\b/], ["Catálogo de pan dulce", /(catalogo|seleccion) de pan(es)? dulces?/], ["Pan dulce", /\bpan(es)? dulces?\b|panet+on|chocoton/],
-  ["Árboles navideños", /\barbol(es)? navide|\barbol de \d/], ["Menú navideño", /menu navide/], ["Jamonada + queso", /jamonada.*queso|queso.*jamonada/], ["Medialunas", /\bmedialunas?\b/], ["Empanadas", /\bempanadas?\b/],
-  ["Budines", /\bbudin(es)?\b/], ["Tartas", /\btartas?\b/], ["Ñoquis", /\bnoquis?\b/], ["Helados", /\bhelados?\b/], ["Pavita", /\bpavitas?\b|\bpavos?\b/], ["Vinos", /\bvinos?\b/], ["Cervezas", /\bcervezas?\b/], ["Sidras", /\bsidras?\b/],
-  ["Espumantes", /\bespumantes?\b/], ["Fiambres y embutidos", /\bfiambres?\b|\bembutidos?\b/], ["Alimento para gatos", /whiskas|alimento para gatos/], ["Alimento para perros", /alimento para perros/], ["Artículos para mascotas", /\bmascotas?\b/],
-  ["Shampoos y pañales", /shampoo.*\bpanal|\bpanal.*shampoo/], ["Pañales", /\bpanal(es)?\b/], ["Shampoos", /\bshampoos?\b/], ["Cuidado personal e higiene", /cuidado personal|\bhigiene\b/], ["Coleccionables Bellagio", /bellagio/],
-  ["Coleccionables", /coleccionables?/], ["Baby shower", /baby shower/], ["Ofertas especiales de Navidad", /especial de navidad/], ["Ofertas quincenales", /quincenal/], ["Ofertas Imbatibles", /imbatible/], ["Black Friday", /black ?friday/],
-  ["Cyber Day", /cyber ?day|cyberday/], ["Frutas y verduras", /\bfrutas?\b|\bverduras?\b/], ["Carnes", /\bcarnes?\b|carniceria/], ["Pollo", /\bpollos?\b/], ["Lácteos", /\blacteos?\b/], ["Productos de limpieza", /\blimpieza\b/],
-  ["Bebidas", /\bbebidas?\b|\bgaseosas?\b/], ["Ofertas del fin de semana", /fin de semana|\bfinde\b/], ["Nueva página web", /nueva (pagina )?web|renovamos (nuestra )?(pagina )?web/],
-  ["Juego para comentar", /tres en linea|mision completada|adivin|trivia|\bdesafi|\bjuego\b/], ["Sorteo", /\bsorteo|\bconcurso\b|\bganadores?\b/], ["Día de Acción de Gracias", /accion de gracias/],
-  ["Publicación navideña (sin producto)", /navidad|navide/], ["Ofertas varias", /\bofertas?\b|\bpromos?\b|descuento/]];
+// v484 · Qué se ofrece en cada publicación, para la lista “Lo que publicamos” y el Excel (y después cruzar con las ventas).
+// Todo sale del texto de la publicación: el producto (helados, pavita, placa de inducción, recarga de agua…), la marca si la
+// nombra (“helados Monthelado”, “de las marcas Franz y Grande”), la promo (20% desc., G. 62.900 el kg, desde…, regalo, con
+// Itaú) y qué tipo de publicación es (sorteo y su premio, adelanto, juego, vale, combo, cocina en vivo, degustación).
+// Si el texto no nombra nada concreto, dice qué comunica (beneficio con tarjeta, ofertas, Navidad) y que el producto está en la imagen.
+const RE_PUB_KB = ["Monthelado", "Sadia", "Santa Helena", "Whiskas", "Temple", "Conaprole", "Franz", "Bianca", "Wow", "Dayo", "Bellagio", "Kzero", "Bauducco", "McCain", "Heineken", "Putruele", "Nalta", "Ypacaraí", "Preferida", "Pechugón"];
+const RE_PUB_BANKS = ["Itaú", "Mastercard", "Visa", "Ueno", "Sudameris", "Continental", "BNF", "Basa", "Banco Familiar", "GNB", "Atlas", "Visión", "Interfisa", "Bancop", "Cabal", "Panal", "American Express"];
+const RE_PUB_STORE = /^(stock|superseis|super|seis|delimarket|express|supermercados?|hiperseis)$/;
+const RE_PUB_NOT = new Set(["stock", "superseis", "super", "seis", "delimarket", "express", "supermercados", "supermercado", "hiperseis", "navidad", "navidena", "navidenas", "navideno", "navidenos", "gourmet", "especial", "especiales", "seleccion", "nuevo", "nuevos", "nueva", "nuevas", "gran", "off", "gs", "g", "dulce", "dulces", "variedad", "promo", "promocion", "ofertas", "oferta", "imbatibles", "quincenal", "quincenales", "precios", "irresistibles", "extra", "todo", "todos", "te", "tu", "tus", "del", "de", "la", "el", "los", "las"]);
+const RE_PUB_P = [
+  // Navidad
+  ["Bocaditos navideños", /bocaditos?( gourmet)? navide/], ["Canastas navideñas", /canastas?/], ["Cenas de Nochebuena y Fin de Año", /cenas? de (nochebuena|navidad|fin de ano)|nochebuena y fin de ano/],
+  ["Menú navideño", /menu navide/], ["Postres navideños", /postres? navide/], ["Confitería navideña", /confiteria(?=.*navid)|navid.*confiteria/], ["Confitería", /confiteria/],
+  ["Catálogo de pan dulce", /(catalogo|seleccion) de pan(es)? dulces?/], ["Pan dulce", /\bpan(es)? dulces?\b|panet+on[ei]?s?\b|chocoton/], ["Panes de masa madre", /masa madre/],
+  ["Artículos navideños", /articulos? navide|adornos? navide|decoraci(on|ones) navide/], ["Árboles navideños", /\barbol(es)? navide|\barbol de \d/], ["Dulces navideños", /(algo dulce|\bdulces\b)(?=.*navid)/],
+  // comida
+  ["Jamonada + queso", /jamonada.*queso|queso.*jamonada/], ["Medialunas", /\bmedialunas?\b/], ["Empanadas", /\bempanadas?\b/], ["Budines", /\bbudin(es)?\b/], ["Tartas", /\btartas?\b/],
+  ["Pastas frescas", /\bpastas? frescas?/], ["Ñoquis", /\bnoquis?\b/], ["Ravioles", /\bravioles?\b/], ["Milanesas y arrollados de pollo", /milanesas?.{0,60}arrollados?/], ["Milanesas", /\bmilanesas?\b/],
+  ["Hamburguesas", /\bhamburguesas?\b/], ["Filete de salmón", /filetes? de salmon/], ["Salmón", /\bsalmon\b/], ["Pescados", /\bpescados?\b/], ["Helados", /\bhelados?\b/], ["Pavita", /\bpavitas?\b|\bpavos?\b/],
+  ["Jamones, fiambres y embutidos", /\bjamones\b.{0,4}fiambres/], ["Fiambres y embutidos", /\bfiambres?\b/], ["Embutidos", /\bembutidos?\b/], ["Pollo", /\bpollos?\b/], ["Carnes", /\bcarnes?\b|carniceria/],
+  ["Quesos", /\bquesos?\b/], ["Lácteos", /\blacteos?\b/], ["Frutas y verduras", /\bfrutas?\b|\bverduras?\b/],
+  // bebidas
+  ["Espumantes", /espumantes?/], ["Sidras", /\bsidras?\b/], ["Vinos", /\bvinos?\b/], ["Cervezas", /\bcervezas?\b|heineken|\bpilsen\b|brahma|budweiser|stella artois|\bmunich\b/], ["Whisky", /whisk(y|ies)/],
+  ["Coca Cola", /coca ?cola/], ["Gaseosas", /gaseosas?|\bpepsi\b/], ["Recarga de agua pura", /recarga\w* (tu |el |su )?envase|agua pura/], ["Bebidas", /\bbebidas?\b/],
+  // coleccionables (antes que ollas y cuchillos sueltos)
+  ["Coleccionables Bellagio", /bellagio/], ["Coleccionables", /coleccionables?/],
+  // hogar, limpieza, electro y bazar
+  ["Jabón en polvo", /polvo para lavar|jabon en polvo/], ["Detergentes", /detergentes?/], ["Suavizantes", /suavizantes?/], ["Productos de limpieza", /\blimpieza\b/],
+  ["Placa de inducción", /placas? de induccion|\banafes?\b/], ["Freidora de aire", /air ?fryer|freidoras? de aire/], ["Licuadoras", /licuadoras?/], ["Batidoras", /batidoras?/], ["Ventiladores", /ventiladores?/],
+  ["Aires acondicionados", /aires? acondicionados?/], ["Microondas", /microondas/], ["Cafeteras", /cafeteras?/], ["Televisores", /televisor(es)?|smart ?tv/], ["Heladeras", /heladeras?/], ["Electrodomésticos", /electrodomesticos?/],
+  ["Ollas y sartenes", /\bollas?\b|\bsartenes?\b/], ["Cuchillos", /cuchillos?/], ["Vajilla", /vajillas?/],
+  // cuidado personal y mascotas
+  ["Perfumería y cuidado personal", /perfumeria/], ["Shampoos y pañales", /shampoo.*\bpanal|\bpanal.*shampoo/], ["Pañales", /\bpanal(es)?\b/], ["Shampoos", /\bshampoos?\b/], ["Cuidado personal e higiene", /cuidado personal|\bhigiene\b/],
+  ["Alimento para gatos", /whiskas|alimento para gatos/], ["Alimento para perros", /alimento para perros/], ["Artículos para mascotas", /\bmascotas?\b/],
+  // otros
+  ["Kit del peregrino", /peregrin/], ["Productos para emprender", /emprend/], ["Baby shower", /baby shower/], ["Productos de almacén", /\balmacen\b/], ["Ingredientes para receta", /receta clasica|ingredientes para|todo lo que necesitas para preparar/],
+  // ofertas y otras
+  ["Ofertas especiales de Navidad", /especial de navidad/], ["Ofertas quincenales", /quincenal/], ["Ofertas Imbatibles", /imbatible/], ["Black Friday", /black ?friday/], ["Cyber Day", /cyber ?day|cyberday/],
+  ["Ofertas del fin de semana", /fin de semana|\bfinde\b/], ["Nueva página web", /nueva (pagina )?web|renovamos (nuestra )?(pagina )?web/], ["Día de Acción de Gracias", /accion de gracias/]];
+const RE_PUB_OFFER = /^(Ofertas|Black Friday|Cyber Day|Nueva página web|Día de Acción)/;
 const RE_PUB_CATS = [["lácteos", /\blacteos?\b/], ["limpieza", /\blimpieza\b/], ["bebidas", /\bbebidas?\b/], ["carnes", /\bcarnes?\b/], ["frutas y verduras", /\bfrutas?\b|\bverduras?\b/], ["almacén", /\balmacen\b/], ["perfumería", /perfumeria/]];
 const rePubCase = w => w.length > 3 && w === w.toUpperCase() ? w.charAt(0) + w.slice(1).toLowerCase() : w;
-// palabras con mayúscula que siguen al producto (“helados Monthelado”, “Pavita SADIA”, “vinos Santa Helena”)
-const rePubAfter = s => { const m = String(s).replace(/^\p{L}*/u, "").match(/^[\s,]*(?:de (?:la |las )?marcas? )?((?:[A-ZÁÉÍÓÚÑ][\p{L}'’]*)(?: (?:[A-ZÁÉÍÓÚÑ][\p{L}'’]*))?)/u);
-  const W = m ? m[1].split(" ").filter(w => !RE_PUB_NOT.has(rclFold(w))) : []; return W.length ? W.map(rePubCase).join(" ") : ""; };
+const rePubLc = l => /^(Coca Cola|Black Friday|Cyber Day)/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1);
+// palabras con mayúscula que siguen al producto (“helados Monthelado”, “Pavita SADIA”, “hamburguesas congeladas HETERE’I”)
+const RE_PUB_CAP = "(?:[A-ZÁÉÍÓÚÑ][\\p{L}'’]*)(?:(?: (?:de|del|la|las|los))* [A-ZÁÉÍÓÚÑ\\d][\\p{L}'’\\d]*)?";
+const rePubAfterM = s => { s = String(s); const lead = s.match(/^\p{L}*/u)[0].length, r = s.slice(lead);
+  const m = r.match(new RegExp("^((?:\\s+(?!(?:de|del|la|las|los|el|en|con|para|y|e|a|por|que|un|una|tu|tus|su|sus|nuestr[oa]s?)\\b)[a-záéíóúñ]+){0,2}?)\\s*(?:de (?:la |las )?marcas? )?(" + RE_PUB_CAP + ")", "u"));
+  let W = m ? m[2].split(" ").filter(w => !/^\d+$/.test(w) && !RE_PUB_STORE.test(rclFold(w))) : []; if (W.every(w => RE_PUB_NOT.has(rclFold(w)))) W = []; return { b:W.length ? W.map(rePubCase).join(" ") : "", end:lead + (m && W.length ? m[0].length : 0) }; };
+const rePubAfter = s => rePubAfterM(s).b;
 const rePubList = (A, n = 3) => !A.length ? "" : A.length === 1 ? A[0] : A.length <= n ? A.slice(0, -1).join(", ") + " y " + A[A.length - 1] : A.slice(0, 2).join(", ") + ` y ${A.length - 2} más`;
-function rePubPromo(t, f){ const a = [];
-  const P = [...t.matchAll(/(hasta |desde )?(?<!\d)(\d{1,2}) ?%/gi)].map(m => ({ v:+m[2], h:!!m[1] && /hasta/i.test(m[1]) })).filter(x => x.v > 0);
+const rePubNum = s => +String(s).replace(/\./g, "");
+function rePubPromo(t){ const a = [], f = rclFold(t);
+  const P = [...t.matchAll(/(hasta |desde )?(?:un |el )?(?<!\d)(\d{1,2}) ?%/gi)].map(m => ({ v:+m[2], h:!!m[1] && /hasta/i.test(m[1]) })).filter(x => x.v > 0);
   if (P.length){ const mx = P.reduce((a, c) => c.v > a.v ? c : a); a.push(`${mx.h || P.length > 1 && P.some(x => x.v !== mx.v) ? "hasta " : ""}${mx.v}% desc.`); }
-  const R = [...t.matchAll(/\b(a tan solo|a solo|por solo|solo|desde|menos de|a|por|precio especial(?: de)?:?) Gs?\.? ?(\d{1,3}(?:\.\d{3})+)(\s*(?:el|por|x) ?(?:kg|kilo)\b\.?|\s*cada una?\b|\s*por persona\b|\s*c\/u\b)?/gi)];
-  if (R.length){ const num = s => +s.replace(/\./g, ""), mn = R.reduce((a, c) => num(c[2]) < num(a[2]) ? c : a), u = String(mn[3] || "").trim().toLowerCase(), pre = mn[1].toLowerCase();
-    const uu = /kg|kilo/.test(u) ? " el kg" : /cada/.test(u) ? " c/u" : /persona/.test(u) ? " por persona" : u === "c/u" ? " c/u" : "";
-    a.push(`${pre === "desde" || new Set(R.map(m => m[2])).size > 1 ? "desde " : pre === "menos de" ? "menos de " : ""}G. ${mn[2]}${uu}`); }
+  // precios: “a G. 26.900”, “desde…”, “por solo…”, “precio especial de…”, “entero: Gs. 137.950 el kg”, “1,5 Lts. | Gs. 2.000” (no “por cada G. 50.000 de compra”, ni el precio regular)
+  const R = [...t.matchAll(/((?<![\p{L}])(?:a tan solo|a solo|por solo|solo|desde menos de|desde|menos de|precio especial(?: de)?:?|a|por)|:|\|) ?Gs?\.? ?(\d{1,3}(?:\.\d{3})*)(\s*(?:el|por|x) ?(?:kg|kilo)\b\.?|\s*cada una?\b|\s*por persona\b|\s*c\/u\b)?/giu)]
+    .filter(m => !/(regular|normal|antes|habitual|anterior)\s*:?\s*$/i.test(t.slice(Math.max(0, m.index - 22), m.index + (m[1] === ":" || m[1] === "|" ? 0 : m[1].length))) && rePubNum(m[2]) >= 100);
+  if (R.length){ const mn = R.reduce((a, c) => rePubNum(c[2]) < rePubNum(a[2]) ? c : a), u = String(mn[3] || "").trim().toLowerCase(), pre = mn[1].toLowerCase();
+    const uu = /kg|kilo/.test(u) ? " el kg" : /cada|c\/u/.test(u) ? " c/u" : /persona/.test(u) ? " por persona" : "";
+    a.push(`${/menos de/.test(pre) ? "menos de " : pre === "desde" || new Set(R.map(m => m[2])).size > 1 ? "desde " : ""}G. ${mn[2]}${uu}`); }
   const xy = t.match(/\b([2-4]) ?x ?([1-3])\b/i); if (xy && +xy[1] > +xy[2]) a.push(`${xy[1]}x${xy[2]}`);
-  const g = t.match(/\blleva(?:te|s|r)?\s+(?:gratis\s+)?(?:un |una |1 )?(?:paquete de |unidad de )?([\p{L} ]{3,32}?)(?=\s+de \d|\s+gratis|\s+de regalo|\s*[.!,🎁]|$)/iu);
-  if (g && /gratis|de regalo/i.test(t)) a.push(`${g[1].split(" ").map(w => RE_PUB_KB.find(b => rclFold(b) === rclFold(w)) || w.toLowerCase()).join(" ")} de regalo`);
-  else if (/\bgratis\b/i.test(t)) a.push("con regalo");
+  const it = "([\\p{L} ]{3,32}?)", g = t.match(new RegExp(`\\b(?:llevate|llevá|llevás|recibí|recibís)\\s+(?:gratis\\s+)?(?:un |una |1 )?(?:paquete de |práctic[oa] )?${it}\\s+(?:gratis|de regalo)\\b`, "iu"))
+    || t.match(new RegExp(`\\b(?:llevate|llevá|llevás|recibí|recibís)\\s+(?:gratis|de regalo)\\s+(?:un |una |1 )?(?:paquete de |práctic[oa] )?${it}(?=\\s+de \\d|\\s*[.!,🎁]|$)`, "iu"));
+  if (g) a.push(`${g[1].split(" ").map(w => RE_PUB_KB.find(b => rclFold(b) === rclFold(w)) || w.toLowerCase()).join(" ")} de regalo`);
+  else if (/\bgratis\b|\bde regalo\b/i.test(t) && !/sorteo|ganador/.test(f)) a.push("con regalo");
+  const bk = RE_PUB_BANKS.find(b => new RegExp("\\b" + rclFold(b) + "\\b").test(f)); if (bk && /tarjeta|pag(a|ando|ar|á)|billetera/.test(f)) a.push("con " + bk);
   return a.join(" · "); }
 function rePubInfo(cap){
-  const t = String(cap || "").replace(/\s+/g, " ").trim(), f = rclFold(t), o = { prod:"", full:"", promo:rePubPromo(t, f), extra:"" };
+  const t = String(cap || "").replace(/\s+/g, " ").replace(/!(?=,)/g, "").trim(), f = rclFold(t), o = { prod:"", full:"", promo:rePubPromo(t), extra:"" }, set = l => { o.prod = o.full = l; return o; };
   const chef = (t.match(/\bchef (?:invitado )?([A-ZÁÉÍÓÚÑ][\p{L}]+(?: [A-ZÁÉÍÓÚÑ][\p{L}]+)?)/u) || [])[1];
+  const KB = RE_PUB_KB.filter(b => new RegExp("\\b" + rclFold(b) + "\\b").test(f));
+  // cocina en vivo / show
   if (/cocina en vivo|show (de )?(cocina|menu|gastronomic)|show gastronomico/.test(f)){
     const live = /cocina en vivo/.test(f), top = /menu navide/.test(f) ? "menu" : /italia/.test(f) ? "ita" : /navidad|navide/.test(f) ? "nav" : "";
-    o.prod = o.full = live ? (top === "menu" ? "Cocina en vivo de menú navideño" : top === "ita" ? "Cocina italiana en vivo" : top === "nav" ? "Cocina navideña en vivo" : "Cocina en vivo")
-      : (top === "menu" ? "Show de menú navideño" : top === "ita" ? "Show de cocina italiana" : top === "nav" ? "Show de cocina navideña" : "Show de cocina");
+    set(live ? (top === "menu" ? "Cocina en vivo de menú navideño" : top === "ita" ? "Cocina italiana en vivo" : top === "nav" ? "Cocina navideña en vivo" : "Cocina en vivo")
+      : (top === "menu" ? "Show de menú navideño" : top === "ita" ? "Show de cocina italiana" : top === "nav" ? "Show de cocina navideña" : "Show de cocina"));
     o.extra = chef ? "chef " + chef : ""; return o; }
-  const r = RE_PUB_P.find(([, re]) => re.test(f));
-  if (!r){ o.prod = o.full = "Publicación sin producto"; return o; }
-  let [lbl, re] = r; const i = f.search(re), mt = f.match(re)[0];
-  if (lbl === "Jamonada + queso"){ const aj = rePubAfter(t.slice(f.indexOf("jamonada") + 8)), aq = rePubAfter(t.slice(f.indexOf("queso") + 5));
-    o.prod = o.full = `Jamonada${aj ? " " + aj : ""} + queso${aq ? " " + aq : ""}`; return o; }
-  if (/^Ofertas|^Black|^Cyber/.test(lbl)){ const c = RE_PUB_CATS.filter(([, x]) => x.test(f)).map(([n]) => n); o.extra = c.length ? rePubList(c, 4) : ""; }
-  if (lbl === "Coleccionables Bellagio" && /sticker/.test(f)) o.extra = "juntá stickers con tus compras";
-  if (lbl.startsWith("Ofertas") || /^(Juego|Sorteo|Nueva|Día de|Publicación|Baby|Black|Cyber|Coleccionables)/.test(lbl)){ o.prod = o.full = lbl; return o; }
+  // sorteo: lo que se sortea, con las palabras del texto
+  if (/\bsorteo|\bparticipa(r|s)? (por|del)\b|\bganadores?\b|\bpodes ganar\b|queremos regalarte|te llenan de premios|\bconcurso\b/.test(f)){
+    const pz = t.match(/\b(?:ganar|participá por|participa por|regalarte|sorteamos|sortear)\s+(?:1 de los \d+ |uno de los \d+ |un |una |1 |los |las |\d+ )?([^.!?,:;🎁🤩✨😍]{3,45})/iu);
+    const p = pz ? pz[1].trim().replace(/\s+(que|para|con)\b.*$/i, "") : "", sp = KB.filter(b => !rclFold(p).includes(rclFold(b)));
+    o.promo = ""; return set(`Sorteo${p ? ": " + p.charAt(0).toLowerCase() + p.slice(1) : ""}${sp.length ? ` (${sp.slice(0, 2).join(", ")})` : ""}`); }
+  // vale de compra con tarjeta
+  const vale = t.match(/\brecib\p{L}* (?:un )?vale de Gs?\.? ?(\d{1,3}(?:\.\d{3})*)/iu);
+  if (vale){ const mn = t.match(/compras? de Gs?\.? ?(\d{1,3}(?:\.\d{3})*) o m[aá]s/i), bk = RE_PUB_BANKS.find(b => new RegExp("\\b" + rclFold(b) + "\\b").test(f));
+    o.promo = [mn ? `comprando desde G. ${mn[1]}` : "", bk ? "con " + bk : ""].filter(Boolean).join(" · "); return set(`Vale de G. ${vale[1]} para la próxima compra`); }
+  // productos que nombra el texto (en el orden de la lista: lo más específico primero)
+  const hits = RE_PUB_P.map(([l, re], k) => { const m = f.match(re); return m ? { l, i:m.index, n:m[0].length, k } : null; }).filter(Boolean);
+  const prodHits = hits.filter(h => !RE_PUB_OFFER.test(h.l));
+  const juego = /tres en linea|mision completada|adivin|trivia|\bdesafio\b|\bjuego\b|te animas a jugar|a jugar con nosotros/.test(f);
+  const teaser = /faltan? (solo )?\d+ dias?|falta (solo )?1 dia|falta1dia|\bse viene|esta por llegar|la espera esta por terminar|muy pronto|quedate atento|estate atento|falta menos/.test(f) && !/la espera termino|llegaron|llego la coleccion/.test(f);
+  if (teaser && !o.promo && !prodHits.some(h => !/^Coleccionables/.test(h.l))){
+    o.promo = ""; return set(`Adelanto: ${/bellagio/.test(f) ? "coleccionables Bellagio" : /colecc/.test(f) ? "nueva colección de coleccionables" : /beneficio/.test(f) ? "mes de beneficios" : "novedad que se viene"}`); }
+  if (/\bcombo\b/.test(f) && prodHits.length){ const L = [...new Set(prodHits.sort((a, c) => a.i - c.i).map(h => h.l))].slice(0, 3); return set("Combo " + L.map(rePubLc).join(" + ")); }
+  const RE_PUB_PRI = /^(Coleccionables|Jamonada|Baby shower|Kit del peregrino|Productos para emprender|Recarga de agua)/, RE_PUB_CAT = /^(Lácteos|Productos de limpieza|Frutas y verduras|Carnes|Bebidas|Productos de almacén)$/;
+  let h0 = prodHits.find(h => RE_PUB_PRI.test(h.l)) || [...prodHits].sort((a, c) => a.i - c.i || a.k - c.k)[0]; const off = hits.find(h => RE_PUB_OFFER.test(h.l));
+  if (!h0 || off && RE_PUB_CAT.test(h0.l) && off.i < h0.i) h0 = off || h0; // “Ofertas Imbatibles: lácteos, limpieza…” es la oferta
+  if (!h0){
+    // “20% de descuento en X”: lo que dice el texto
+    const g = t.match(/\d{1,2} ?%(?: off)?(?: de descuento)? en (?:toda nuestra variedad de |todos? (?:los|las) |nuestr[oa]s |l[oa]s |productos seleccionados de |artículos seleccionados de |productos de |artículos de )?([a-záéíóúñ ]{3,40}?)(?= de las marcas| de marcas| de la marca| con | para | pagando| en | hasta| del | y |[.,!:;]|$)/iu);
+    if (g) return set(g[1].charAt(0).toUpperCase() + g[1].slice(1));
+    const up = x => x.charAt(0).toUpperCase() + x.slice(1), stop = "(?= en | con | para | y |[.,!:;]|\\s\\p{Extended_Pictographic}|$)";
+    const rc = t.match(new RegExp("\\breceta (?:de|del) ([\\p{L} ]{3,30}?)" + stop, "iu")); if (rc) return set("Receta de " + rc[1].toLowerCase()); // “Receta de chipa guasu”
+    const dy = t.match(new RegExp("\\b(d[ií]a (?:del|de la|de los|de las|de) [\\p{L}]+)" + stop, "iu")); if (dy) return set(up(dy[1])); // “Día del ahorro”
+    const od = t.match(new RegExp("\\b(ofertas? (?:de|para) (?!la semana|hoy|todo)[\\p{L}]+(?: [\\p{L}]+)?)" + stop, "iu")); if (od) return set(up(od[1])); // “Ofertas de Navidad”
+    const bk = RE_PUB_BANKS.find(b => new RegExp("\\b" + rclFold(b) + "\\b").test(f));
+    if (juego) return set("Juego para comentar");
+    if (bk){ o.promo = o.promo.replace(/( · )?con [^·]+$/, ""); return set("Beneficio pagando con " + bk); }
+    if (/\bofertas?\b|\bpromos?\b|descuentos?|precios?/.test(f)) return set("Ofertas (los productos están en la imagen)");
+    if (/navidad|navide|fiestas/.test(f)) return set("Navidad (el producto está en la imagen)");
+    return set("Publicación de marca (el producto está en la imagen)"); }
+  let lbl = h0.l; const i = h0.i, mt = f.slice(i, i + h0.n);
+  if (lbl === "Jamonada + queso"){ const aj = rePubAfter(t.slice(f.indexOf("jamonada") + 8)), aq = rePubAfter(t.slice(f.indexOf("queso") + 5)); return set(`Jamonada${aj ? " " + aj : ""} + queso${aq ? " " + aq : ""}`); }
+  if (RE_PUB_OFFER.test(lbl)){ const c = RE_PUB_CATS.filter(([, x]) => x.test(f)).map(([n]) => n); o.extra = c.length ? rePubList(c, 4) : ""; return set(juego ? "Juego: " + rePubLc(lbl) : lbl); }
+  if (lbl === "Kit del peregrino"){ o.extra = /caacupe/.test(f) ? "camino a Caacupé" : ""; return set(/entregamos|les entregamos|regalamos/.test(f) ? "Entrega de kits a peregrinos" : lbl); }
+  if (lbl === "Coleccionables Bellagio"){ const w = f.match(/\b(cuchillos|ollas|sartenes|vasos|copas|platos|tazas|cubiertos|recipientes|fuentes|bowls)\b/); if (w) lbl += ": " + w[1]; if (/sticker/.test(f)) o.extra = "juntá stickers con tus compras"; return set(lbl); }
+  // “placa de inducción con olla Dayo”: lo que viene con el producto
+  const con = prodHits.find(h => h.i === i + mt.length + 5 && f.slice(i + mt.length, h.i) === " con "); if (con) lbl += " con " + t.slice(con.i, con.i + con.n).toLowerCase();
+  const e0 = con ? con.i + con.n : i + mt.length;
   // marcas: las que siguen al producto, las de “marca(s) A, B y C” y las conocidas cerca del producto
-  const B = [], add = b => { b = rePubCase(String(b).trim()); if (b && !RE_PUB_NOT.has(rclFold(b)) && !B.some(x => rclFold(x) === rclFold(b)) && !rclFold(lbl).includes(rclFold(b))) B.push(b); };
-  const af = rePubAfter(t.slice(i + mt.length)); add(RE_PUB_KB.find(b => rclFold(af).startsWith(rclFold(b))) || af); // “Temple Scottish” → Temple
+  const B = [], add = b => { b = rePubCase(String(b).trim()); if (b && !RE_PUB_NOT.has(rclFold(b)) && !B.some(x => rclFold(x).includes(rclFold(b)) || rclFold(b).includes(rclFold(x))) && !rclFold(lbl).includes(rclFold(b)) && !RE_PUB_BANKS.some(k => rclFold(k) === rclFold(b))) B.push(b); };
+  const ow = t.slice(i, i + mt.length), kbw = RE_PUB_KB.find(b => rclFold(b) === mt);
+  let af = rePubAfterM(t.slice(e0)); if (con) add(af.b); else if (kbw) add(rePubCase(ow) + (af.b ? " " + af.b : "")); // “Heineken Silver”, “Whiskas”
+  else { const reG = new RegExp(RE_PUB_P[h0.k][1].source, "g"); for (const m of [...f.matchAll(reG)].slice(0, 3)){ const a = rePubAfterM(t.slice(m.index + m[0].length)); if (a.b){ if (m.index === i) af = a; add(RE_PUB_KB.find(b => rclFold(a.b).startsWith(rclFold(b))) || a.b); break; } } } // “Temple Scottish” → Temple
   for (const m of t.matchAll(/\bmarcas?\b(?: favoritas)?\s*:?\s+/giu)){ const seg = t.slice(m.index + m[0].length).split(/[.!?¡]|\p{Extended_Pictographic}/u)[0];
-    const it = []; for (const s of seg.split(/, | y | e /)){ const w = s.trim().match(/^(?:[A-ZÁÉÍÓÚÑ][\p{L}'’]*)(?: (?:[A-ZÁÉÍÓÚÑ][\p{L}'’]*|D))*/u); if (!w) break; it.push(w[0]); }
+    const it = []; for (const s of seg.split(/, | y | e /)){ const w = s.trim().match(new RegExp("^" + RE_PUB_CAP + "(?: (?:[A-ZÁÉÍÓÚÑ][\\p{L}'’]*|D))*", "u")); if (!w) break; it.push(w[0]); }
     if (it.length){ it.forEach(add); break; } }
-  const win = rclFold(t.slice(Math.max(0, i - 40), i + mt.length + 60)); RE_PUB_KB.forEach(b => { if (new RegExp("\\b" + rclFold(b) + "\\b").test(win)) add(b); });
+  const nxt = Math.min(...prodHits.filter(h => h.i >= e0).map(h => h.i), e0 + 60), win = rclFold(t.slice(Math.max(0, i - 40), nxt)); RE_PUB_KB.forEach(b => { const k = win.search(new RegExp("\\b" + rclFold(b) + "\\b")); if (k < 0) return;
+    const nx = t.slice(Math.max(0, i - 40) + k + b.length).match(/^ ([A-ZÁÉÍÓÚÑ][\p{L}'’]+)/u); add(nx && !RE_PUB_NOT.has(rclFold(nx[1])) ? b + " " + rePubCase(nx[1]) : b); }); // “Heineken Silver”
+  const nb = t.slice(Math.max(0, i - 40), i).match(/\b([A-ZÁÉÍÓÚÑ][\p{L}]+),? (?:el|la|los|las) nuev[oa]s? $/u); if (nb) add(nb[1]); // “Conocé Nalta, el nuevo polvo para lavar”
+  const nuevo = /\b(el|la|los|las) nuev[oa]s? $/.test(f.slice(Math.max(0, i - 14), i));
   const prop = /produccion propia/.test(f) ? " de producción propia" : /marca propia/.test(f) ? (B.length ? " (marca propia)" : " de marca propia") : "", todas = /todas las marcas/.test(f) ? " (todas las marcas)" : "";
-  const deg = /degustacion/.test(f) ? "Degustación de " : "", L = deg ? lbl.charAt(0).toLowerCase() + lbl.slice(1) : lbl;
-  o.prod = deg + L + (B.length ? " " + rePubList(B) : "") + prop + todas; o.full = deg + L + (B.length ? " " + rePubList(B, 99) : "") + prop + todas;
+  // otro producto nombrado a la par (“espumantes Finca Natalina y sidras Bianca”, “Menú navideño, postres navideños…”)
+  let more = "", end = e0 + (af.b ? af.end : 0);
+  const inL = h => rclFold(h.l).split(/[ ,+]+/).some(w => w.length >= 5 && rclFold(lbl).includes(w));
+  for (const h of prodHits.filter(h => h !== h0 && h.i > i).sort((a, c) => a.i - c.i)){ if (h.i < end || inL(h)) continue; const gap = t.slice(end, h.i).replace(/^\p{L}*/u, "");
+    if (!/^\s*(,|y|e|\+)\s*$/u.test(gap)) break; const a2 = rePubAfterM(t.slice(h.i + h.n)); more += (more ? ", " : "") + rePubLc(h.l) + (a2.b && !RE_PUB_NOT.has(rclFold(a2.b)) ? " " + a2.b : ""); end = h.i + h.n + (a2.b ? a2.end : 0); if (more.split(",").length >= 2) break; }
+  const deg = /degustacion/.test(f) ? "Degustación de " : "", L = deg ? rePubLc(lbl) : lbl, tail = prop + todas + (nuevo ? " (nuevo)" : "") + (more ? " y " + more : "");
+  o.prod = (juego ? "Juego: " : "") + deg + L + (B.length ? " " + rePubList(B) : "") + tail; o.full = (juego ? "Juego: " : "") + deg + L + (B.length ? " " + rePubList(B, 99) : "") + tail;
   return o; }
 const rePubProd = cap => rePubInfo(cap).full, rePubDto = cap => rePubInfo(cap).promo;
+// v485 · La promo se corta en renglones entre palabras (no se encima con la columna de al lado), sin separar “G. 200.000” ni “20% desc.”
+const rePromoH = p => esc(p).replace(/G\. /g, "G.&nbsp;").replace(/% desc\./g, "%&nbsp;desc.").replace(/ (el kg|c\/u)\b/g, "&nbsp;$1");
 const reKwNames = C => (C?.list || []).flatMap(x => [x.name, x.u, x.k]).flatMap(t => String(t || "").split(/[^\p{L}]+/u)).filter(t => t.length >= 3);
 const reKwChips = (K, gr) => `<div class="rekws">${K.map(([l, n, c, g]) => `<span title="${gr ? `Lo nombraron ${g} ${g === 1 ? "cadena" : "cadenas"} (${c} ${c === 1 ? "publicación" : "publicaciones"})` : `En ${c} ${c === 1 ? "publicación" : "publicaciones"}`}">${esc(l)} <b>${n}</b></span>`).join("")}</div>`;
 const reKwSay = (K, verb) => K.length ? `${verb} sobre todo de ${K.slice(0, 3).map(k => `<b>${esc(k[0])}</b>`).join(", ").replace(/, (?=[^,]*$)/, " y ")}.` : "";
@@ -23738,7 +23819,7 @@ function pResumen(tv){ // v457: tv = { t, pg } → solo esa página (Resumen o I
     posts.filter(p => p.brand === b && reInWk(p.date, k)).sort((a, c) => String(a.ts || a.date).localeCompare(String(c.ts || c.date)))
       .forEach(p => { const o = rePubInfo(p.cap || p.title), key = o.prod + "|" + o.promo, g = G[key] || (G[key] = { o, n:0, p, L:[] }); g.n++; g.L.push(p); });
     const V = Object.values(G), more = V.slice(wkCap);
-    return `<div class="rewkb">${V.slice(0, wkCap).map(({ o, n, p, L }) => `<a class="rewki"${p.link ? ` href="${esc(p.link)}" target="_blank" rel="noopener"` : ""} data-repop="${RP.push({ o, L }) - 1}" aria-label="${esc(b + ": " + o.full + (o.promo ? " · " + o.promo : "") + (o.extra ? " · " + o.extra : ""))}"><span>${esc(o.prod)}${o.promo ? ` <em>${esc(o.promo)}</em>` : ""}${n > 1 ? ` <b>×${n}</b>` : ""}</span></a>`).join("")}
+    return `<div class="rewkb">${V.slice(0, wkCap).map(({ o, n, p, L }) => `<a class="rewki"${p.link ? ` href="${esc(p.link)}" target="_blank" rel="noopener"` : ""} data-repop="${RP.push({ o, L }) - 1}" aria-label="${esc(b + ": " + o.full + (o.promo ? " · " + o.promo : "") + (o.extra ? " · " + o.extra : ""))}"><span>${esc(o.prod)}${o.promo ? ` <em>${rePromoH(o.promo)}</em>` : ""}${n > 1 ? ` <b>×${n}</b>` : ""}</span></a>`).join("")}
       ${more.length ? `<small class="rewkm" title="${esc(more.map(g => g.o.prod + (g.o.promo ? " " + g.o.promo : "")).join(" · "))}">y ${more.length} más</small>` : ""}${!V.length ? `<small class="rewk0">—</small>` : ""}</div>`; };
   const wkCell = k => { const n = posts.filter(p => reInWk(p.date, k)).length, hs = byB.reduce((m, x) => m + Object.entries(x.SD || {}).filter(([d]) => reInWk(d, k)).reduce((t, [, v]) => t + v.n, 0), 0), lbl = P.kind === "mes" ? `Del ${+k.from.slice(8)} al ${+k.to.slice(8)}` : `${WEEKDAYS[wdOf(k.from)]} ${+k.from.slice(8)}`;
     return `<div class="rewkr${n ? "" : " zero"}"><div class="rewkday"><b>${lbl}</b><small>${n} publ.${hs ? ` · ${hs} hist.` : ""}</small></div>${RE_BRANDS.map(b => wkB(b, k)).join("")}</div>`; };
@@ -23947,7 +24028,7 @@ addEventListener("resize", () => { if (reShowOn()) reFit(); });
 function rePopShow(a){ const g = window.__rePop?.[+a.dataset.repop]; if (!g) return; let d = document.getElementById("repop");
   if (!d){ d = document.createElement("div"); d.id = "repop"; d.className = "repop"; d.setAttribute("role", "tooltip"); document.body.appendChild(d); }
   const k = (v, l) => `<span><b>${isNum(v) ? dots(v) : "—"}</b> ${l}</span>`, L = [...g.L].sort((x, y) => pubScore(y) - pubScore(x));
-  d.innerHTML = `<div class="repoph"><b>${esc(g.o.full)}</b>${g.o.promo ? ` <em>${esc(g.o.promo)}</em>` : ""}${g.o.extra ? ` <small>${esc(g.o.extra)}</small>` : ""}</div>
+  d.innerHTML = `<div class="repoph"><b>${esc(g.o.full)}</b>${g.o.promo ? ` <em>${rePromoH(g.o.promo)}</em>` : ""}${g.o.extra ? ` <small>${esc(g.o.extra)}</small>` : ""}</div>
     ${L.slice(0, 3).map(p => `<div class="repopc">${pubThumb(p, "repopimg")}<div class="repopb"><small><i style="background:${BRANDS[p.brand] || "#94a3b8"}"></i>${esc(p.brand)} · ${esc(p.format)} · ${reDayTxt(p.date)}${p.ts ? " · " + stTime(p.ts) : ""}</small>
       <div class="repopk">${k(p.reach, "alcance")}${k(p.likes || 0, "me gusta")}${k(p.comments || 0, "comentarios")}${k(p.shares || 0, "compartidos")}${k(p.saved || 0, "guardados")}${k(p.inter, "interacciones")}</div>
       <p>${esc(String(p.cap || p.title).replace(/\s+/g, " ").slice(0, 170))}${String(p.cap || "").length > 170 ? "…" : ""}</p></div></div>`).join("")}
