@@ -133,6 +133,8 @@ const RMH = (() => {
   const isAdm = () => ["Admin total", "Admin"].includes(member?.role);
   // v401: Administración de Marketing: solo la bajan y la guardan Admin total, Admin y el rol Administración (también en la base).
   const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC", "s:ADM_MEDIOS"]); // v486: + la publicidad en medios · v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
+  // v490: los Locales los baja todo el equipo (solo para leer; los guardan solo Admin total, Admin y Administración, también en la base).
+  const TEAM_READ = new Set(["s:ADM_LOC"]);
   // v475: Alyssa es «Admin digital»: Admin total en todo lo demás, pero no baja ni guarda nada de Administración de Marketing.
   const ADM_DIGITAL = new Set(["alyssa"]), isDigital = () => member?.role === "Admin total" && ADM_DIGITAL.has(me);
   const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role) && !isDigital();
@@ -155,7 +157,7 @@ const RMH = (() => {
   const base = new Map(); // clave → { v: versión en el servidor, json: lo último que coincidió con el servidor }
 
   function localKeys(){
-    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole())) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k)) && (isPrice() || !PRICE_ONLY.has(k)) && (isAdm() || !PAUTA_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
+    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole())) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k) || (TEAM_READ.has(k) && !["Revisor", "Comercial", "TV"].includes(member?.role))) && (isPrice() || !PRICE_ONLY.has(k)) && (isAdm() || !PAUTA_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
       ...THREADS.filter(t => t.a === me || t.b === me).map(t => "thread:" + t.id),
       ...CHAT_GROUPS.filter(g => chatMember(g, { id:me, role:member?.role })).map(g => "chat:" + g.id)]; // siempre con quien inició sesión
   }

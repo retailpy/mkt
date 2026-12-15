@@ -6609,7 +6609,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v489";
+const APP_VER = "v490";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -8644,7 +8644,7 @@ const canMember = key => ONLY_AT.includes(key) || ONLY_ADMINS.includes(key) ? fa
   : key === "tendg" ? can("paneldg") : key === "tencm" || key === "noticias" ? can("panelcm") : key === "caldg" ? ["pedidos","cartel","web","pantallas"].some(k => can(k)) : key === "calcm" ? can("plan") : key === "gcm" || key === "calact" ? CM_GEST.some(k => can(k))
   : key === "paneldg" ? PANEL_DG_KEYS.some(k => can(k)) : key === "panelcm" ? PANEL_CM_KEYS.some(k => can(k)) : viewer.perms.has(key);
 const GONE_KEYS = ["planmes","copys"]; // v424: Planificación del mes y Generador de copy se sacaron de la app (pedido de Admin total; lo guardado en la base queda)
-const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : key === "adminf" ? admInfCan() /* v468: el Informe de Administración, solo Marlene, Admin y Admin total */ : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
+const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : key === "adminf" ? admInfCan() /* v468: el Informe de Administración, solo Marlene, Admin y Admin total */ : key === "admloc" ? locSees() /* v490: Locales, todo el equipo */ : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
 const myGroups = () => viewer.brands || GROUPS;
 const seesBrand = b => myGroups().includes(groupOf(b));
 const myBrands = () => Object.keys(BRANDS).filter(seesBrand);
@@ -20838,6 +20838,9 @@ const isAdmRole = () => viewer?.role === "Administración";
 // v433 · Alyssa no ve nada de Administración de Marketing (pedido de Admin total): ni el menú, ni las alertas, ni el cuadro en los pedidos.
 const ADM_HIDE = ADM_DIGITAL, admOff = () => ADM_HIDE.includes(viewer?.id); // v475: Alyssa es «Admin digital»
 const admSees = () => !!viewer && !admOff() && (isAdmRole() || isAdminAny());
+// v490 · Locales lo ve todo el equipo (pedido de Fede: «solo esa parte que vean todos»), solo para ver: lo cargan y lo cambian
+// Administración y los Admin, como siempre (admEdit("loc"); también en la base). No el Revisor, Comercial ni las TV.
+const locSees = () => !!viewer && !isTV() && !isRevisor() && !isComercial();
 // v486 · La jefa del área (Marlene: admFunc "lider", «Supervisora administrativa de marketing»): ve y cambia todo lo del área.
 const admBoss = pp => !!pp && pp.role === "Administración" && pp.admFunc === "lider";
 const admInfCan = () => !!viewer && !admOff() && (isAdminAny() || admBoss(viewer)); // v468 · v486: el Informe del mes, solo Marlene, Patricia y Emanuel (Admin) y Fede (Admin total): nadie más
@@ -22364,7 +22367,7 @@ async function admLocAuto(){
   au.done = true; au.n = au.of; window.RMH?.flushNow?.(); draw();
 }
 document.addEventListener("click", e => {
-  if (!viewer || page !== "admloc" || !admSees()) return; const t = e.target;
+  if (!viewer || page !== "admloc" || !locSees()) return; const t = e.target;
   const vw = t.closest("[data-admlview]"); if (vw){ admUI.locView = vw.dataset.admlview === "mapa" ? "mapa" : "lista"; render(); return; }
   const bs = t.closest("[data-admlbase]"); if (bs){ admUI.locBase = bs.dataset.admlbase === "sat" ? "sat" : "mapa"; render(); return; } // v489: mapa o satélite
   if (t.closest("[data-admlauto]") && admEdit("loc")){ admLocAuto(); return; }
@@ -22620,7 +22623,7 @@ function pAdmFlujo(inner){ // v489: inner = dentro del Informe del mes (pestaña
 document.addEventListener("click", e => { const a = e.target.closest?.("[data-afgo]"); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.afgo)?.scrollIntoView({ behavior:"smooth", block:"start" }); });
 function pAdmLoc(){
   const open = admUI.locOpen && admLocById(admUI.locOpen); if (open) return admLocPage(admLocInfo(open));
-  const ed = admEdit("loc"), fl = admUI.locF || "todos", city = admUI.locC || "", q = gsNorm(admUI.locQ || ""), all = admLocAll(), jm = admLocJobs();
+  const ed = admEdit("loc"), ad = admSees(), fl = admUI.locF || "todos", city = admUI.locC || "", q = gsNorm(admUI.locQ || ""), all = admLocAll(), jm = admLocJobs(); // v490: ad = ve los trabajos del área
   const pendOf = x => (jm.get(x.id) || []).filter(j => admLocSt(j, x.id)[2] === "pend").length;
   const cities = new Map(); all.forEach(x => { const c = x.ciudad || ""; cities.set(c, (cities.get(c) || 0) + 1); });
   const cityList = [...cities.entries()].filter(([c]) => c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es")), noCity = cities.get("") || 0;
@@ -22635,19 +22638,19 @@ function pAdmLoc(){
       <td>${esc(x.dir) || `<span class="note">—</span>`}</td>
       <td>${x.ciudad ? `<b class="admlcity">${esc(x.ciudad)}</b>${x.depto && x.depto !== "Asunción (capital)" ? `<small>${esc(x.depto)}</small>` : ""}` : `<span class="note">Para completar</span>`}</td>
       <td class="admlenc">${x.enc || x.tel || x.mail ? `${x.enc ? `<b>${esc(x.enc)}</b>` : ""}${x.tel ? `<small>${esc(x.tel)}</small>` : ""}${x.mail ? `<small>${esc(x.mail)}</small>` : ""}` : `<span class="note">—</span>`}</td>
-      <td class="num admljobs">${js.length ? `<b>${js.length}</b>${pd ? `<small class="admlpend">${pd} por verificar</small>` : ""}` : `<span class="note">—</span>`}</td>
+      ${ad ? `<td class="num admljobs">${js.length ? `<b>${js.length}</b>${pd ? `<small class="admlpend">${pd} por verificar</small>` : ""}` : `<span class="note">—</span>`}</td>` : ""}
       <td class="admlmap"><a class="btn ib sm" href="${esc(admLocMapUrl(x))}" target="_blank" rel="noopener" title="Ver ${esc(x.fmt + " " + x.n)} en el mapa" aria-label="Ver ${esc(x.fmt + " " + x.n)} en el mapa">${icon("map-pin")}</a></td></tr>`; };
   const groups = ADM_LOC_ORD.map(k => [k, list.filter(x => x.k === k).sort((a, b) => a.n.localeCompare(b.n, "es"))]).filter(([, l]) => l.length);
   const chips = [["todos", "Todos", all.length], ...ADM_LOC_ORD.map(k => [k, ADM_LOC_NAME[k], (ADM_LOCALES[k] || []).length])];
-  const head = `<div class="head"><div><h1 class="pmh">${pmIco("map-pin")}Locales</h1><p class="sub">Todos los locales de Superseis, Superseis Express, Stock, Stock Express y Delimarket: la dirección, la ciudad, los contactos, las fotos de la fachada y el mapa. Tocá un local para ver su ficha${ed ? " y completar lo que falta" : ""}, con los trabajos y las fotos de ese local.</p></div>
-    <div class="chips"><button type="button" class="btn" data-admlxls>${icon("download")} Descargar Excel</button><button type="button" class="btn" data-page="admfotos">${icon("store")} Implementación en locales</button></div></div>
+  const head = `<div class="head"><div><h1 class="pmh">${pmIco("map-pin")}Locales</h1><p class="sub">Todos los locales de Superseis, Superseis Express, Stock, Stock Express y Delimarket: la dirección, la ciudad, los contactos, las fotos de la fachada y el mapa. Tocá un local para ver su ficha${ed ? " y completar lo que falta" : ""}${ad ? ", con los trabajos y las fotos de ese local" : ", con sus fotos, sus contactos y cómo llegar"}.</p></div>
+    <div class="chips"><button type="button" class="btn" data-admlxls>${icon("download")} Descargar Excel</button>${can("admfotos") ? `<button type="button" class="btn" data-page="admfotos">${icon("store")} Implementación en locales</button>` : ""}</div></div>
   ${ed ? "" : admRo("loc")}`;
   if (admUI.locImp) return head + admLocImpBox(); // v486: revisando un archivo de contactos
   const vMap = (admUI.locView || "mapa") === "mapa", onMap = admLocPlace(all).length; // v487: Locales abre en el mapa de Paraguay
   const views = `<div class="admlview" role="tablist" aria-label="Cómo ver los locales"><button type="button" role="tab" class="${vMap ? "on" : ""}" aria-selected="${vMap}" data-admlview="mapa">${icon("map")} Mapa <b>${onMap}</b></button><button type="button" role="tab" class="${vMap ? "" : "on"}" aria-selected="${!vMap}" data-admlview="lista">${icon("list")} Lista</button></div>`;
   const kpis = `<div class="grid kpis admkpis">${kpi(all.length, "Locales", ADM_LOC_ORD.map(k => `${(ADM_LOCALES[k] || []).length} ${ADM_LOCS.find(l => l[0] === k)?.[1] || k}`).join(" · "))}
     ${kpi(cityList.length, "Ciudades", `en ${deptos.size} ${deptos.size === 1 ? "departamento" : "departamentos"}${noCity ? ` · ${noCity} sin ciudad cargada` : ""}`)}
-    ${kpi(withEnc, "Con encargado o teléfono", withEnc === all.length ? "todos completos" : `faltan ${all.length - withEnc}`)}${kpi(withFach, "Con foto de la fachada", withFach === all.length ? "todos" : `faltan ${all.length - withFach}`)}${kpi(pendLoc, "Con trabajos por verificar", pendLoc ? "lo enviado a imprimir, sin marcar en el local" : "nada pendiente", pendLoc ? "down" : "")}</div>`;
+    ${kpi(withEnc, "Con encargado o teléfono", withEnc === all.length ? "todos completos" : `faltan ${all.length - withEnc}`)}${kpi(withFach, "Con foto de la fachada", withFach === all.length ? "todos" : `faltan ${all.length - withFach}`)}${ad ? kpi(pendLoc, "Con trabajos por verificar", pendLoc ? "lo enviado a imprimir, sin marcar en el local" : "nada pendiente", pendLoc ? "down" : "") : ""}</div>`;
   const bar = `  <div class="admbar">${views}<div class="chips">${chips.map(([k, l, n]) => `<button type="button" class="chip ${fl === k ? "on" : ""}" data-admlf="${k}">${esc(l)} <b>${n}</b></button>`).join("")}</div>
     <label class="admcostprov"><span class="note">Ciudad</span><select class="base" id="admLocC"><option value="">Todas</option>${cityList.map(([c, n]) => `<option value="${esc(c)}" ${c === city ? "selected" : ""}>${esc(c)} (${n})</option>`).join("")}${noCity ? `<option value="-" ${city === "-" ? "selected" : ""}>Sin ciudad cargada (${noCity})</option>` : ""}</select></label>
     <label class="admq">${icon("search")}<input class="base" type="search" id="admLocQ" value="${esc(admUI.locQ || "")}" placeholder="Buscar local, dirección, ciudad o encargado" aria-label="Buscar locales"></label></div>`;
@@ -22659,8 +22662,8 @@ ${bar}
   return `${head}${admLocDocBox(ed)}
 ${bar}
   ${kpis}
-  ${groups.length ? `<div class="tw admtw admltw"><table><thead><tr><th>Local</th><th>Dirección</th><th>Ciudad</th><th>Encargado</th><th title="Trabajos del Tablero que incluyen el local">Trabajos</th><th aria-label="Mapa"></th></tr></thead>
-    ${groups.map(([k, l]) => `<tbody><tr class="admlgrp"><th colspan="6">${esc(ADM_LOC_NAME[k])} <span class="note">${l.length}${l.length !== (ADM_LOCALES[k] || []).length ? ` de ${(ADM_LOCALES[k] || []).length}` : ""}</span></th></tr>${l.map(row).join("")}</tbody>`).join("")}</table></div>`
+  ${groups.length ? `<div class="tw admtw admltw"><table><thead><tr><th>Local</th><th>Dirección</th><th>Ciudad</th><th>Encargado</th>${ad ? `<th title="Trabajos del Tablero que incluyen el local">Trabajos</th>` : ""}<th aria-label="Mapa"></th></tr></thead>
+    ${groups.map(([k, l]) => `<tbody><tr class="admlgrp"><th colspan="${ad ? 6 : 5}">${esc(ADM_LOC_NAME[k])} <span class="note">${l.length}${l.length !== (ADM_LOCALES[k] || []).length ? ` de ${(ADM_LOCALES[k] || []).length}` : ""}</span></th></tr>${l.map(row).join("")}</tbody>`).join("")}</table></div>`
     : `<div class="panel"><div class="empty">No hay locales con ese filtro.</div></div>`}`;
 }
 function admLocPage(x){
@@ -22702,14 +22705,14 @@ function admLocPage(x){
     ${lf.length ? `<div class="admlfg">${lf.map(f => `<button type="button" class="admlfc" data-admlfv="${esc(f.id)}"><span class="admfimg"><img data-admsrc="${esc(f.t || f.p)}" alt="${f.kind === "fachada" ? "Fachada" : "Adentro"}" loading="lazy"></span><b>${f.kind === "fachada" ? "Fachada" : "Adentro"}</b><small>${admDmy(String(f.at || "").slice(0, 10))} · ${esc(String(f.by || "").split(" ")[0])}</small></button>`).join("")}</div>`
       : `<div class="empty">Todavía no hay fotos de la fachada ni de adentro.${ed ? " Subilas con los botones de abajo." : ""}</div>`}
     ${ed ? `<div class="chips admlfup"><label class="btn primary fup${lfBusy ? " disabled" : ""}">${icon(lfBusy === "fachada" ? "loader-circle" : "camera")} ${lfBusy === "fachada" ? "Subiendo…" : "Subir foto de la fachada"}<input type="file" accept="image/*" multiple hidden data-admlfup="fachada" ${lfBusy ? "disabled" : ""}></label><label class="btn fup${lfBusy ? " disabled" : ""}">${icon(lfBusy === "adentro" ? "loader-circle" : "camera")} ${lfBusy === "adentro" ? "Subiendo…" : "Subir foto de adentro"}<input type="file" accept="image/*" multiple hidden data-admlfup="adentro" ${lfBusy ? "disabled" : ""}></label></div>` : ""}</section>
-  <section class="panel"><h2 class="pmh">${pmIco("table-2")}Trabajos en este local <span class="note">${js.length}${cnt.ok ? ` · ${cnt.ok} se ${cnt.ok === 1 ? "hizo" : "hicieron"}` : ""}${cnt.no ? ` · ${cnt.no} no se ${cnt.no === 1 ? "hizo" : "hicieron"}` : ""}${cnt.pend ? ` · ${cnt.pend} por verificar` : ""}</span></h2>
+  ${admSees() ? `<section class="panel"><h2 class="pmh">${pmIco("table-2")}Trabajos en este local <span class="note">${js.length}${cnt.ok ? ` · ${cnt.ok} se ${cnt.ok === 1 ? "hizo" : "hicieron"}` : ""}${cnt.no ? ` · ${cnt.no} no se ${cnt.no === 1 ? "hizo" : "hicieron"}` : ""}${cnt.pend ? ` · ${cnt.pend} por verificar` : ""}</span></h2>
     ${js.length ? `<div class="tw admtw"><table><thead><tr><th>Código</th><th>Trabajo</th><th>Mes</th><th>En este local</th></tr></thead><tbody>${js.slice(0, 60).map(j => { const s = admLocSt(j, x.id), r = (j.ver || {})[x.id] || {};
       return `<tr data-admopen="${esc(j.id)}" tabindex="0" title="Abrir el trabajo"><td class="num">${esc(j.code || "—")}</td><td><b>${esc(j.title || "Sin título")}</b>${r.nota ? `<small>${esc(r.nota)}</small>` : ""}</td><td>${esc(monthLabel(admMonthOf(j)))}</td>
         <td><span class="admpvig" style="--c:${s[1]}">${esc(s[0])}</span>${r.at && ["ok", "no", "na"].includes(r.st) ? `<small>${dm(String(r.at).slice(0, 10))}${r.by ? " · " + esc(String(r.by).split(" ")[0]) : ""}</small>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`
       : `<div class="empty">Todavía no hay trabajos del Tablero en este local.</div>`}</section>
   <section class="panel"><h2 class="pmh">${pmIco("camera")}Fotos de evidencia de los trabajos <span class="note">${fotos.length}</span></h2>
     ${fotos.length ? `<div class="admthumbs admlfotos">${fotos.slice(0, 36).map(f => `<button type="button" class="admth" data-admfoto="${esc(f.id)}" aria-label="Ver la foto del ${f.date ? dm(f.date) : ""}"><img data-admsrc="${esc(f.t || f.p)}" alt=""></button>`).join("")}</div>${fotos.length > 36 ? `<p class="note" style="margin:8px 0 0">Se ven las 36 más nuevas. Todas, en Implementación en locales.</p>` : ""}`
-      : `<div class="empty">Todavía no hay fotos de evidencia de este local. Se suben desde Implementación en locales o desde cada trabajo.</div>`}</section></div>
+      : `<div class="empty">Todavía no hay fotos de evidencia de este local. Se suben desde Implementación en locales o desde cada trabajo.</div>`}</section>` : ""}</div>
   ${admFotoView()}${admLocFotoView(x)}`;
 }
 function admLocSave(){
@@ -22733,11 +22736,11 @@ function admLocSave(){
   admUI.locDraft = null; render(); window.RMH?.flushNow?.(); toast(`Guardado: ${x.fmt} ${b.n}${e.ciudad ? " · " + e.ciudad : ""}.`);
 }
 function admLocSheets(){
-  const H = a => a.map(v => ({ v, s:1 })), all = admLocAll(), jm = admLocJobs();
+  const H = a => a.map(v => ({ v, s:1 })), all = admLocAll(), ad = admSees(), jm = admLocJobs(), cut = r => ad ? r : r.filter((v, i) => i !== 14 && i !== 15); // v490: sin «Trabajos» ni «Por verificar» para quien no es del área
   const cities = new Map(); all.forEach(x => { const c = x.ciudad || "Sin ciudad cargada", o = cities.get(c) || { d:x.depto || "", n:{} }; o.n[x.k] = (o.n[x.k] || 0) + 1; cities.set(c, o); });
-  return [{ name:"Locales", cols:[18, 30, 26, 52, 22, 20, 20, 24, 16, 30, 40, 26, 40, 14, 10, 12, 60, 26], rows:[[{ v:`Locales de Superseis, Superseis Express, Stock, Stock Express y Delimarket · ${admDmy(TODAY)}`, s:1 }], [],
-      H(["Formato", "Local", "Nombre en el Excel", "Dirección", "Ciudad", "Departamento", "Barrio o zona", "Encargado", "Teléfono", "Correo", "Otros contactos", "Horario", "Notas", "Fotos del local", "Trabajos", "Por verificar", "Mapa", "Coordenadas"]),
-      ...all.map(x => { const js = jm.get(x.id) || []; return [x.fmt, x.n, x.x || "", x.dir, x.ciudad, x.depto, x.barrio, x.enc, x.tel, x.mail, x.otros, x.hor, x.nota, x.fotos.length || "", js.length || "", js.filter(j => admLocSt(j, x.id)[2] === "pend").length || "", admLocMapUrl(x), x.ll ? x.ll.join(", ") + (x.llSrc === "auto" ? " (aprox.)" : x.llSrc === "web" ? " (internet)" : "") : ""]; })] },
+  return [{ name:"Locales", cols:cut([18, 30, 26, 52, 22, 20, 20, 24, 16, 30, 40, 26, 40, 14, 10, 12, 60, 26]), rows:[[{ v:`Locales de Superseis, Superseis Express, Stock, Stock Express y Delimarket · ${admDmy(TODAY)}`, s:1 }], [],
+      H(cut(["Formato", "Local", "Nombre en el Excel", "Dirección", "Ciudad", "Departamento", "Barrio o zona", "Encargado", "Teléfono", "Correo", "Otros contactos", "Horario", "Notas", "Fotos del local", "Trabajos", "Por verificar", "Mapa", "Coordenadas"])),
+      ...all.map(x => { const js = jm.get(x.id) || []; return cut([x.fmt, x.n, x.x || "", x.dir, x.ciudad, x.depto, x.barrio, x.enc, x.tel, x.mail, x.otros, x.hor, x.nota, x.fotos.length || "", js.length || "", js.filter(j => admLocSt(j, x.id)[2] === "pend").length || "", admLocMapUrl(x), x.ll ? x.ll.join(", ") + (x.llSrc === "auto" ? " (aprox.)" : x.llSrc === "web" ? " (internet)" : "") : ""]); })] },
     { name:"Por ciudad", cols:[26, 20, 10, 10, 10, 10, 10, 10], rows:[[{ v:"Locales por ciudad", s:1 }], [], H(["Ciudad", "Departamento", ...ADM_LOC_ORD.map(k => ADM_LOCS.find(l => l[0] === k)?.[1] || k), "Total"]),
       ...[...cities.entries()].sort((a, b) => (a[0] === "Sin ciudad cargada") - (b[0] === "Sin ciudad cargada") || a[0].localeCompare(b[0], "es")).map(([c, o]) => [c, o.d, ...ADM_LOC_ORD.map(k => o.n[k] || ""), Object.values(o.n).reduce((a, n) => a + n, 0)]),
       [], ["Total", "", ...ADM_LOC_ORD.map(k => (ADM_LOCALES[k] || []).length), all.length]] }];
@@ -22894,7 +22897,7 @@ async function admLocDocOpen(id){
   if (u && w) w.location = u; else { w?.close(); toast("No se pudo abrir el documento."); }
 }
 document.addEventListener("click", async e => {
-  if (!viewer || page !== "admloc" || !admSees()) return; const t = e.target;
+  if (!viewer || page !== "admloc" || !locSees()) return; const t = e.target;
   const co = t.closest("[data-admcdopen]"); if (co){ e.preventDefault(); admLocDocOpen(co.dataset.admcdopen); return; }
   if (t.closest("[data-admcdhist]")){ admUI.locDocHist = !admUI.locDocHist; render(); return; }
   const b = admUI.locOpen && admLocById(admUI.locOpen), lv = t.closest("[data-admlfv]"); if (lv && b){ admLocDraftKeep(); admUI.locFoto = lv.dataset.admlfv; render(); return; }
@@ -22924,7 +22927,7 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && admUI.locFoto && page === "admloc"){ admLocDraftKeep(); admUI.locFoto = null; render(); } });
 document.addEventListener("click", async e => {
-  if (!viewer || page !== "admloc" || !admSees()) return; const t = e.target;
+  if (!viewer || page !== "admloc" || !locSees()) return; const t = e.target;
   if (t.closest("a[href]")) return; // el mapa se abre aparte
   const lf = t.closest("[data-admlf]"); if (lf){ admUI.locF = lf.dataset.admlf; render(); return; }
   if (t.closest("[data-admlxls]")){ admDownload(xlsxBlob(admLocSheets()), `Locales_${TODAY}.xlsx`); return; }
@@ -26353,7 +26356,7 @@ function backTo(){
   // v373: con un informe abierto, Volver lleva a las tarjetas del Informe mensual (antes iba a Inicio).
   if (page === "reportes" && reportTab && reportTab !== "analisis" && !isAdmRole()) return { k:"reportes", t:"Informe mensual", rep:true }; // v464: Administración solo tiene el de Redes (Volver no lleva a las tarjetas)
   // v402: dentro de Administración de Marketing (Tablero, Eventos, Informe; y Solicitud de pedidos para el rol Administración), Volver = su Panel de Trabajo.
-  if ((ADM_KEYS.includes(page) && page !== "admpanel") || (page === "solped" && isAdmRole() && !pcUI.form && !pcUI.open)) return { k:"admpanel", t:"Panel de Trabajo Administración" };
+  if ((ADM_KEYS.includes(page) && page !== "admpanel" && can("admpanel")) || (page === "solped" && isAdmRole() && !pcUI.form && !pcUI.open)) return { k:"admpanel", t:"Panel de Trabajo Administración" }; // v490: Locales, para quien no es del área, vuelve a Inicio
   // v486: Influencers también está en el Panel de Administración. v489: y Solicitud de pedidos abierta desde ese Panel (pedido de Fede: «Volver te
   // debe llevar al Panel de Trabajo», antes llevaba a Inicio para quien no es del rol Administración).
   if ((page === "influencers" || page === "solped" && !pcUI.form && !pcUI.open) && navHist[navHist.length - 1] === "admpanel") return { k:"admpanel", t:"Panel de Trabajo Administración", back:true };
