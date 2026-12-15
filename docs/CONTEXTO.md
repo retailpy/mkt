@@ -198,6 +198,10 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v488 · Informe del mes «Para presentar» (15/12/2026):** pedido de Fede: «un informe más elaborado y completo de todas las áreas de Administración de Marketing, más profesional para presentación… un resumen de todo».
+  - El Informe del mes abre en **«Para presentar»** (`admDeck`, `admDeckData`, `ADM_DECK_CSS`): láminas con los colores de la app, una por tema: portada, **resumen** (números grandes y frases con lo más importante), **trabajos del Tablero** (camino, tiempos, últimos meses, tipo de proceso), **campañas** del mes, **en los locales** (mapa de Paraguay en SVG, `admPySvg`, con cómo quedó cada local), **eventos**, **publicidad en medios** (con la inversión del mes), **influencers**, **facturas y pagos** (por categoría y proveedor, SAP), **el equipo** (lo de cada persona) y **para atender y lo que viene** (el mes siguiente). Las láminas sin datos del mes no salen.
+  - Botones: **Pantalla completa** (para mostrar en una reunión), **Descargar PDF** (`admDeckPdf`: las mismas láminas, A4 apaisado) y **Descargar Excel** (el de siempre). «Datos del mes» (el informe anterior) y «Por persona» siguen como pestañas.
+  - Lo ven solo Patricia, Emanuel, Fede y Marlene (`admInfCan`); los montos, solo si `admPreCan` (son esas mismas personas). Prueba t35.
 - **v487 · Administración: menú Panel → Locales → Campañas → Informe, mapa de Paraguay ilustrado, Influencers en el Panel (15/12/2026):** pedidos de Fede.
   - **Menú** (`SECTIONS`): Panel de Trabajo, **Locales**, **Campañas** e Informe del mes (en ese orden; `admloc` y `admcamp` sin `hide`). Lo demás de Administración se abre desde el Panel.
   - **Panel por temas:** el título de cada grupo es una banda destacada **arriba** de sus círculos (`.admpgh`), a todo el ancho; ya no flota en el medio.

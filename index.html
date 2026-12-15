@@ -6582,7 +6582,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v487";
+const APP_VER = "v488";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -23270,6 +23270,166 @@ function admReport(m){
     susp:nuevos.filter(j => j.st === "Suspendido" || j.st === "Cancelado").length, locTot:sum(nuevos, j => j.locs) };
 }
 const admPct = (a, b) => b ? Math.round(a / b * 100) : 0;
+// v488 · Informe para presentar (pedido de Fede: «un informe más elaborado y completo de todas las áreas de Administración de Marketing,
+// más profesional para presentación… un resumen de todo»). Se arma solo con lo cargado en la app: una lámina por tema (portada, resumen,
+// trabajos, campañas, locales con el mapa de Paraguay, eventos, medios, influencers, facturas, equipo y lo que queda para atender).
+// Lo ven solo los que ven el Informe (admInfCan: Marlene, Patricia, Emanuel y Fede). El PDF son las mismas láminas, A4 apaisado.
+const ADM_DK_ST = { ok:["Se hizo", "#22c55e"], pend:["Pendiente", "#f59e0b"], no:["No se hizo", "#ef4444"] };
+function admDeckData(m){
+  const r = admReport(m), inM = d => String(d || "").slice(0, 7) === m, nx = addMonths(m, 1);
+  const camps = new Map();
+  admCampItems().forEach(it => { if (!it.r?.c) return; const x = it.x, on = it.kind === "job" ? admMonthOf(x) === m || admEntM(x, m) : it.kind === "ev" ? inM(x.date) : admMedRuns(x, m); if (!on) return;
+    const c = it.r.c; if (!camps.has(c.id)) camps.set(c.id, { c, job:0, ev:0, med:0, locs:new Set(), ok:new Set() }); const o = camps.get(c.id); o[it.kind]++;
+    if (it.kind === "job") admLocList(x).forEach(l => { o.locs.add(l.id); if (admLocSt(x, l.id)[2] === "ok") o.ok.add(l.id); }); });
+  const campL = [...camps.values()].sort((a, b) => (b.job + b.ev + b.med) - (a.job + a.ev + a.med) || a.c.name.localeCompare(b.c.name, "es"));
+  const meds = ADM_MEDIOS.filter(x => admMedRuns(x, m)), medT = Object.entries(ADM_MED_T).map(([k, t]) => [t, meds.filter(x => (ADM_MED_T[x.tipo] ? x.tipo : "otro") === k)]).filter(([, l]) => l.length);
+  const pre = admPreCan(), medCost = pre ? meds.reduce((a, x) => a + admMedCostM(x, m), 0) : 0;
+  const ifl = can("influencers") ? iflRows(m) : [], iflTot = ifl.reduce((a, x) => a + x.tot, 0), iflUp = ifl.reduce((a, x) => a + x.up, 0);
+  const fact = ADM_FACT.filter(x => x.month === m), factTot = admFactSum(fact), factSap = fact.filter(x => x.sap).length;
+  const provs = Object.entries(fact.reduce((o, x) => { const k = x.prov || "Sin proveedor"; o[k] = (o[k] || 0) + (+x.monto || 0); return o; }, {})).sort((a, b) => b[1] - a[1]);
+  const cats = ADM_FACT_CAT.map(c => [c, fact.filter(x => (x.cat || "Otros") === c)]).filter(([, l]) => l.length).map(([c, l]) => [c, admFactSum(l), l.length]);
+  const locM = new Map(); [...new Set([...r.nuevos, ...r.entregados])].forEach(j => admLocList(j).forEach(l => { const s = admLocSt(j, l.id)[2] || "pend", p = locM.get(l.id);
+    if (!p || s === "ok" || (s === "no" && p.s === "pend")) locM.set(l.id, { x:l, s }); }));
+  const locL = [...locM.values()], locN = k => locL.filter(o => o.s === k).length;
+  const fotos = ADM_FOTOS.filter(f => f.month === m), people = admPeopleReport(m);
+  const next = { jobs:r.abiertos.filter(j => String(j.fComp || "").slice(0, 7) === nx), evs:ADM_EVENTS.filter(e => String(e.date || "").slice(0, 7) === nx && admEvSt(e) !== "Cancelado") };
+  return { m, r, campL, meds, medT, pre, medCost, ifl, iflTot, iflUp, fact, factTot, factSap, provs, cats, locL, locOk:locN("ok"), locPend:locN("pend"), locNo:locN("no"), fotos, people, next };
+}
+// Paraguay en SVG (para la lámina y el PDF, sin depender del mapa en línea): los departamentos y una burbuja por zona.
+function admPySvg(pts){
+  const k = 100, cx = .917, X = lng => (lng + 62.7) * cx * k, Y = lat => (-19.25 - lat) * k, f = v => v.toFixed(1);
+  const ring = r => "M" + r.map(([la, lo]) => f(X(lo)) + "," + f(Y(la))).join("L") + "Z";
+  const R = 30, gs = [];
+  pts.forEach(p => { const x = X(p.pll[1]), y = Y(p.pll[0]), g = gs.find(g => Math.hypot(g.x - x, g.y - y) < R);
+    if (g){ g.l.push(p); const n = g.l.length; g.x = (g.x * (n - 1) + x) / n; g.y = (g.y * (n - 1) + y) / n; } else gs.push({ x, y, l:[p] }); });
+  const bub = g => { const n = g.l.length, rr = n === 1 ? 9 : 13 + Math.min(24, Math.sqrt(n) * 3.6), C = 2 * Math.PI * rr, cs = {};
+    g.l.forEach(p => { cs[p.c] = (cs[p.c] || 0) + 1; }); let off = 0;
+    const segs = Object.entries(cs).map(([c, k2]) => { const len = k2 / n * C, s = `<circle cx="${f(g.x)}" cy="${f(g.y)}" r="${f(rr)}" fill="none" stroke="${c}" stroke-width="${n === 1 ? 5 : 6}" stroke-dasharray="${f(len)} ${f(C)}" stroke-dashoffset="${f(-off)}" transform="rotate(-90 ${f(g.x)} ${f(g.y)})"/>`; off += len; return s; }).join("");
+    return `<g><circle cx="${f(g.x)}" cy="${f(g.y)}" r="${f(rr + 3)}" fill="#060b15" opacity=".75"/><circle cx="${f(g.x)}" cy="${f(g.y)}" r="${f(rr)}" fill="#0b1220"/>${segs}${n > 1 ? `<text x="${f(g.x)}" y="${f(g.y)}" dy=".36em" text-anchor="middle" font-size="${n > 99 ? 15 : 17}" font-weight="800" fill="#f8fafc">${n}</text>` : ""}</g>`; };
+  return `<svg class="idpy" viewBox="0 0 ${Math.round(8.5 * cx * k)} 840" role="img" aria-label="Mapa de Paraguay con los locales"><defs><filter id="idglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+    <g fill="none" stroke="#38bdf8" stroke-width="9" opacity=".55" filter="url(#idglow)">${ADM_PY.map(([, , r]) => `<path d="${ring(r)}"/>`).join("")}</g>
+    <g fill="#10233d" stroke="#38bdf8" stroke-width="1.2" stroke-opacity=".45">${ADM_PY.map(([n, , r]) => `<path d="${ring(r)}"${n === "Asunción" ? ' fill="#1d5b8a"' : n === "Central" ? ' fill="#16426a"' : ""}/>`).join("")}</g>
+    <g font-size="15" font-weight="700" fill="#7dd3fc" fill-opacity=".5" text-anchor="middle" letter-spacing="1.5">${ADM_PY.filter(([n]) => !/^(Asunción|Central)$/.test(n)).map(([n, c]) => `<text x="${f(X(c[1]))}" y="${f(Y(c[0]))}">${esc(n.toUpperCase())}</text>`).join("")}</g>
+    ${gs.sort((a, b) => a.l.length - b.l.length).map(bub).join("")}</svg>`;
+}
+function admDeck(m){
+  const D = admDeckData(m), r = D.r, mn = monthName(m), ml = monthLabel(m), pm = r.prev ? monthName(r.prev.m).toLowerCase() : "";
+  const slides = [], add = (t, lead, body, cls = "") => slides.push({ t, lead, body, cls });
+  const vs = (n, p) => r.prev ? (n > p ? `<em class="up">▲ ${n - p} vs ${esc(pm)}</em>` : n < p ? `<em class="down">▼ ${p - n} vs ${esc(pm)}</em>` : `<em>igual que ${esc(pm)}</em>`) : "";
+  const K = (n, l, d = "", c = "") => `<div${c ? ` style="--c:${c}"` : ""}><b>${n}</b><span>${l}</span>${d ? `<small>${d}</small>` : ""}</div>`;
+  const bars = (list, color, fmt = n => n) => { const mx = Math.max(1, ...list.map(x => x[1])); return list.length ? `<div class="idb">${list.map(([k, n, c]) => `<span title="${esc(k)}">${esc(k)}</span><i><u style="--w:${Math.max(2, Math.round(n / mx * 100))}%;--c:${c || (typeof color === "function" ? color(k) : color)}"></u></i><b>${fmt(n)}</b>`).join("")}</div>` : `<p class="idnone">Sin datos en ${esc(mn.toLowerCase())}.</p>`; };
+  const pct = (a, b) => b ? admPct(a, b) + "%" : "—", gs = admGs;
+  // 2 · Resumen
+  const pts = [
+    `Entraron <b>${r.nuevos.length}</b> ${r.nuevos.length === 1 ? "trabajo" : "trabajos"}${r.prev ? ` (${r.nuevos.length - r.prev.nuevos >= 0 ? "+" : ""}${r.nuevos.length - r.prev.nuevos} vs ${esc(pm)})` : ""} y se ${r.entregados.length === 1 ? "entregó" : "entregaron"} <b>${r.entregados.length}</b>${r.conComp ? `, el <b>${admPct(r.aTiempo, r.conComp)}%</b> a tiempo` : ""}.`,
+    r.pagados.length ? `Se ${r.pagados.length === 1 ? "pagó" : "pagaron"} <b>${r.pagados.length}</b> ${r.pagados.length === 1 ? "trabajo" : "trabajos"} a proveedores.` : "",
+    D.campL.length ? `Campañas con movimiento: <b>${D.campL.slice(0, 4).map(o => esc(o.c.name)).join(", ")}</b>${D.campL.length > 4 ? ` y ${D.campL.length - 4} más` : ""}.` : "",
+    D.locL.length ? `En los locales: <b>${D.locL.length}</b> con trabajos del mes, <b>${D.locOk}</b> ya hechos (${pct(D.locOk, D.locL.length)}) y ${D.fotos.length} ${D.fotos.length === 1 ? "foto" : "fotos"} de evidencia.` : D.fotos.length ? `${D.fotos.length} fotos de evidencia en los locales.` : "",
+    r.evs.length ? `<b>${r.evs.length}</b> ${r.evs.length === 1 ? "evento" : "eventos"}, con el ${pct(r.ev.ok, r.ev.n)} de lo que había que preparar listo.` : "",
+    D.meds.length ? `Publicidad en medios: <b>${D.meds.length}</b> ${D.meds.length === 1 ? "aviso" : "avisos"} al aire (${D.medT.map(([t, l]) => `${esc(t[0])} ${l.length}`).join(", ")})${D.pre && D.medCost ? `, <b>${gs(D.medCost)}</b> en el mes` : ""}.` : "",
+    D.iflTot ? `Influencers: <b>${D.iflUp} de ${D.iflTot}</b> publicaciones subidas (${pct(D.iflUp, D.iflTot)}).` : "",
+    D.fact.length ? `Facturas: <b>${D.fact.length}</b> ${D.fact.length === 1 ? "cargada" : "cargadas"}${D.pre ? ` por <b>${gs(D.factTot)}</b>` : ""}; ${D.factSap} en SAP.` : "",
+    r.atender.length ? `Para atender: ${r.atender.slice(0, 3).map(([k, l]) => `<b>${l.length}</b> ${esc(k.split(" (")[0].toLowerCase())}`).join(" · ")}.` : `Nada atrasado ni colgado: todo al día.`,
+  ].filter(Boolean);
+  add(`Resumen de ${mn.toLowerCase()}`, "Lo más importante del mes en Administración de Marketing, en una mirada.",
+    `<div class="idk">${K(r.nuevos.length, "Trabajos que entraron", vs(r.nuevos.length, r.prev?.nuevos), "#38bdf8")}${K(r.entregados.length, "Entregados", r.conComp ? `${admPct(r.aTiempo, r.conComp)}% a tiempo` : vs(r.entregados.length, r.prev?.ent), "#22c55e")}
+      ${K(r.pagados.length, "Pagados", vs(r.pagados.length, r.prev?.pag), "#f59e0b")}${K(D.locL.length || "—", "Locales con trabajos", D.locL.length ? `${pct(D.locOk, D.locL.length)} hechos` : "", "#a855f7")}${K(r.evs.length, "Eventos", r.evs.length ? `${pct(r.ev.ok, r.ev.n)} listo` : "", "#ec4899")}${K(D.campL.length, "Campañas", "con movimiento en el mes", "#14b8a6")}</div>
+    <ul class="idpts">${pts.map(t => `<li>${t}</li>`).join("")}</ul>`);
+  // 3 · Trabajos
+  const mxH = Math.max(1, ...r.hist.flatMap(h => [h.nuevos, h.ent, h.pag]));
+  add("Trabajos del Tablero", `Lo que entró, se entregó y se pagó en ${mn.toLowerCase()}, y en qué paso del camino está cada trabajo.`,
+    `<div class="idg2"><div><h3>Avance del camino <small>de los ${r.nuevos.length} que entraron</small></h3>${bars(r.camino.map(([k, n], i) => [`${i + 1}. ${k}`, n]), "#38bdf8", n => `${n} · ${pct(n, r.nuevos.length)}`)}
+      <h3>Tiempos promedio</h3><div class="idt">${r.tiempos.map(([k, v]) => `<div><b>${v ? v.d : "—"}<small>${v ? (v.d === 1 ? " día" : " días") : ""}</small></b><span>${esc(k)}</span></div>`).join("")}</div></div>
+      <div><h3>Últimos meses</h3>${r.hist.length ? `<div class="idh">${r.hist.map(h => `<div><p>${[["#38bdf8", h.nuevos, "Entraron"], ["#22c55e", h.ent, "Entregados"], ["#f59e0b", h.pag, "Pagados"]].map(([c, n, l]) => `<i style="--h:${Math.round(n / mxH * 100)}%;--c:${c}" title="${l}: ${n}"><s>${n || ""}</s></i>`).join("")}</p><span${h.m === m ? ' class="on"' : ""}>${esc(monthName(h.m).slice(0, 3))}</span></div>`).join("")}</div>
+        <p class="idleg"><i style="--c:#38bdf8"></i>Entraron <i style="--c:#22c55e"></i>Entregados <i style="--c:#f59e0b"></i>Pagados</p>` : ""}
+        <h3>Por tipo de proceso</h3>${bars(r.proc.slice(0, 5), "#22d3ee")}</div></div>`);
+  // 4 · Campañas
+  if (D.campL.length) add("Campañas del mes", "Cada campaña con lo que se hizo en el mes: trabajos, eventos, avisos en medios y locales.",
+    `<div class="idcards">${D.campL.slice(0, 9).map(o => `<div><b>${esc(o.c.name)}</b><span>${[o.job ? `${o.job} ${o.job === 1 ? "trabajo" : "trabajos"}` : "", o.ev ? `${o.ev} ${o.ev === 1 ? "evento" : "eventos"}` : "", o.med ? `${o.med} ${o.med === 1 ? "aviso" : "avisos"}` : ""].filter(Boolean).join(" · ")}</span>
+      ${o.locs.size ? `<i><u style="--w:${admPct(o.ok.size, o.locs.size)}%"></u></i><small>${o.ok.size} de ${o.locs.size} locales hechos</small>` : ""}</div>`).join("")}</div>${D.campL.length > 9 ? `<p class="idnone">Y ${D.campL.length - 9} campañas más.</p>` : ""}`);
+  // 5 · Locales
+  const allP = admLocPlace(admLocAll());
+  const mP = D.locL.length ? admLocPlace(D.locL.map(o => ({ ...admLocInfo({ ...o.x }), st:o.s }))).map(p => ({ ...p, c:ADM_DK_ST[p.st]?.[1] || "#38bdf8" })) : allP.map(p => ({ ...p, c:ADM_LOC_FMT_C[p.k] || "#38bdf8" }));
+  const brands = ADM_LOCS.map(([k]) => [ADM_LOC_NAME[k], D.locL.filter(o => String(o.x.id).split("-")[0] === k).length, ADM_LOC_FMT_C[k]]).filter(x => x[1]);
+  add("En los locales", D.locL.length ? `Los ${D.locL.length} locales con trabajos de ${mn.toLowerCase()} y cómo quedó cada uno.` : `Los ${admLocAll().length} locales de Superseis, Stock y Delimarket en el país.`,
+    `<div class="idmap"><div class="idmapw">${admPySvg(mP)}<p class="idleg">${D.locL.length ? Object.values(ADM_DK_ST).map(([l, c]) => `<i style="--c:${c}"></i>${l}`).join(" ") : `<i style="--c:#22c55e"></i>Superseis <i style="--c:#3b82f6"></i>Stock <i style="--c:#f59e0b"></i>Delimarket`}</p></div>
+      <div>${D.locL.length ? `<div class="idk one">${K(D.locOk, "Ya hechos", pct(D.locOk, D.locL.length), "#22c55e")}${K(D.locPend, "Pendientes", "falta hacer o marcar", "#f59e0b")}${D.locNo ? K(D.locNo, "No se hicieron", "", "#ef4444") : ""}${K(D.fotos.length, "Fotos de evidencia", `${new Set(D.fotos.filter(f => f.local).map(f => f.local)).size} locales con foto`, "#38bdf8")}</div>
+        <h3>Por formato</h3>${bars(brands, "#38bdf8")}` : `<div class="idk one">${K(allP.length, "En el mapa", `de ${admLocAll().length} locales`, "#38bdf8")}${K(D.fotos.length, "Fotos de evidencia", "en el mes", "#22c55e")}</div><p class="idnone">En ${esc(mn.toLowerCase())} no hubo trabajos con locales cargados.</p>`}</div></div>`, "map");
+  // 6 · Eventos
+  if (r.evs.length) add("Eventos", `Los ${r.evs.length} eventos de ${mn.toLowerCase()} y cuánto de lo que había que preparar quedó listo.`,
+    `<div class="idrows">${r.evs.slice(0, 8).map(e => { const it = e.items || [], ok = it.filter(x => x.st === "Listo").length, c = e.ctrl?.st;
+      return `<div><b>${esc(e.name)}</b><span>${esc(admEvWhen(e))}${e.place ? ` · ${esc(e.place)}` : ""}</span><i><u style="--w:${admPct(ok, it.length)}%;--c:#ec4899"></u></i><small>${it.length ? `${ok} de ${it.length} listo` : "sin lista"}${c === "ok" ? " · se hizo" : c === "no" ? " · no se hizo" : ""}</small></div>`; }).join("")}</div>${r.evs.length > 8 ? `<p class="idnone">Y ${r.evs.length - 8} eventos más.</p>` : ""}`);
+  // 7 · Medios
+  if (D.meds.length) add("Publicidad en medios", `Los avisos que estuvieron al aire en ${mn.toLowerCase()}: TV, radio, prensa, vía pública y más.`,
+    `<div class="idg2"><div><div class="idk one">${K(D.meds.length, "Avisos al aire", D.medT.map(([t, l]) => `${t[0]} ${l.length}`).join(" · "), "#ef4444")}${D.pre && D.medCost ? K(gs(D.medCost), "Inversión del mes", "según el costo cargado", "#f59e0b") : ""}</div>
+      <h3>Por tipo</h3>${bars(D.medT.map(([t, l]) => [t[0], l.length, t[2]]))}</div>
+      <div><h3>Los avisos</h3><div class="idlist">${D.meds.slice(0, 10).map(x => `<p><i style="--c:${admMedT(x)[2]}"></i><b>${esc(admMedName(x))}</b><span>${esc(admMedT(x)[0])}${admMedMarcas(x).length ? ` · ${esc(admMedMarcas(x).join(", "))}` : ""}</span></p>`).join("")}${D.meds.length > 10 ? `<p class="idnone">Y ${D.meds.length - 10} más.</p>` : ""}</div></div></div>`);
+  // 8 · Influencers
+  if (D.ifl.length) add("Influencers", `Lo que subió cada influencer con Superseis o Delimarket en ${mn.toLowerCase()}, contra lo acordado.`,
+    `<div class="idg2"><div class="idk one">${K(`${D.iflUp}<small> de ${D.iflTot}</small>`, "Publicaciones subidas", pct(D.iflUp, D.iflTot), "#ec4899")}${K(D.ifl.length, "Influencers", "con plan en el mes", "#a855f7")}</div>
+      <div>${bars(D.ifl.slice().sort((a, b) => b.tot - a.tot).slice(0, 10).map(x => [x.x.name, x.tot ? Math.round(x.up / x.tot * 100) : 0, x.up >= x.tot ? "#22c55e" : "#ec4899"]), "#ec4899", n => n + "%")}</div></div>`);
+  // 9 · Facturas
+  if (D.fact.length) add("Facturas y pagos", `Las facturas del mes${D.pre ? ", por categoría y proveedor" : ""}, y cuántas ya están en SAP.`,
+    `<div class="idg2"><div><div class="idk one">${K(D.fact.length, "Facturas cargadas", `${D.factSap} de ${D.fact.length} en SAP`, "#14b8a6")}${D.pre ? K(gs(D.factTot), "Total del mes", "", "#f59e0b") : ""}${K(r.pagados.length, "Trabajos pagados", "con la fecha de pago en el mes", "#22c55e")}</div></div>
+      <div>${D.pre ? `<h3>Por categoría</h3>${bars(D.cats.map(([c, n]) => [c, n]), "#14b8a6", gs)}<h3>Proveedores con más facturado</h3>${bars(D.provs.slice(0, 5), "#f59e0b", gs)}` : `<h3>Por categoría</h3>${bars(D.cats.map(([c, , k]) => [c, k]), "#14b8a6")}`}</div></div>`);
+  // 10 · Equipo
+  const cols = [["acts", "Tablero"], ["pedTab", "Pedidos"], ["locs", "Locales"], ["fotos", "Fotos"], ["fact", "Facturas"], ["ev", "Eventos"]];
+  const pv = (p, k) => k === "ev" ? p.evC + p.evIt : Array.isArray(p[k]) ? p[k].length : p[k] || 0;
+  add("El equipo", `Lo que hizo cada persona de Administración de Marketing en ${mn.toLowerCase()} (todo lo que queda registrado con su nombre).`,
+    `<div class="idtbw"><table class="idtb"><thead><tr><th>Persona</th>${cols.map(([, l]) => `<th>${l}</th>`).join("")}<th>Total</th></tr></thead><tbody>${D.people.map(p => `<tr><td><b>${esc(p.pp.name)}</b><small>${esc(String(ADM_FUNCS[p.pp.admFunc] || "").split(/ · |:/)[0])}</small></td>${cols.map(([k]) => `<td>${pv(p, k) || "·"}</td>`).join("")}<td><b>${p.total}</b></td></tr>`).join("")}</tbody></table></div>`);
+  // 11 · Para atender y lo que viene
+  add("Para atender y lo que viene", `Lo que quedó pendiente hasta el ${dm(r.cut)} y lo que está previsto para ${monthName(addMonths(m, 1)).toLowerCase()}.`,
+    `<div class="idg2"><div><h3>Para atender</h3>${r.atender.length ? `<div class="idlist">${r.atender.map(([k, l, c]) => `<p><i style="--c:${c}"></i><b>${l.length}</b><span>${esc(k)}${l.length ? ` · ${esc(l.slice(0, 4).map(j => j.code || j.title).join(", "))}${l.length > 4 ? "…" : ""}` : ""}</span></p>`).join("")}</div>` : `<p class="idnone">Nada atrasado ni colgado.</p>`}</div>
+      <div><h3>En ${esc(monthName(addMonths(m, 1)).toLowerCase())}</h3>${D.next.jobs.length || D.next.evs.length ? `<div class="idlist">${D.next.evs.map(e => `<p><i style="--c:#ec4899"></i><b>${esc(dm(e.date))}</b><span>Evento · ${esc(e.name)}</span></p>`).join("")}${D.next.jobs.slice(0, 8).map(j => `<p><i style="--c:#38bdf8"></i><b>${esc(dm(j.fComp))}</b><span>Entrega · ${esc(j.code ? j.code + " · " : "")}${esc(j.title)}</span></p>`).join("")}</div>` : `<p class="idnone">Todavía no hay entregas ni eventos con fecha para ese mes.</p>`}</div></div>`);
+  const N = slides.length + 1, hd = i => `<div class="idsh"><span>Administración de Marketing · ${esc(ml)}</span><span>${String(i).padStart(2, "0")} / ${String(N).padStart(2, "0")}</span></div>`;
+  const logo = (location.origin || "") + "/logo-wide.png", marcas = (location.origin || "") + "/marcas2.png";
+  return `<div class="infdk" id="infDeck">
+    <section class="ids cover">${hd(1)}<div class="idcv"><img src="${esc(logo)}" alt="Retail MKT Hub" class="idlogo"><p class="ideye">Informe mensual</p><h1>Administración de Marketing</h1><p class="idmonth">${esc(ml)}</p>
+      <p class="idby">Superseis · Stock · Delimarket · generado el ${esc(dm(TODAY))}/${esc(TODAY.slice(0, 4))}</p></div><img src="${esc(marcas)}" alt="Superseis, Stock y Delimarket" class="idbrands"></section>
+    ${slides.map((s, i) => `<section class="ids ${s.cls}">${hd(i + 2)}<h2>${esc(s.t)}</h2><p class="idlead">${esc(s.lead)}</p><div class="idbody">${s.body}</div></section>`).join("")}</div>`;
+}
+const ADM_DECK_CSS = `
+.infdk{display:flex;flex-direction:column;gap:20px;color:#e2e8f0}
+.ids{position:relative;display:flex;flex-direction:column;gap:10px;min-height:min(560px,calc(100vh - 140px));box-sizing:border-box;padding:28px 34px 30px;border-radius:22px;overflow:hidden;border:1px solid #1e293b;
+  background:radial-gradient(90% 120% at 100% 0%,rgba(56,189,248,.13),transparent 55%),radial-gradient(70% 90% at 0% 100%,rgba(168,85,247,.08),transparent 60%),linear-gradient(180deg,#0d1729,#0a1120);box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.ids:before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,#38bdf8,#a855f7 55%,#ec4899)}
+.idsh{display:flex;justify-content:space-between;gap:10px;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7dd3fc;opacity:.85}
+.ids h2{margin:6px 0 0;font-size:30px;line-height:1.15;font-weight:800;color:#f8fafc;letter-spacing:-.01em}.idlead{margin:0 0 6px;color:#94a3b8;font-size:14.5px;max-width:880px}
+.idbody{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}.ids h3{margin:6px 0 8px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1}.ids h3 small{font-weight:600;letter-spacing:0;text-transform:none;color:#64748b;margin-left:6px}
+.idk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.idk.one{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.idk>div{--c:#38bdf8;position:relative;padding:14px 16px 13px;border-radius:16px;background:rgba(15,23,42,.72);border:1px solid #1e293b;overflow:hidden}.idk>div:after{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--c)}
+.idk b{display:block;font-size:32px;line-height:1.05;font-weight:800;color:#f8fafc;font-variant-numeric:tabular-nums}.idk b small{font-size:16px;color:#94a3b8;font-weight:700}.idk span{display:block;margin-top:4px;font-size:13px;font-weight:700;color:#cbd5e1}.idk>div>small{display:block;margin-top:3px;font-size:12px;color:#94a3b8}
+.idk em,.idk small em{font-style:normal;font-weight:700;color:#94a3b8}.idk em.up{color:#4ade80}.idk em.down{color:#f87171}
+.idpts{margin:4px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px 22px}.idpts li{position:relative;padding-left:18px;font-size:14.5px;line-height:1.45;color:#cbd5e1}.idpts li:before{content:"";position:absolute;left:0;top:.55em;width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.2)}.idpts b{color:#f8fafc}
+.idg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+.idb{display:grid;grid-template-columns:minmax(90px,max-content) minmax(60px,1fr) auto;gap:7px 12px;align-items:center;font-size:13px}.idb>span{color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.idb>i{height:10px;border-radius:6px;background:#1e293b;overflow:hidden}.idb u{display:block;height:100%;width:var(--w);border-radius:6px;background:var(--c)}.idb>b{color:#f8fafc;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.idt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.idt>div{padding:10px 12px;border-radius:12px;background:rgba(15,23,42,.6);border:1px solid #1e293b}.idt b{display:block;font-size:22px;color:#f8fafc}.idt b small{font-size:12px;color:#94a3b8}.idt span{font-size:12px;color:#94a3b8;line-height:1.35}
+.idh{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:14px}.idh>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}.idh p{flex:1;width:100%;margin:0;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.idh p i{position:relative;width:12px;height:var(--h);min-height:2px;border-radius:4px 4px 1px 1px;background:var(--c)}.idh p i s{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;text-decoration:none;color:#94a3b8}.idh span{font-size:11.5px;color:#94a3b8;text-transform:capitalize}.idh span.on{color:#f8fafc;font-weight:800}
+.idleg{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:8px 0 0;font-size:12px;color:#94a3b8}.idleg i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:-6px}
+.idcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.idcards>div{display:flex;flex-direction:column;gap:5px;padding:14px 16px;border-radius:16px;background:rgba(15,23,42,.72);border:1px solid #1e293b}.idcards b{font-size:16px;color:#f8fafc}.idcards span,.idcards small{font-size:12.5px;color:#94a3b8}
+.idcards i,.idrows i{display:block;height:7px;border-radius:5px;background:#1e293b;overflow:hidden;margin-top:4px}.idcards u,.idrows u{display:block;height:100%;width:var(--w);background:var(--c,#22c55e);border-radius:5px}
+.idrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}.idrows>div{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid #1e293b}.idrows b{color:#f8fafc;font-size:14.5px}.idrows span,.idrows small{font-size:12.5px;color:#94a3b8}
+.idlist{display:flex;flex-direction:column;gap:2px}.idlist p{display:grid;grid-template-columns:10px auto 1fr;gap:10px;align-items:baseline;margin:0;padding:7px 0;border-bottom:1px solid #1e293b;font-size:13px}.idlist p>i{width:9px;height:9px;border-radius:50%;background:var(--c)}.idlist b{color:#f8fafc;white-space:nowrap}.idlist span{color:#94a3b8}
+.idnone{margin:4px 0;color:#64748b;font-size:13.5px}
+.idmap{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:22px;align-items:center;flex:1}.idmapw{display:flex;flex-direction:column;align-items:center}.idpy{width:100%;max-height:430px;height:auto}
+.idtbw{overflow-x:auto;-webkit-overflow-scrolling:touch}.idtb{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px}.idtb th{text-align:right;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc;padding:8px 10px;border-bottom:1px solid #334155}.idtb th:first-child,.idtb td:first-child{text-align:left}
+.idtb td{text-align:right;padding:10px;border-bottom:1px solid #1e293b;color:#cbd5e1;font-variant-numeric:tabular-nums}.idtb td b{color:#f8fafc}.idtb td small{display:block;color:#64748b;font-size:11.5px}
+.ids.cover{justify-content:space-between;background:radial-gradient(80% 110% at 85% 10%,rgba(56,189,248,.28),transparent 60%),radial-gradient(70% 90% at 10% 100%,rgba(168,85,247,.22),transparent 60%),linear-gradient(160deg,#0b1730,#070d1a)}
+.idcv{display:flex;flex-direction:column;gap:6px;margin:auto 0}.idlogo{width:230px;max-width:60%;margin-bottom:18px}.ideye{margin:0;font-size:13px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#7dd3fc}
+.idcv h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;color:#f8fafc;letter-spacing:-.02em}.idmonth{margin:2px 0 0;font-size:34px;font-weight:300;color:#e2e8f0;text-transform:capitalize}.idby{margin:14px 0 0;font-size:13.5px;color:#94a3b8}.idbrands{align-self:flex-end;height:34px;width:auto;opacity:.95}
+@media (max-width:820px){.ids{padding:22px 18px 22px;min-height:0;border-radius:18px}.ids h2{font-size:23px}.idg2,.idmap,.idrows{grid-template-columns:1fr}.idcv h1{font-size:32px}.idmonth{font-size:25px}.idk b{font-size:26px}.idpts{grid-template-columns:1fr}.idb>span{max-width:130px}.idtb{font-size:12px}.idtb th,.idtb td{padding:7px 5px}.idbrands{height:24px}}
+.infdk:fullscreen{overflow:auto;background:#050a14;padding:22px;gap:22px}.infdk:fullscreen .ids{min-height:calc(100vh - 44px)}
+html.light .infdk .idlogo,html.light .infdk .idbrands{filter:none}`;
+function admDeckPdf(m){
+  const w = window.open("", "_blank"); if (!w){ toast("El navegador bloqueó la ventana: permití las ventanas emergentes y probá de nuevo."); return; }
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe Administración de Marketing · ${esc(monthLabel(m))}</title><style>${ADM_DECK_CSS}
+    @page{size:A4 landscape;margin:0}html,body{margin:0;background:#070d1a;font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .infdk{gap:0}.ids{width:297mm;height:210mm;min-height:0;border-radius:0;border:0;box-shadow:none;padding:13mm 15mm 12mm;page-break-after:always;break-after:page}.ids:last-child{page-break-after:auto;break-after:auto}
+    @media screen{body{padding:20px}.infdk{gap:20px;align-items:center}.ids{border-radius:16px}}</style></head><body>${admDeck(m)}
+    <script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>`);
+  w.document.close();
+}
 function pAdmInf(){
   const m = admUI.infMonth, r = admReport(m), pm = r.prev ? monthName(r.prev.m) : "";
   const delta = (n, p) => r.prev ? `<span class="admdelta ${n > p ? "up" : n < p ? "down" : ""}">${n > p ? "▲ " + (n - p) : n < p ? "▼ " + (p - n) : "="} vs ${pm}</span>` : "";
@@ -23280,11 +23440,12 @@ function pAdmInf(){
   const row = j => `<tr data-admopen="${esc(j.id)}" role="button" tabindex="0"><td class="num"><b>${esc(j.code || "—")}</b></td><td><b>${esc(j.title)}</b><small>${esc(j.by || "")}${j.at ? " · " + dm(j.at) : ""}</small></td><td>${esc(j.proc || "—")}</td><td>${admStPill(j)}</td><td>${admDots(j)}</td><td>${esc(j.prov || "—")}</td><td class="num">${typeof j.locImp === "number" ? `${j.locOk || 0}/${j.locImp}` : j.locs || "—"}</td><td>${esc(j.fact || "—")}</td></tr>`;
   const maxH = Math.max(1, ...r.hist.flatMap(h => [h.nuevos, h.ent, h.pag]));
   const evPct = admPct(r.ev.ok, r.ev.n);
-  const iv = admUI.infView || "gen", top = `<div class="head"><div><h1 class="pmh">${pmIco("file-text")}Informe del mes</h1><p class="sub">Se arma solo con lo cargado en el Tablero, los Eventos, la Implementación en locales, las Facturas y la Solicitud de pedidos. Cuanto más completos estén los trabajos (fechas, proveedor, locales y factura), más completo sale.</p></div>
-    <div class="chips"><button type="button" class="btn primary" data-adminfxls>${icon("download")} Descargar Excel</button><button type="button" class="btn" data-adminfpdf>${icon("download")} Descargar PDF</button></div></div>
-  <div class="chips" style="margin:-4px 0 10px">${viewTabs([["gen", "Informe general", "file-text"], ["per", "Por persona", "users"]], iv, "data-adminfview")}</div>
+  const iv = admUI.infView || "pres", top = `<div class="head"><div><h1 class="pmh">${pmIco("file-text")}Informe del mes</h1><p class="sub">Se arma solo con todo lo cargado en Administración de Marketing: el Tablero, las Campañas, los Locales, los Eventos, la Publicidad en medios, Influencers y las Facturas. «Para presentar» son láminas listas para mostrar en una reunión o bajar en PDF. Cuanto más completos estén los datos, más completo sale.</p></div>
+    <div class="chips">${iv === "pres" ? `<button type="button" class="btn" data-adminffs>${icon("maximize")} Pantalla completa</button>` : ""}<button type="button" class="btn ${iv === "pres" ? "" : "primary"}" data-adminfxls>${icon("download")} Descargar Excel</button><button type="button" class="btn ${iv === "pres" ? "primary" : ""}" data-adminfpdf>${icon("download")} Descargar PDF</button></div></div>
+  <div class="chips" style="margin:-4px 0 10px">${viewTabs([["pres", "Para presentar", "presentation"], ["gen", "Datos del mes", "file-text"], ["per", "Por persona", "users"]], iv, "data-adminfview")}</div>
   <div class="admbar">${admMonthNav("infMonth")}</div>`; // v468
   if (iv === "per") return top + admPeopleView(m);
+  if (iv === "pres") return `${top}<style>${ADM_DECK_CSS}</style>${admDeck(m)}`; // v488
   return `${top}
   <div class="grid kpis admkpis">${kpi(r.nuevos.length, "Trabajos que entraron", `${r.locTot ? r.locTot + " locales implicados" : "en " + monthName(m)}`, delta(r.nuevos.length, r.prev?.nuevos))}
     ${kpi(r.entregados.length, "Entregados", r.conComp ? `${admPct(r.aTiempo, r.conComp)}% a tiempo (${r.aTiempo} de ${r.conComp} con fecha de compromiso)` : "con la entrega real en el mes", delta(r.entregados.length, r.prev?.ent), "up")}
@@ -23386,7 +23547,8 @@ document.addEventListener("click", e => {
   if (!viewer || !admSees()) return;
   const iv = e.target.closest("[data-adminfview]"); if (iv && page === "adminf"){ admUI.infView = iv.dataset.adminfview; render(); return; } // v468
   if (e.target.closest("[data-adminfxls]")){ if (!admInfCan()) return; admDownload(xlsxBlob([...admInfSheets(admUI.infMonth), ...admPeopleSheets(admUI.infMonth), ...(ADM_FACT.some(x => x.month === admUI.infMonth) ? admFactSheets(admUI.infMonth) : [])]), `Informe_Administracion_${admUI.infMonth}.xlsx`); return; }
-  if (e.target.closest("[data-adminfpdf]") && admInfCan()) admInfPdf(admUI.infMonth);
+  if (e.target.closest("[data-adminfpdf]") && admInfCan()){ if ((admUI.infView || "pres") === "pres") admDeckPdf(admUI.infMonth); else admInfPdf(admUI.infMonth); return; } // v488: el PDF de las láminas
+  if (e.target.closest("[data-adminffs]") && admInfCan()){ const d = document.getElementById("infDeck"); (d?.requestFullscreen || d?.webkitRequestFullscreen)?.call(d)?.catch?.(() => {}); }
 });
 // v401 · Una sola vez (en la app de Admin total): las fichas de las 4 personas del área (con el rol Administración, para darles
 // acceso desde Usuarios y permisos → Dar acceso al equipo) y el grupo de chat del área. Si después se borra algo, no vuelve.
