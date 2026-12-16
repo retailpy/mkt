@@ -198,6 +198,11 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v491 · Área «Comercial» en el menú (16/12/2026):** pedido del usuario: «crear un área en los botones que sea Comercial», con **Comercial** (los Excel de ofertas) y debajo **Pedido Comercial** (lo que carga Gisella), y «quitar lo de Gisella» de la Solicitud de pedidos.
+  - **Menú (`SECTIONS`):** grupo nuevo **Comercial**, debajo del botón amarillo de Solicitud de pedidos: `comercial` (antes en General) y `pedcom` (antes en el grupo Solicitud de pedidos; ahora `l`/`n` = «Pedido Comercial»). Arranca abierto (`navClosed` y `navResetFor`).
+  - **Solicitud de pedidos sin los compradores:** el botón amarillo (`pcNavGroup`) solo suma los pedidos del equipo (Patricia, Emanuel, Marlene) y se marca solo en `solped`; el panel de arriba (`pcPanel`) ya no tiene la tarjeta «Comercial» y sale solo en `solped`. El +N de los pedidos de Comercial queda en «Pedido Comercial» (`navBadge("pedcom")`). El título de la página `pedcom` dice «Pedido Comercial».
+  - **El comprador (rol Comercial, Gisella) ve lo mismo que antes:** «Pedidos → Mis pedidos de activaciones» (`renderNav` llama a `pcNavGroup` para el grupo Comercial si `isComercial()`). Datos, permisos y base: sin cambios (`s:PEDIDOS_COM` igual; `can("pedcom")` igual).
+  - CM, Diseñador y Administración (los que ven las ofertas) ven el grupo Comercial solo con «Comercial». En Usuarios y permisos, «Comercial» aparece bajo el grupo Comercial.
 - **v490 · Locales de Administración: lo ve todo el equipo, solo para mirar (15/12/2026):** pedido de Fede: «la parte de locales… tiene que ver todos», «solo esa parte que vean todos».
   - **Quién lo ve:** `locSees()` (todos menos TV, Revisor y Comercial). `can("admloc")` usa eso; lo demás de Administración sigue con `admSees()`. Diseño, CM y Alyssa ven **Locales** en el menú: mapa, lista, ficha con fotos, contactos y cómo llegar, y el Excel.
   - **Solo para mirar:** cargar o cambiar locales sigue siendo de Administración y los Admin (`admEdit("loc")`). Quien no es del área no ve la columna «Trabajos», el número «Con trabajos por verificar», el botón «Implementación en locales», las columnas «Trabajos» y «Por verificar» del Excel (`admLocSheets`) ni, en la ficha, los trabajos y las fotos de evidencia. «Volver» lo lleva al Inicio.
