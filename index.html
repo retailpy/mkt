@@ -5844,7 +5844,6 @@ const SECTIONS = [
   { g:"General", k:"alertas", l:"Alertas", i:"bell", hide:true }, // ahora están en Inicio
   { g:"General", k:"avisos", l:"Avisos", i:"megaphone", hide:true }, // se ven en Inicio
   { g:"General", k:"mensajes", l:"Chat Retail MKT", i:"messages-square" },
-  { g:"General", k:"comercial", l:"Comercial", i:"tags", virtual:true },
   { g:"General", k:"cronograma", l:"Cronograma de Acciones", i:"calendar-range", virtual:true }, // v326: acciones de comunicación con fechas y medios (Redes, Tótem, TV…); lo ven Admin total y Admin, lo cambia Admin total
   { g:"General", k:"seguimiento", l:"Panel Interactivo de Seguimiento de Marketing", n:"Panel de Seguimiento", i:"chart-gantt", virtual:true, hide:true }, // v375: reuniones de procesos; botón destacado arriba del menú, solo las personas de s:SEG_ACCESS y Admin total; pantalla completa
   { g:"General", k:"resumen", l:"Resumen ejecutivo", i:"presentation", virtual:true, hide:true }, // v400: reunión con el CEO (cada martes); botón destacado debajo del Panel de Seguimiento (Admin total y Admin)
@@ -5852,10 +5851,12 @@ const SECTIONS = [
   { g:"General", k:"oficina", l:"Oficina de Agentes", i:"building-2", virtual:true }, // v326: agentes de IA (SofIA, MatIAs, ClaudIA) y el equipo en una oficina dibujada; solo Admin total y Admin
   { g:"General", k:"notas", l:"Bloc de notas", i:"notebook-pen" },
   { g:"General", k:"aviso", l:"Aviso", i:"siren", virtual:true }, // solo Admin total: mensaje emergente al momento, con sonido y vibración (a personas, CM, Diseño o todos)
-  // v421 · Grupo “Solicitud de pedidos” (título amarillo): en el menú, una entrada por quien pide (Patricia, Emanuel, Marlene…, con su +N;
-  // pcNavGroup) y “Comercial” (los pedidos de activaciones de los compradores, como antes de v397).
+  // v421 · Grupo “Solicitud de pedidos” (título amarillo): un solo botón (pcNavGroup); adentro, quien pide (Patricia, Emanuel, Marlene…, con su +N).
   { g:"Solicitud de pedidos", k:"solped", l:"Solicitud de pedidos", n:"Solicitudes del equipo", i:"clipboard-list", virtual:true }, // lo ven Admin total, Admin y Administración
-  { g:"Solicitud de pedidos", k:"pedcom", l:"Pedidos Comercial", n:"Comercial", i:"shopping-bag", virtual:true }, // lo ven Admin total y Admin (y Comercial, los suyos)
+  // v491 · Área «Comercial» en el menú: Comercial (las ofertas de los Excel de Drive; antes estaba en General) y Pedido Comercial
+  // (los pedidos de activaciones de los compradores, lo que carga Gisella; antes estaba dentro de la Solicitud de pedidos).
+  { g:"Comercial", k:"comercial", l:"Comercial", i:"tags", virtual:true },
+  { g:"Comercial", k:"pedcom", l:"Pedido Comercial", n:"Pedido Comercial", i:"shopping-bag", virtual:true }, // lo ven Admin total y Admin (y Comercial, los suyos)
   { g:"Diseño gráfico", k:"paneldg", l:"Panel de Trabajo Diseño gráfico", n:"Panel de Trabajo", i:"layout-grid", virtual:true }, // acceso visual a las categorías de Diseño (no es un permiso aparte)
   { g:"Diseño gráfico", k:"caldg", l:"Planificación Diseño gráfico", n:"Planificación", i:"calendar-days", virtual:true }, // todas las entregas de Diseño en su fecha (mías o de todo el equipo)
   { g:"Diseño gráfico", k:"borradoresdg", l:"Borradores Diseño gráfico", n:"Borradores", i:"file-pen", virtual:true }, // v372: en el menú, debajo de Planificación (solo Admin total): pedidos sin enviar o sin responsable, con +N rojo
@@ -6609,7 +6610,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v490";
+const APP_VER = "v491";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -17800,25 +17801,26 @@ const pcBadgeWho = id => PEDIDOS_COM.filter(p => p && pcEq(p) && p.by === id && 
 function pcNavGroup(items, shut){
   const g = "Solicitud de pedidos", n = c => c ? `<span class="count ibc">+${c > 99 ? 99 : c}</span>` : "";
   if (isAdmRole()) return ""; // v423: Administración lo ve en su área (Panel de Trabajo → Solicitud de pedidos)
-  if (isComercial()) return `<div class="nav-group"><span class="nav-label">Pedidos</span><a href="#pedcom" data-page="pedcom" class="${page === "pedcom" ? "on" : ""}">${icon("shopping-bag")}<span>Mis pedidos de activaciones</span>${navBadge("pedcom")}</a></div>`;
-  const ppl = items.some(s => s.k === "solped") ? pcNavPeople() : [], com = items.some(s => s.k === "pedcom"); if (!ppl.length && !com && !items.length) return "";
-  const tot = ppl.reduce((a, pp) => a + pcBadgeWho(pp.id), 0) + (com ? pcBadgeN("com") : 0), to = items.some(s => s.k === "solped") ? "solped" : "pedcom";
-  // v424: un solo botón (Patricia, Emanuel y Comercial están adentro, en el panel de arriba de la página)
-  return `<div class="nav-group pcgrp"><button type="button" class="nav-label pcone${page === "solped" || page === "pedcom" ? " on" : ""}" data-page="${to}" data-pcwho="" title="Solicitud de pedidos: Patricia, Emanuel y Comercial">${icon("clipboard-list")}<span>${g}</span>${n(tot)}</button></div>`;
+  if (isComercial()) return `<div class="nav-group"><span class="nav-label">Pedidos</span><a href="#pedcom" data-page="pedcom" class="${page === "pedcom" ? "on" : ""}">${icon("shopping-bag")}<span>Mis pedidos de activaciones</span>${navBadge("pedcom")}</a></div>`; // v491: lo llama el grupo «Comercial» (el comprador lo sigue viendo igual)
+  if (!items.some(s => s.k === "solped")) return "";
+  const tot = pcNavPeople().reduce((a, pp) => a + pcBadgeWho(pp.id), 0);
+  // v424: un solo botón (Patricia, Emanuel y Marlene están adentro, en el panel de arriba de la página). v491: sin los pedidos de
+  // Comercial (los compradores): ahora tienen su botón propio, «Pedido Comercial», en el área Comercial del menú.
+  return `<div class="nav-group pcgrp"><button type="button" class="nav-label pcone${page === "solped" ? " on" : ""}" data-page="solped" data-pcwho="" title="Solicitud de pedidos: lo que pide el equipo (Patricia, Emanuel y Marlene)">${icon("clipboard-list")}<span>${g}</span>${n(tot)}</button></div>`;
 }
 // Tocar una persona del menú (o “Todas”) filtra la Solicitud de pedidos; lo demás la muestra entera.
 document.addEventListener("click", e => { const a = e.target.closest?.('[data-page="solped"], [data-page="pedcom"], [data-pcwhochip]'); if (!a) return;
   pcUI.who = a.dataset.pcwhochip !== undefined ? a.dataset.pcwhochip || null : a.dataset.pcwho || null; pcUI.open = null; pcUI.form = null;
   if (pcUI.who) pcUI.tab = "todos"; else if (a.dataset.pcwhochip !== undefined) pcUI.tab = null; // v434: al elegir a alguien, todo lo suyo (antes quedaba en «Nuevos» o «Mis pedidos» y parecía que se borraba lo demás)
   if (a.dataset.pcwhochip !== undefined){ e.preventDefault(); render(); } }, true);
-// v424 · Panel de arriba de Solicitud de pedidos y de Pedidos Comercial: quien pide (Patricia, Emanuel…) y Comercial, con su +N.
+// v424 · Panel de arriba de Solicitud de pedidos: quien pide (Patricia, Emanuel…), con su +N.
 // Antes estaban en el menú; ahora el menú tiene un solo botón amarillo. Comercial y Administración no lo ven (tienen lo suyo).
+// v491: sin la tarjeta «Comercial» (los pedidos de los compradores): están en el área Comercial del menú → Pedido Comercial.
 function pcPanel(){
-  if (!viewer || isComercial() || isAdmRole()) return "";
-  const ppl = can("solped") ? pcNavPeople() : [], com = can("pedcom"), cur = page === "pedcom" ? "com" : page === "solped" ? pcUI.who || "" : "";
+  if (!viewer || isComercial() || isAdmRole() || page !== "solped") return "";
+  const ppl = can("solped") ? pcNavPeople() : [], cur = pcUI.who || "";
   const tile = (k, attrs, ic, t, d, c, i) => `<button type="button" class="picon${cur === k ? " on" : ""}" ${attrs} style="--i:${i}" aria-pressed="${cur === k}"><span class="pring" aria-hidden="true">${icon(ic)}${c ? `<span class="count ibc new">+${c > 99 ? 99 : c}</span>` : ""}</span><b>${esc(t)}</b><small>${d}</small></button>`;
-  const tiles = [...ppl.map((pp, i) => tile(pp.id, `data-page="solped" data-pcwho="${esc(pp.id)}"`, "user-round", pp.name, "Sus solicitudes de pedido", pcBadgeWho(pp.id), i)),
-    ...(com ? [tile("com", `data-page="pedcom"`, "shopping-bag", "Comercial", "Pedidos de activaciones (Superseis, Stock y Delimarket)", pcBadgeN("com"), ppl.length)] : [])];
+  const tiles = ppl.map((pp, i) => tile(pp.id, `data-page="solped" data-pcwho="${esc(pp.id)}"`, "user-round", pp.name, "Sus solicitudes de pedido", pcBadgeWho(pp.id), i));
   return tiles.length > 1 ? `<div class="picons pcpanel" role="group" aria-label="De quién son los pedidos">${tiles.join("")}</div>` : "";
 }
 // v434 · Los eventos que se cargan en «Nuevo pedido» → Evento van en la misma lista que los pedidos (con la etiqueta «Evento»): por
@@ -18243,9 +18245,9 @@ function pPedCom(){
   const vt = [["tabla", "Tabla", "table-2"], ["calendario", "Calendario", "calendar-days"]];
   const adm = viewer.role === "Admin" && !window.RMH?.previewing; // v397: Patricia y Emanuel también piden
   const whoChips = pcPanel() + (eqS && who ? `<div class="chips pcwhoc"><button type="button" class="chip" data-pcwhochip="">${icon("list")} Ver todas las solicitudes</button></div>` : ""); // v424: el panel con Patricia, Emanuel y Comercial
-  const head = eqS ? `<div class="head"><div><h1 class="pmh">${pmIco("clipboard-list")}Solicitud de pedidos${who ? ` · ${esc(who.name)}` : ""}</h1><p class="sub">${at ? `Lo que pide el equipo (Patricia, Emanuel y Marlene). Abrí cada pedido nuevo para aprobarlo y pasarlo a Diseño gráfico o a un CM${admOff() ? "" : "; Administración de Marketing se ocupa en paralelo del presupuesto y la impresión"}. Los pedidos de los compradores están aparte, en Pedidos Comercial.` : `Cargá acá lo que necesitás (un pedido gráfico, de CM o de lo que sea): le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico), que lo revisa, le suma lo que falte y lo pasa a Diseño gráfico o a CM. En cada pedido ves todo el seguimiento (quién lo diseña, Administración de Marketing, el proveedor y la CM) y, cuando el diseño está aprobado, te llega para tu aprobación final. También ves los pedidos de los demás del equipo (solo para ver).`}</p></div>
+  const head = eqS ? `<div class="head"><div><h1 class="pmh">${pmIco("clipboard-list")}Solicitud de pedidos${who ? ` · ${esc(who.name)}` : ""}</h1><p class="sub">${at ? `Lo que pide el equipo (Patricia, Emanuel y Marlene). Abrí cada pedido nuevo para aprobarlo y pasarlo a Diseño gráfico o a un CM${admOff() ? "" : "; Administración de Marketing se ocupa en paralelo del presupuesto y la impresión"}. Los pedidos de los compradores están aparte, en el área Comercial del menú → Pedido Comercial.` : `Cargá acá lo que necesitás (un pedido gráfico, de CM o de lo que sea): le llega a ${esc(pcCoordN())} (Coordinación de Diseño gráfico), que lo revisa, le suma lo que falte y lo pasa a Diseño gráfico o a CM. En cada pedido ves todo el seguimiento (quién lo diseña, Administración de Marketing, el proveedor y la CM) y, cuando el diseño está aprobado, te llega para tu aprobación final. También ves los pedidos de los demás del equipo (solo para ver).`}</p></div>
     <div class="chips">${viewTabs(vt, pcUI.view, "data-pcview")}${at || adm || isAdmRole() ? `<button type="button" class="btn primary" data-pcnew>${icon("plus")} Nuevo pedido</button>` : ""}</div></div>`
-    : `<div class="head"><div><h1 class="pmh">${pmIco("shopping-bag")}${com ? "Mis pedidos de activaciones" : "Pedidos Comercial"}</h1><p class="sub">${com ? "Cargá acá lo que te gustaría que se publique en las redes: el pedido le llega a Marketing y te queda como <b style=\"color:#38bdf8\">Enviado</b>. Elegí el día que te gustaría que salga (también tocando el día en el calendario). En cada pedido ves en qué estado está (Enviado, Aprobado, En curso, Con modificaciones, <b style=\"color:#22c55e\">Finalizado</b> o <b style=\"color:#ef4444\">No ejecutable</b>) y te avisamos con cada cambio." : at ? "Lo que piden los compradores para publicar. Abrí cada pedido nuevo para aprobarlo, pasarlo a Diseño gráfico o a un CM (queda En curso, con la persona responsable), marcarlo Con modificaciones o No ejecutable (con el motivo). Cuando el CM lo aprueba para publicar, pasa a Finalizado. Al comprador le llega el aviso con cada cambio." : "Lo que piden los compradores para publicar, a quién se derivó y si ya salió. Es solo para ver: los pedidos los pasa Admin total."}</p></div>
+    : `<div class="head"><div><h1 class="pmh">${pmIco("shopping-bag")}${com ? "Mis pedidos de activaciones" : "Pedido Comercial"}</h1><p class="sub">${com ? "Cargá acá lo que te gustaría que se publique en las redes: el pedido le llega a Marketing y te queda como <b style=\"color:#38bdf8\">Enviado</b>. Elegí el día que te gustaría que salga (también tocando el día en el calendario). En cada pedido ves en qué estado está (Enviado, Aprobado, En curso, Con modificaciones, <b style=\"color:#22c55e\">Finalizado</b> o <b style=\"color:#ef4444\">No ejecutable</b>) y te avisamos con cada cambio." : at ? "Lo que piden los compradores para publicar. Abrí cada pedido nuevo para aprobarlo, pasarlo a Diseño gráfico o a un CM (queda En curso, con la persona responsable), marcarlo Con modificaciones o No ejecutable (con el motivo). Cuando el CM lo aprueba para publicar, pasa a Finalizado. Al comprador le llega el aviso con cada cambio." : "Lo que piden los compradores para publicar, a quién se derivó y si ya salió. Es solo para ver: los pedidos los pasa Admin total."}</p></div>
     <div class="chips">${viewTabs(vt, pcUI.view, "data-pcview")}${com || at ? `<button type="button" class="btn primary" data-pcnew>${icon("plus")} Nuevo pedido</button>` : ""}</div></div>`;
   if (pcUI.view === "calendario"){
     const day = d => mine.filter(p => p.date === d).map(p => `<div class="ev pcev" style="--c:${pcStColor(p)};--s:${pcStColor(p)}" data-pcopen="${esc(p.id)}" role="button" tabindex="0" title="${esc(p.title)} · ${esc(pcStTxt(p))}"><span>${pcSt(p) === "Finalizado" ? "✓ " : pcSt(p) === "No ejecutable" ? "✕ " : ""}${esc(p.title)}</span></div>`).join("");
@@ -25040,11 +25042,11 @@ function renderTabbar(){
 document.addEventListener("click", e => { if (!e.target.closest("[data-tabmore]")) return; document.getElementById("menuBtn")?.click(); renderTabbar(); });
 // Menú desplegable: tocar el título de un área la cierra (queda solo el título) o la abre. Se recuerda en este dispositivo.
 // Menú: de entrada solo "General" está abierto; los demás grupos se abren con la flechita (y se recuerda lo que cada persona abrió).
-const navClosed = (() => { const def = () => new Set([...new Set(SECTIONS.map(s => s.g))].filter(g => g !== "General" && g !== "Solicitud de pedidos")); try { const v = localStorage.getItem("rmh-navclosed2"); return v ? new Set(JSON.parse(v)) : def(); } catch { return def(); } })();
+const navClosed = (() => { const def = () => new Set([...new Set(SECTIONS.map(s => s.g))].filter(g => g !== "General" && g !== "Solicitud de pedidos" && g !== "Comercial")); try { const v = localStorage.getItem("rmh-navclosed2"); return v ? new Set(JSON.parse(v)) : def(); } catch { return def(); } })();
 // Al entrar después de salir de la app (o la primera vez en este dispositivo): General abierto y el área de la persona
 // (Diseño gráfico para diseñadores, Community Manager para CM); lo demás, comprimido. Mientras se usa, se recuerda lo que se abre.
 function navResetFor(role){
-  const open = new Set(["General", "Solicitud de pedidos", role === "Diseñador" ? "Diseño gráfico" : role === "CM" ? "Community Manager" : role === "Administración" ? "Administración de Marketing" : ""]);
+  const open = new Set(["General", "Solicitud de pedidos", "Comercial", role === "Diseñador" ? "Diseño gráfico" : role === "CM" ? "Community Manager" : role === "Administración" ? "Administración de Marketing" : ""]);
   navClosed.clear(); [...new Set(SECTIONS.map(s => s.g))].filter(g => !open.has(g)).forEach(g => navClosed.add(g));
   try { localStorage.setItem("rmh-navclosed2", JSON.stringify([...navClosed])); localStorage.removeItem("rmh-navreset"); } catch {}
 }
@@ -25089,7 +25091,7 @@ function renderNav(){
     const items = SECTIONS.filter(s => s.g === g && can(s.k) && (!s.hide || (isRevisor() && s.k === "inbox")));
     if (!items.length) return "";
     const shut = !isRevisor() && !isComercial() && navClosed.has(g); // el Revisor tiene una sola sección: siempre a la vista
-    if (g === "Solicitud de pedidos") return pcNavGroup(items, shut); // v421
+    if (g === "Solicitud de pedidos" || (g === "Comercial" && isComercial())) return pcNavGroup(items, shut); // v421 · v491: el comprador (rol Comercial) sigue viendo «Pedidos → Mis pedidos de activaciones»
     return `<div class="nav-group${shut ? " closed" : ""}"><button type="button" class="nav-label navtog" data-navtog="${esc(g)}" aria-expanded="${!shut}">${g}${shut ? items.map(x => navBadge(x.k)).join("") : ""}${icon("chevron-down")}</button>${items.map(s => `<a href="#${s.k}" data-page="${s.k}" title="${esc(s.n || s.l)}" class="${page===s.k || (s.k === "paneldg" && PANEL_DG_KEYS.includes(page)) || (s.k === "panelcm" && PANEL_CM_KEYS.includes(page)) ?"on":""}${s.k === "solped" ? " pcnav" : ""}">${icon(s.i)}<span>${s.n || s.l}</span>${s.k==="mensajes" && chatUnreadTotal() ? `<span class="count msgc">${chatUnreadTotal()}</span>` : ""}${s.k==="alertas" && alerts().length ? `<span class="count">${alerts().length}</span>` : ""}${navBadge(s.k)}</a>`).join("")}</div>`;
   }).join("");
   document.querySelectorAll('.nav a[data-page="paneldg"], .nav a[data-page="panelcm"]').forEach(a => a.classList.toggle("wknew", workNew(a.dataset.page) > 0));

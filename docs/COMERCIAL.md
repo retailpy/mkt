@@ -8,7 +8,7 @@
 
 ## 1. Qué es
 
-Sección **Comercial** del menú (General → Comercial): «Ofertas de Comercial» · *Todas las ofertas de Superseis, Stock y Delimarket
+Sección **Comercial** del menú (área **Comercial** → Comercial; desde v491, antes estaba en General; debajo está **Pedido Comercial**, los pedidos de los compradores): «Ofertas de Comercial» · *Todas las ofertas de Superseis, Stock y Delimarket
 en un solo lugar.* Muestra las ofertas que manda el departamento Comercial en Excel a carpetas de Google Drive, listas para diseñar.
 
 **Página principal (v194):** debajo del encabezado están los 3 supermercados con sus **9 accesos** (sin pantallas intermedias;
