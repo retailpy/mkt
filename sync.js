@@ -5,6 +5,7 @@
 //   s:<nombre>          compartida con todo el equipo
 //   notes:<persona>     bloc de notas (solo lo ve su dueño)
 //   prompts:<persona>   historial de prompts (solo lo ve su dueño)
+//   comchk:<persona>    checks de las filas de Comercial (v304; solo los ve su dueño)
 //   thread:<id>         conversación privada (solo la ven sus dos participantes)
 //   chat:<grupo>        mensajes de un grupo del Chat (solo los ven sus integrantes, según s:CHAT_GROUPS)
 // Encuestas y sugerencias (s:SURVEYS, s:SUGGESTIONS) solo las lee y guarda Admin total; los grupos los edita solo Admin total.
@@ -56,6 +57,9 @@ const RMH = (() => {
     META_FOLLOWERS:[() => META_FOLLOWERS, v => { META_FOLLOWERS = v || {}; }],
     META_DEMO:[() => META_DEMO, v => { META_DEMO = v || {}; }],
     META_POSTS:[() => META_POSTS, v => { META_POSTS = v || {}; }],
+    META_STORIES:[() => META_STORIES, v => { META_STORIES = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v362: historias de Instagram (api/historias)
+    STORY_SHARES:[() => STORY_SHARES, v => { STORY_SHARES = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v444: historias que volvimos a subir (las agrega la CM)
+    STORY_IMGS:[() => STORY_IMGS, v => { STORY_IMGS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v364: imágenes de las historias del top, en Drive
     META_CREATIVES:[() => META_CREATIVES, v => { META_CREATIVES = v || {}; }],
     META_INBOX:[() => META_INBOX, v => { META_INBOX = v || {}; }],
     META_DM:[() => META_DM, v => { META_DM = v || {}; }], // mensajes de Instagram en vivo (los escribe el webhook)
@@ -65,7 +69,9 @@ const RMH = (() => {
     RECLAMOS:[() => RECLAMOS, v => { RECLAMOS = Array.isArray(v) ? v : []; }], // solo Admin total, Admin y CM
     META_REFS:[() => META_REFS, v => { META_REFS = v || {}; }],
     COMERCIAL:[() => COMERCIAL, v => { COMERCIAL = v || {}; }], // lo escribe el servidor (ofertas de Comercial)
-    CHANNEL_POSTS:[() => CHANNEL_POSTS, v => { CHANNEL_POSTS = v; }],
+    // v358: sin publicaciones de Canal de marcas que no tienen Canal de WhatsApp (Delimarket). Si alguna llega (cargada
+    // desde una app sin actualizar), se descarta acá y, al guardar, se borra también de la base.
+    CHANNEL_POSTS:[() => CHANNEL_POSTS, v => { CHANNEL_POSTS = Array.isArray(v) && typeof brandHasCanal === "function" ? v.filter(k => !k || typeof k !== "object" || brandHasCanal(k.brand)) : v; }],
     MAIN_PRIORITIES:[() => MAIN_PRIORITIES, v => { MAIN_PRIORITIES = v; }],
     CHAT_GROUPS:[() => CHAT_GROUPS, v => { CHAT_GROUPS = v; }],
     PRESENCE:[() => PRESENCE, v => { PRESENCE = v || {}; }],
@@ -74,31 +80,96 @@ const RMH = (() => {
     STICKER_FAVS:[() => STICKER_FAVS, v => { STICKER_FAVS = v || {}; }],
     APP_FLAGS:[() => APP_FLAGS, v => { APP_FLAGS = v || {}; }],
     TEAM_IDEAS:[() => TEAM_IDEAS, v => { TEAM_IDEAS = Array.isArray(v) ? v : []; }],
-    // Locales de cada cadena para el mapa de TV Impacto (lista inicial “para revisar” hasta que Admin total la guarde).
-    LOCALES:[() => LOCALES || LOCALES_BASE, v => { LOCALES = v && typeof v === "object" && Array.isArray(v.list) ? v : null; }],
+    CM_LOAD:[() => CM_LOAD, v => { CM_LOAD = v && typeof v === "object" && !Array.isArray(v) ? v : { times:{}, vidLeft:{}, avail:{}, off:[], accounts:{} }; }], // carga de los CM: tiempos, horarios, ausencias y cuentas
+    MSG_DUTY:[() => MSG_DUTY, v => { MSG_DUTY = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // Mensajes: la atención de cada día por persona
+    CM_REMINDERS:[() => CM_REMINDERS, v => { CM_REMINDERS = Array.isArray(v) ? v : CM_REM_DEF.map(r => ({ ...r, days:[...r.days] })); }], // recordatorios fijos del calendario de CM (v209)
+    CM_ACTS:[() => CM_ACTS, v => { CM_ACTS = Array.isArray(v) ? v : []; }], // actividades de CM (encuestas, fotos, DL, regalos, sorteos, vales) (v220)
+    PLAN_TXT:[() => PLAN_TXT, v => { PLAN_TXT = Array.isArray(v) ? v : []; }], // Plan de posteo: calendario de texto del mes (v249)
+    INFLUENCERS:[() => INFLUENCERS, v => { INFLUENCERS = Array.isArray(v) ? v : []; }], // cumpleaños de influencers de las marcas (solo Admin total y CM)
+    // v428 · Influencers (CM): la lista con lo que sube cada uno por mes, lo marcado y verificado, y lo que trae Instagram (solo lectura)
+    INFLU_PLAN:[() => INFLU_PLAN, v => { INFLU_PLAN = Array.isArray(v) ? v : JSON.parse(JSON.stringify(IFL_DEF)); }],
+    INFLU_MARKS:[() => INFLU_MARKS, v => { INFLU_MARKS = Array.isArray(v) ? v : []; }],
+    META_INFLU:[() => META_INFLU, v => { META_INFLU = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }],
+    ESCRACHES:[() => ESCRACHES, v => { ESCRACHES = Array.isArray(v) ? v : []; }], // Búsqueda de Escraches: los cargados y las marcas (solo Admin total, Admin y CM)
+    PEDIDOS_COM:[() => PEDIDOS_COM, v => { PEDIDOS_COM = Array.isArray(v) ? v : []; }],
+    ADM_JOBS:[() => ADM_JOBS, v => { ADM_JOBS = Array.isArray(v) ? v : []; }], // v401: Tablero de trabajos de Administración de Marketing (solo Admin total, Admin y Administración; también en la base)
+    ADM_EVENTS:[() => ADM_EVENTS, v => { ADM_EVENTS = Array.isArray(v) ? v : []; }], // v401: Eventos de Administración (lo mismo)
+    ADM_PROV:[() => ADM_PROV, v => { ADM_PROV = Array.isArray(v) ? v : []; }], // v472: Proveedores de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
+    ADM_PROV_PRE:[() => ADM_PROV_PRE, v => { ADM_PROV_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v474: los precios de los proveedores (asientos de SAP con monto): solo Marlene, Admin y Admin total
+    ADM_LOC:[() => ADM_LOC, v => { ADM_LOC = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v477: lo que se completa de cada local (ciudad, encargado, teléfono…): solo Admin total, Admin y Administración
+    ADM_MEDIOS:[() => ADM_MEDIOS, v => { ADM_MEDIOS = Array.isArray(v) ? v : []; }], // v486: Publicidad en medios (TV, radio, prensa, vía pública, influencers): como todo lo del área
+    ADM_MED_PRE:[() => ADM_MED_PRE, v => { ADM_MED_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v486: el costo de cada aviso: solo Marlene, Admin y Admin total
+    ADM_FACT:[() => ADM_FACT, v => { ADM_FACT = Array.isArray(v) ? v : []; }], // v460: Facturas del mes de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
+    ADM_FOTOS:[() => ADM_FOTOS, v => { ADM_FOTOS = Array.isArray(v) ? v : []; }], // v405: Fotos en los locales (lo mismo) // v242: pedidos de activaciones de Comercial (los compradores)
+    CAMP_FOLDERS:[() => CAMP_FOLDERS, v => { CAMP_FOLDERS = Array.isArray(v) ? v : CF_DEF.map(c => ({ ...c, brands:[...c.brands] })); }], // v344: campañas (carpetas de la Planificación)
+    APP_VIDEO:[() => APP_VIDEO, v => { APP_VIDEO = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v374: el video de la app (v394: lo ve todo el equipo; lo cambia Admin total)
+    DRAFTS:[() => DRAFTS, v => { DRAFTS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; window.draftsSynced?.(); }], // v369: borradores de pedidos (solo Admin total)
+    AGENTS:[() => AGENTS, v => { AGENTS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v326: entrenamiento y skills de los agentes (Oficina de Agentes)
+    AGENT_CHAT:[() => AGENT_CHAT, v => { AGENT_CHAT = Array.isArray(v) ? v : []; }], // v326: las charlas con los agentes
+    PROMPT_LOG:[() => PROMPT_LOG, v => { PROMPT_LOG = Array.isArray(v) ? v : []; }], // v334: los prompts de imágenes que se generan (sin nombres; SantIAgo)
+    COPY_LOG:[() => COPY_LOG, v => { COPY_LOG = Array.isArray(v) ? v : []; }], // v334: los copys del Generador de copy (sin nombres; ClaudIA)
+    CRONOGRAMA:[() => CRONOGRAMA, v => { CRONOGRAMA = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v326: Cronograma de Acciones (lo cambia Admin total)
+    RESUMEN_EJEC:[() => RESUMEN_EJEC, v => { RESUMEN_EJEC = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v400: notas del Resumen ejecutivo (reunión con el CEO; Admin total y Admin)
+    TV_SCREENS:[() => TV_SCREENS, v => { TV_SCREENS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v266: qué muestra cada televisor (TV 1 a TV 4); lo cambia Admin total
+    // v375 · Panel de Seguimiento: quién lo ve (lo cambia Admin total) y el panel (solo esas personas y Admin total; también en la base).
+    // Si a esta persona le dan el acceso, se trae el panel enseguida; si se lo sacan, se borra la copia de este dispositivo.
+    SEG_ACCESS:[() => SEG_ACCESS, v => { const was = segIn(); SEG_ACCESS = Array.isArray(v) ? v.filter(x => typeof x === "string") : [...SEG_ACCESS_DEF]; const now = segIn();
+      if (now && !was) setTimeout(() => catchUp(), 300);
+      if (was && !now){ SEGUIMIENTO = undefined; base.delete("s:SEGUIMIENTO"); } }],
+    SEGUIMIENTO:[() => SEGUIMIENTO, v => { SEGUIMIENTO = v && typeof v === "object" && !Array.isArray(v) ? v : undefined; }], // sin datos de la base: undefined (no se crea solo)
   };
   // Claves que solo existen para Admin total (la base no se las deja leer ni guardar al resto).
-  const ADMIN_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS"]);
+  const ADMIN_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS", "s:DRAFTS"]); // v369: los borradores de pedidos
   // Claves que solo existen para Admin total, Admin y CM (reclamos de clientes: tienen nombres y datos personales).
-  const CM_ONLY = new Set(["s:RECLAMOS", "s:META_DM", "s:META_DM_LOG", "s:META_IG_ACT"]);
+  const CM_ONLY = new Set(["s:RECLAMOS", "s:ESCRACHES", "s:META_DM", "s:META_DM_LOG", "s:META_IG_ACT", "s:INFLU_PLAN", "s:INFLU_MARKS", "s:META_INFLU"]); // v428: Influencers (en la base los lee el equipo; acá solo los bajan quienes ven la sección)
   const isCMish = () => ["Admin total", "Admin", "CM"].includes(member?.role);
+  // v486: Administración de Marketing ve Influencers (desde v460 tenía la sección pero no bajaba los datos): solo los baja para ver, nunca los guarda.
+  const IFL_KEYS = new Set(["s:INFLU_PLAN", "s:INFLU_MARKS", "s:META_INFLU"]), isAdmRole = () => member?.role === "Administración";
+  // Claves que solo leen y guardan Admin total y CM (Admin, no): los cumpleaños de influencers.
+  const ATCM_ONLY = new Set(["s:INFLUENCERS", "s:PLAN_TXT"]);
+  const isATCM = () => ["Admin total", "CM"].includes(member?.role);
+  // Claves que solo usan Admin total y Admin (v326: la Oficina de Agentes): las demás personas no las bajan.
+  const ADM_ONLY = new Set(["s:AGENTS", "s:AGENT_CHAT", "s:CRONOGRAMA", "s:RESUMEN_EJEC"]); // v400: + el Resumen ejecutivo // solo Admin total y Admin (también en la base) · v394: s:APP_VIDEO lo lee todo el equipo
+  const isAdm = () => ["Admin total", "Admin"].includes(member?.role);
+  // v401: Administración de Marketing: solo la bajan y la guardan Admin total, Admin y el rol Administración (también en la base).
+  const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC", "s:ADM_MEDIOS"]); // v486: + la publicidad en medios · v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
+  // v490: los Locales los baja todo el equipo (solo para leer; los guardan solo Admin total, Admin y Administración, también en la base).
+  const TEAM_READ = new Set(["s:ADM_LOC"]);
+  // v475: Alyssa es «Admin digital»: Admin total en todo lo demás, pero no baja ni guarda nada de Administración de Marketing.
+  const ADM_DIGITAL = new Set(["alyssa"]), isDigital = () => member?.role === "Admin total" && ADM_DIGITAL.has(me);
+  const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role) && !isDigital();
+  // v474: los precios de los proveedores los bajan y los guardan solo Admin total, Admin y Marlene (también en la base).
+  const PRICE_ONLY = new Set(["s:ADM_PROV_PRE", "s:ADM_MED_PRE"]), // v486: + el costo de los avisos en medios
+    isPrice = () => (isAdm() && !isDigital()) || (member?.role === "Administración" && me === "marlene");
+  // v476: la pauta de Meta Ads (campañas, anuncios, las pautas del mes, el plan y el presupuesto) la bajan y la guardan solo
+  // Admin total (Fede y Alyssa, Admin digital) y Admin (también en la base).
+  const PAUTA_ONLY = new Set(["s:CAMPAIGNS", "s:META_ADS", "s:META_CREATIVES", "s:PAUTA_PLAN", "s:PAUTA_LIMITS"]);
   // Claves que todos leen pero solo Admin total guarda. (Los grupos de chat los crea cualquiera: la base controla
   // que cada uno cambie solo los suyos.)
-  const ADMIN_WRITE = new Set([]);
+  const ADMIN_WRITE = new Set(["s:TV_SCREENS", "s:CRONOGRAMA", "s:APP_VIDEO", "s:SEG_ACCESS"]); // v326: el Cronograma de Acciones lo mira Admin y lo cambia Admin total · v374: el video de la app · v375: quién ve el Panel de Seguimiento
   const isAT = () => member?.role === "Admin total";
+  // v454 · Encuestas y Sugerencias: solo Fede (ni los otros Admin total las bajan ni las guardan; también en la base).
+  const FEDE_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS"]), isFede = () => isAT() && me === "fede";
+  // v375: el Panel de Seguimiento (s:SEGUIMIENTO) lo bajan y lo guardan solo las personas de s:SEG_ACCESS y Admin total.
+  const segIn = () => !!member && !["Revisor", "Comercial", "TV"].includes(member.role) && (isAT() || (Array.isArray(SEG_ACCESS) ? SEG_ACCESS : []).includes(me));
 
   let me = null, member = null, previewing = false, ready = false;
   const base = new Map(); // clave → { v: versión en el servidor, json: lo último que coincidió con el servidor }
 
   function localKeys(){
-    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k))), "notes:" + me, "prompts:" + me,
+    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole())) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k) || (TEAM_READ.has(k) && !["Revisor", "Comercial", "TV"].includes(member?.role))) && (isPrice() || !PRICE_ONLY.has(k)) && (isAdm() || !PAUTA_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
       ...THREADS.filter(t => t.a === me || t.b === me).map(t => "thread:" + t.id),
       ...CHAT_GROUPS.filter(g => chatMember(g, { id:me, role:member?.role })).map(g => "chat:" + g.id)]; // siempre con quien inició sesión
   }
+  // Las filas que esta persona usa: sus colecciones, sus charlas y sus grupos de chat. Las demás (claves viejas que el
+  // código ya no conoce, como s:OBJ_PROPOSALS, o que puede leer pero no usa, como s:PLAN_TXT para Diseño) no se bajan.
+  // Antes se intentaban aplicar en cada revisión, fallaban (o no quedaban anotadas) y se volvían a bajar cada 10 s.
+  function wantedFn(){ const keys = new Set(localKeys()); return k => k.startsWith("thread:") || k.startsWith("chat:") || keys.has(k); }
   function getLocal(key){
-    if (key.startsWith("s:")) return SHARED[key.slice(2)][0]();
+    if (key.startsWith("s:")){ const h = SHARED[key.slice(2)]; return h ? h[0]() : undefined; }
     if (key.startsWith("notes:")) return NOTES[me] || [];
     if (key.startsWith("prompts:")) return PROMPT_HISTORY[me] || [];
+    if (key.startsWith("comchk:")) return COM_CHECKS[me] || {};
     if (key.startsWith("chat:")){ const id = key.slice(5); return CHATS[id] || (CHATS[id] = { id, msgs:[], seen:{} }); }
     return THREADS.find(t => "thread:" + t.id === key);
   }
@@ -106,6 +177,7 @@ const RMH = (() => {
     if (key.startsWith("s:")){ const h = SHARED[key.slice(2)]; if (h) h[1](v); }
     else if (key.startsWith("notes:")){ if (key === "notes:" + me) NOTES[me] = v; }
     else if (key.startsWith("prompts:")){ if (key === "prompts:" + me) PROMPT_HISTORY[me] = v; }
+    else if (key.startsWith("comchk:")){ if (key === "comchk:" + me) COM_CHECKS[me] = v || {}; }
     else if (key.startsWith("chat:")) CHATS[key.slice(5)] = v;
     else if (key.startsWith("thread:")){ const i = THREADS.findIndex(t => "thread:" + t.id === key); if (i >= 0) THREADS[i] = v; else THREADS.push(v); }
   }
@@ -166,8 +238,14 @@ const RMH = (() => {
   let flushing = null, lastSeen = "", changedAt = 0, dirtySince = 0, rerenderPending = false, saveErrShown = false, retryAt = 0;
   // Pendiente de guardar: cambió desde lo último del servidor, o todavía no existe en la base (v 0: se crea).
   // De solo lectura: las escriben las funciones de Meta; la app las lee pero nunca las guarda.
-  const READONLY = new Set(["s:META_FOLLOWERS", "s:META_DEMO", "s:META_POSTS", "s:META_CREATIVES", "s:META_INBOX", "s:META_REFS", "s:COMERCIAL", "s:META_DM", "s:META_DM_LOG", "s:META_IG_ACT"]);
-  const noSave = k => READONLY.has(k) || (ADMIN_WRITE.has(k) && !isAT());
+  const READONLY = new Set(["s:META_FOLLOWERS", "s:META_DEMO", "s:META_POSTS", "s:META_CREATIVES", "s:META_INBOX", "s:META_REFS", "s:COMERCIAL", "s:META_DM", "s:META_DM_LOG", "s:META_IG_ACT", "s:META_STORIES", "s:META_INFLU"]);
+  // El Revisor (usuario de la revisión de Meta) solo guarda “contestado” y su presencia: la base tampoco le deja otra cosa.
+  const REVISOR_SAVE = new Set(["s:INBOX_DONE", "s:PRESENCE"]);
+  // Comercial (los compradores) solo guarda sus pedidos, su presencia y su perfil: la base tampoco le deja otra cosa.
+  const COMERCIAL_SAVE = new Set(["s:PEDIDOS_COM", "s:PRESENCE", "s:PEOPLE"]);
+  // TV (v266, los televisores de la oficina) solo guarda su presencia y su perfil: la base tampoco le deja otra cosa.
+  const TV_SAVE = new Set(["s:PRESENCE", "s:PEOPLE"]);
+  const noSave = k => READONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole()) || (ADMIN_WRITE.has(k) && !isAT()) || (FEDE_ONLY.has(k) && !isFede()) || (PRICE_ONLY.has(k) && !isPrice()) || (ADMMKT_ONLY.has(k) && !isAdmMkt()) || (PAUTA_ONLY.has(k) && !isAdm()) || (member?.role === "Revisor" && !REVISOR_SAVE.has(k)) || (member?.role === "Comercial" && !COMERCIAL_SAVE.has(k)) || (member?.role === "TV" && !TV_SAVE.has(k));
   function dirtyKeys(){ return localKeys().filter(k => { if (noSave(k) || getLocal(k) === undefined) return false; const b = base.get(k); return !b || b.v === 0 || C(enc(getLocal(k))) !== b.json; }); }
   async function saveKey(key){
     if (noSave(key)) return;
@@ -183,7 +261,7 @@ const RMH = (() => {
       if (!row){ base.delete(key); continue; }
       const merged = merge(b?.json ? JSON.parse(b.json) : undefined, enc(getLocal(key)), row.data, CONVO(key));
       base.set(key, { v:row.version, json:C(row.data) });
-      setLocal(key, dec(merged)); scheduleRender();
+      setLocal(key, dec(merged)); scheduleRender([key]);
     }
   }
   // Una conexión colgada no puede trabar el guardado: a los 20 s se corta y se reintenta.
@@ -298,13 +376,150 @@ const RMH = (() => {
     base.set(key, { v:row.version, json:C(row.data) });
     return true;
   }
+  // ---------- solo lo que cambió (v320) ----------
+  // Cuando cambia una colección grande, la base anota solo lo que cambió respecto de la versión anterior
+  // (public.app_state_delta, migración 20261102120000_solo_los_cambios.sql). Si este dispositivo tiene la versión
+  // anterior, pide esos pasos (unos KB) y los aplica, en vez de bajar la fila entera (s:posts, 214 KB, se bajaba ~580
+  // veces por día). Si falta algún paso, si algo no coincide (largo, ids) o si falla, baja la fila entera como antes.
+  const DELTA_MIN = 8000, DELTA_MAX = 40;
+  let deltaOff = false; // la base todavía no tiene la tabla (o no la deja leer): no se vuelve a intentar en esta sesión
+  /*DELTA*/function applyDelta(cur, d){
+    const isO = x => !!x && typeof x === "object" && !Array.isArray(x), K = x => JSON.stringify(x);
+    if (!isO(d)) return null;
+    if (d.t === "o"){ // objeto: claves nuevas o cambiadas, y claves borradas
+      if (!isO(cur) || !isO(d.ch) || !Array.isArray(d.rm)) return null;
+      const out = { ...cur }; d.rm.forEach(k => { delete out[k]; }); Object.assign(out, d.ch);
+      return Object.keys(out).length === d.n ? out : null;
+    }
+    if (d.t !== "a" || !Array.isArray(cur) || !Array.isArray(d.ch) || !Array.isArray(d.rm)) return null;
+    // Cada elemento por su id; si el id se repite, la segunda vez es [id, 1], la tercera [id, 2]… (igual que la base).
+    const okId = x => isO(x) && (typeof x.id === "string" || typeof x.id === "number"), seen = new Map(), m = new Map(), ci = [];
+    for (const x of cur){ if (!okId(x)) return null; const n = seen.get(K(x.id)) || 0; seen.set(K(x.id), n + 1); const k = K(n ? [x.id, n] : x.id); ci.push(k); m.set(k, x); }
+    const rm = new Set(d.rm.map(K)); rm.forEach(k => m.delete(k));
+    for (let j = 0; j < d.ch.length; j++){ const x = d.ch[j], n = Array.isArray(d.co) ? d.co[j] || 0 : 0; if (!okId(x)) return null; m.set(K(n ? [x.id, n] : x.id), x); }
+    let ids = null;
+    if (Array.isArray(d.ord)) ids = d.ord.map(K);
+    else if (Array.isArray(d.add) && (d.pos === "head" || d.pos === "tail")){
+      const add = d.add.map(K), addS = new Set(add), kept = ci.filter(k => !rm.has(k) && !addS.has(k));
+      ids = d.pos === "head" ? [...add, ...kept] : [...kept, ...add];
+    }
+    if (!ids || ids.length !== d.n || ids.length !== m.size || new Set(ids).size !== ids.length) return null;
+    const out = ids.map(k => m.get(k));
+    return out.some(x => x === undefined) ? null : out;
+  }/*FIN DELTA*/
+  // La fila de una clave en la versión "to", armada con los pasos anotados desde "from" ({ v, json }); null si no se puede.
+  async function deltaRow(key, to, from){
+    if (deltaOff || !from || !(from.v > 0) || !(to > from.v) || to - from.v > DELTA_MAX || (from.json?.length || 0) < DELTA_MIN) return null;
+    try {
+      const { data: ds, error } = await sb.from("app_state_delta").select("version, d").eq("key", key).gt("version", from.v).lte("version", to).order("version");
+      if (error){ if (/PGRST20[0-9]|42P01|42501|does not exist|schema cache|permission/i.test(`${error.code || ""} ${error.message || ""}`)) deltaOff = true; return null; }
+      if (!Array.isArray(ds) || ds.length !== to - from.v || ds.some((r, i) => r.version !== from.v + i + 1)) return null;
+      let cur = JSON.parse(from.json);
+      for (const r of ds){ cur = applyDelta(cur, r.d); if (cur === null) return null; }
+      deltaStats.hits++; return { key, version:to, data:cur };
+    } catch (e){ console.warn("delta", key, e); return null; }
+  }
+  const deltaStats = { hits:0, full:0 }; // para revisar desde la consola: RMH.deltaStats
+  // Lo último de una clave: con los pasos si se puede; si no, la fila entera.
+  async function getRow(key, to){
+    const r = await deltaRow(key, to, base.get(key)); if (r) return r;
+    deltaStats.full++;
+    const { data: row } = await sb.from("app_state").select("key, data, version").eq("key", key).maybeSingle();
+    return row;
+  }
+  // v355: una sola descarga a la vez por clave. El en vivo y la revisión de respaldo (o volver a la app) muchas veces
+  // piden la misma fila en el mismo momento y se bajaba dos veces (en los registros del 12/11, más o menos la mitad de
+  // las descargas grandes salían repetidas). Si ya se está bajando esa clave (en esa versión o una más nueva), se espera.
+  const inflight = new Map(); // clave → { to, p }
+  function rowOnce(key, to){
+    const f = inflight.get(key); if (f && f.to >= to) return f.p;
+    const p = getRow(key, to).catch(e => { console.warn("row", key, e); return null; })
+      .finally(() => { if (inflight.get(key)?.p === p) inflight.delete(key); });
+    inflight.set(key, { to, p }); return p;
+  }
+  // ---------- copia en el dispositivo ----------
+  // Lo último que vino de la base queda guardado en este dispositivo (IndexedDB, aparte para cada usuario). Al abrir o
+  // recargar la app se pide solo la lista de versiones (unos KB) y se bajan únicamente las colecciones que cambiaron
+  // desde la última vez. Antes se bajaba la tabla entera (más de 3 MB) cada vez que alguien abría o recargaba la app.
+  // Si el navegador no deja usar IndexedDB (modo privado, por ejemplo), se baja todo como antes. Al cerrar sesión se borra.
+  const cache = (() => {
+    const DB = "rmh-cache", ST = "rows";
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error("sin IndexedDB"));
+      const t = setTimeout(() => rej(new Error("IndexedDB no responde")), 3000);
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST, { keyPath:"id" }); };
+      r.onsuccess = () => { clearTimeout(t); res(r.result); };
+      r.onerror = () => { clearTimeout(t); rej(r.error); };
+    }).catch(e => { dbp = null; throw e; }));
+    const range = uid => IDBKeyRange.bound(uid + "|", uid + "|\uffff");
+    const done = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
+    return {
+      // clave → { v, json } de lo guardado para este usuario
+      async read(uid){
+        const db = await open(), req = db.transaction(ST).objectStore(ST).getAll(range(uid));
+        const rows = await new Promise((res, rej) => { req.onsuccess = () => res(req.result || []); req.onerror = () => rej(req.error); });
+        return new Map(rows.filter(r => r && typeof r.json === "string").map(r => [r.key, { v:r.v, json:r.json }]));
+      },
+      async write(uid, puts, dels){
+        const db = await open(), tx = db.transaction(ST, "readwrite"), st = tx.objectStore(ST);
+        puts.forEach(([key, v, json]) => st.put({ id:uid + "|" + key, key, v, json }));
+        dels.forEach(key => st.delete(uid + "|" + key));
+        return done(tx);
+      },
+      async clear(uid){ const db = await open(), tx = db.transaction(ST, "readwrite"); tx.objectStore(ST).delete(range(uid)); return done(tx); },
+    };
+  })();
+  const cached = new Map(); // clave → versión que quedó guardada en el dispositivo
+  let caching = null, cacheOff = false; // cacheOff: este navegador no deja guardar la copia (no se reintenta)
+  // Copia al dispositivo lo que cambió en la base desde la última vez (la base de cada clave, no lo que falta guardar).
+  function saveCache(){
+    const uid = member?.user_id;
+    if (!ready || previewing || !uid || cacheOff || caching) return caching || Promise.resolve();
+    const puts = [], dels = [];
+    base.forEach((b, k) => { if (b.v > 0 && cached.get(k) !== b.v) puts.push([k, b.v, b.json]); });
+    cached.forEach((v, k) => { if (!(base.get(k)?.v > 0)) dels.push(k); });
+    if (!puts.length && !dels.length) return Promise.resolve();
+    caching = cache.write(uid, puts, dels)
+      .then(() => { puts.forEach(([k, v]) => cached.set(k, v)); dels.forEach(k => cached.delete(k)); })
+      .catch(e => { cacheOff = true; console.warn("saveCache", e); })
+      .finally(() => { caching = null; });
+    return caching;
+  }
+  setInterval(saveCache, 30000);
+  addEventListener("pagehide", () => saveCache());
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveCache(); });
+
   async function loadAll(){
-    const { data, error } = await sb.from("app_state").select("key, data, version");
+    // 1) La lista de lo que hay en la base, solo clave y versión. 2) Lo que ya está en el dispositivo con la misma
+    // versión se usa de ahí. 3) Se baja solo lo que falta o cambió.
+    const { data: list, error } = await sb.from("app_state").select("key, version");
     if (error) throw error;
+    let saved = new Map();
+    try { saved = await cache.read(member.user_id); } catch (e){ cacheOff = true; console.warn("cache", e); }
+    const wanted = wantedFn(), data = [], need = [];
+    list.filter(r => wanted(r.key)).forEach(r => {
+      const c = saved.get(r.key);
+      if (c && c.v === r.version){ try { data.push({ key:r.key, version:c.v, data:JSON.parse(c.json) }); return; } catch (e) {} }
+      need.push(r.key);
+    });
+    // v320: lo que está en el dispositivo con una versión anterior se completa con los pasos anotados.
+    const vers = new Map(list.map(r => [r.key, r.version]));
+    const viaDelta = await Promise.all(need.map(k => deltaRow(k, vers.get(k), saved.get(k))));
+    viaDelta.forEach(r => { if (r) data.push(r); });
+    const rest = need.filter((k, i) => !viaDelta[i]); deltaStats.full += rest.length;
+    need.length = 0; need.push(...rest);
+    for (let i = 0; i < need.length; i += 50){
+      const { data: rows, error: e2 } = await sb.from("app_state").select("key, data, version").in("key", need.slice(i, i + 50));
+      if (e2) throw e2;
+      data.push(...(rows || []));
+    }
+    cached.clear(); saved.forEach((c, k) => cached.set(k, c.v)); // lo que quedó en el dispositivo: saveCache ordena el resto
     base.clear();
     THREADS = []; // solo las conversaciones que vienen del servidor
     data.sort((a, b) => (a.key.startsWith("s:") ? 0 : 1) - (b.key.startsWith("s:") ? 0 : 1)); // primero los grupos, después sus mensajes
-    data.forEach(row => { if (row.key.startsWith("thread:") || row.key.startsWith("chat:") || localKeys().includes(row.key)) applyRow(row); });
+    data.forEach(row => { if (row.key.startsWith("thread:") || row.key.startsWith("chat:") || localKeys().includes(row.key)){ try { applyRow(row); } catch (e){ console.warn("loadAll", row.key, e); } } });
     // Las que todavía no están en la base: su base es el valor inicial (versión 0). Así, si otra persona la crea
     // mientras tanto, lo que se cargó acá se combina en vez de perderse.
     localKeys().forEach(k => { if (!base.has(k) && getLocal(k) !== undefined) base.set(k, { v:0, json:C(enc(getLocal(k))) }); });
@@ -315,7 +530,11 @@ const RMH = (() => {
   // cargando algo (una ventana abierta o un formulario a medio escribir): así no se pierde lo que escribió.
   let typingForm = null;
   document.addEventListener("input", e => { const fm = e.target.closest && e.target.closest("#content form"); if (fm) typingForm = fm; });
-  document.addEventListener("submit", () => { typingForm = null; setTimeout(() => { if (rerenderPending) scheduleRender(); }, 0); }, true);
+  // Si al tocar Guardar faltaba un dato, el formulario sigue abierto con lo escrito: no se redibuja (si no, se borraba).
+  const hasText = f => [...f.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), textarea")].some(x => x.value.trim());
+  document.addEventListener("submit", e => { const fm = e.target; typingForm = null; setTimeout(() => {
+    if (fm && fm.closest && fm.closest("#content") && document.body.contains(fm) && hasText(fm)){ typingForm = fm; return; }
+    if (rerenderPending) scheduleRender(); }, 0); }, true);
   function busy(){
     const f = document.activeElement;
     if (f && f.id === "chatInput" && !document.querySelector("#content aside.drawer")) return false; // el chat se actualiza en vivo; render conserva lo que se está escribiendo
@@ -326,9 +545,9 @@ const RMH = (() => {
     const sel = getSelection(); if (page !== "mensajes" && sel && !sel.isCollapsed && sel.rangeCount && document.getElementById("content")?.contains(sel.getRangeAt(0).commonAncestorContainer)) return true;
     return !!(typingForm && document.body.contains(typingForm));
   }
-  function scheduleRender(){
+  function scheduleRender(news){ // news: las claves con datos nuevos de otra persona (no solo quién está conectado)
     if (!ready) return;
-    if (busy()){ rerenderPending = true; try { renderNav(); chatNotify(); } catch (e) {} return; } // el aviso de chat nuevo llega igual, aunque estés escribiendo
+    if (busy()){ rerenderPending = true; try { renderNav(); chatNotify(); window.jobPopCheck?.(); if (news) document.dispatchEvent(new CustomEvent("rmh-pending", { detail:{ keys:news } })); } catch (e) {} return; } // el aviso de chat nuevo (y el de trabajo nuevo o corrección) llega igual, aunque estés escribiendo; el botón Actualizar se destaca
     rerenderPending = false; render();
   }
   document.addEventListener("focusout", () => setTimeout(() => { if (rerenderPending) scheduleRender(); }, 150));
@@ -350,39 +569,82 @@ const RMH = (() => {
       ch.subscribe(status => { if (status === "SUBSCRIBED") ch.track({ since }); });
     } catch (e){ console.error(e); }
   }
-  let channel = null;
+  // ---------- en uso o no ----------
+  // La app está "en uso" si se ve en pantalla y alguien la tocó (mouse, teclado o toque) en los últimos 10 minutos.
+  // Los televisores (rol TV) cuentan siempre como en uso. Si no está en uso (pestaña de fondo, compu o celular que
+  // quedó prendido sin nadie), se revisa cada 2 minutos, y las colecciones grandes que escriben los
+  // servidores (READONLY de más de 30 KB: publicaciones y mensajes de Meta, Comercial, referentes…) no se bajan con
+  // cada cambio: esperan a que vuelva alguien y se traen en ese momento. Lo del equipo (pedidos, notificaciones,
+  // publicaciones, avisos, chat) sigue llegando en vivo igual: de eso dependen el sonido, el título que titila y las
+  // ventanas emergentes cuando la app está de fondo.
+  const IDLE_MS = 10 * 60e3, HEAVY = 30000;
+  let lastAct = Date.now(), lastPoll = 0;
+  const inUse = () => document.visibilityState === "visible" && (member?.role === "TV" || Date.now() - lastAct < IDLE_MS);
+  const heavy = k => READONLY.has(k) && (base.get(k)?.json?.length || 0) > HEAVY;
+  function activity(){ const was = inUse(); lastAct = Date.now(); if (!was && inUse()) catchUp(); } // volvió alguien: se trae lo que quedó esperando
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach(ev => addEventListener(ev, activity, { passive:true, capture:true }));
+  // En vivo (v315): se escucha public.app_state_ver, que lleva solo la clave y la versión de cada cambio (unos bytes).
+  // Antes se escuchaba app_state y Supabase mandaba la fila entera (hasta 700 KB) a cada app abierta en cada cambio.
+  let channel = null, rtOk = false;
   function subscribe(){
-    channel = sb.channel("app_state").on("postgres_changes", { event:"*", schema:"public", table:"app_state" }, async p => {
-      const key = p.new?.key; if (!key || previewing) return;
+    channel = sb.channel("app_state").on("postgres_changes", { event:"*", schema:"public", table:"app_state_ver" }, async p => {
+      const key = p.new?.key; if (!key || previewing || !wantedFn()(key)) return;
       if ((base.get(key)?.v || 0) >= (p.new.version || 0)) return;
-      const { data: row } = await sb.from("app_state").select("key, data, version").eq("key", key).maybeSingle();
-      if (row && applyRow(row)) scheduleRender();
-    }).subscribe(status => { if (status === "SUBSCRIBED") catchUp(); }); // al (re)conectar se trae lo que llegó mientras tanto
+      if (heavy(key) && !inUse()) return; // grande, de los servidores y sin nadie mirando: se baja cuando vuelva alguien (catchUp)
+      const row = await rowOnce(key, p.new.version); // v320: solo lo que cambió, si se puede (v355: sin repetir)
+      if (row && applyRow(row)) scheduleRender([key]);
+    }).subscribe(status => { rtOk = status === "SUBSCRIBED"; if (rtOk) catchUp(); }); // al (re)conectar se trae lo que llegó mientras tanto
   }
   // La conexión en vivo se corta (celular bloqueado, pestaña en segundo plano, wifi, sesión renovada) y lo que llega
-  // durante el corte no se repite. Por eso, además, se revisa qué cambió: cada 10 s, al volver a la app y al volver internet.
-  let catching = false;
-  async function catchUp(){
-    if (!ready || previewing || catching) return; catching = true;
+  // durante el corte no se repite. Por eso, además, se revisa qué cambió: con la app en uso, cada 60 s si el en vivo
+  // anda (es solo un respaldo; hasta v354 cada 30 s) y cada 10 s si está cortado; sin nadie usándola, cada 2 min; y siempre al volver a la
+  // app y al volver internet.
+  let catching = null, catchingFull = false; // si ya se está revisando, el que pide “Actualizar” espera a que termine esa revisión
+  function catchUp(){
+    if (!ready || previewing) return Promise.resolve();
+    const full = inUse();
+    if (catching && (catchingFull || !full)) return catching;
+    if (catching) return catching.then(() => catchUp()); // la revisión en curso dejó lo grande para después: se completa
+    lastPoll = Date.now(); catchingFull = full;
+    catching = catchUpNow(full).finally(() => { catching = null; });
+    return catching;
+  }
+  async function catchUpNow(full){
     try {
       const { data, error } = await sb.from("app_state").select("key, version");
       if (error && isAuthErr(error)) lostSession();
       if (error || !Array.isArray(data)) return;
-      const stale = data.filter(r => (base.get(r.key)?.v || 0) < r.version).map(r => r.key);
+      const wanted = wantedFn();
+      const stale = data.filter(r => wanted(r.key) && (base.get(r.key)?.v || 0) < r.version && (full || !heavy(r.key))).map(r => r.key);
       if (!stale.length) return;
-      let changed = false;
-      for (let i = 0; i < stale.length; i += 50){
-        const { data: rows } = await sb.from("app_state").select("key, data, version").in("key", stale.slice(i, i + 50));
-        (rows || []).forEach(r => { if (applyRow(r)) changed = true; });
-      }
-      if (changed) scheduleRender();
+      const changed = [], vers = new Map(data.map(r => [r.key, r.version]));
+      // Si una fila falla, las demás se aplican igual (antes una sola cortaba la revisión y todo se volvía a bajar).
+      const add = r => { if (r) try { if (applyRow(r)) changed.push(r.key); } catch (e){ console.warn("catchUp", r.key, e); } };
+      // v355: lo que el en vivo ya está bajando no se pide otra vez: se espera esa descarga. Lo demás queda anotado como
+      // “bajándose”, así el en vivo que llegue mientras tanto espera esta revisión en vez de bajarlo de nuevo.
+      const waits = stale.filter(k => inflight.get(k)?.to >= vers.get(k)).map(k => inflight.get(k).p);
+      const todo = stale.filter(k => !(inflight.get(k)?.to >= vers.get(k))), own = new Map();
+      todo.forEach(k => { let res; const p = new Promise(r => { res = r; }); own.set(k, { p, res }); inflight.set(k, { to:vers.get(k), p }); });
+      const done = (k, r) => { const o = own.get(k); if (!o) return; own.delete(k); o.res(r || null); if (inflight.get(k)?.p === o.p) inflight.delete(k); };
+      try {
+        // v320: primero, solo lo que cambió (por pasos); lo que no se puede así, la fila entera.
+        const viaDelta = await Promise.all(todo.map(k => deltaRow(k, vers.get(k), base.get(k))));
+        viaDelta.forEach((r, i) => { if (r){ add(r); done(todo[i], r); } });
+        const rest = todo.filter((k, i) => !viaDelta[i]); deltaStats.full += rest.length;
+        for (let i = 0; i < rest.length; i += 50){
+          const { data: rows } = await sb.from("app_state").select("key, data, version").in("key", rest.slice(i, i + 50));
+          (rows || []).forEach(r => { add(r); done(r.key, r); });
+        }
+      } finally { [...own.keys()].forEach(k => done(k, null)); }
+      (await Promise.all(waits)).forEach(add);
+      if (changed.length) scheduleRender(changed);
     } catch (e) { console.warn("catchUp", e); }
-    finally { catching = false; }
   }
-  setInterval(catchUp, 10000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") catchUp(); });
+  const pollEvery = () => !inUse() ? 120e3 : rtOk ? 60e3 : 10e3; // v355: con el en vivo andando, cada 60 s (antes 30 s)
+  setInterval(() => { if (Date.now() - lastPoll >= pollEvery() - 500) catchUp(); }, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ lastAct = Date.now(); catchUp(); } });
   addEventListener("online", () => catchUp());
-  addEventListener("focus", () => catchUp());
+  addEventListener("focus", () => { lastAct = Date.now(); catchUp(); });
   // La sesión se renueva cada hora: la conexión en vivo tiene que usar el token nuevo.
   try { sb.auth.onAuthStateChange((ev, s) => {
     if (s?.access_token && sb.realtime?.setAuth) sb.realtime.setAuth(s.access_token);
@@ -417,15 +679,15 @@ const RMH = (() => {
     const { data: m, error } = await sb.from("members").select("*").eq("user_id", user.id).maybeSingle();
     if (error || !m || !m.active){ await sb.auth.signOut({ scope:"local" }); showLogin(); msg(error ? "No se pudo conectar. Probá de nuevo." : "Tu usuario no tiene acceso a la app. Pedíselo a un Admin total.", true); return; }
     member = m; me = m.person_id;
-    if (m.role !== "Admin total"){ SUGGESTIONS = []; SURVEYS = []; } // no se muestran ni se guardan: son solo de Admin total
+    if (m.role !== "Admin total" || m.person_id !== "fede"){ SUGGESTIONS = []; SURVEYS = []; } // v454: no se muestran ni se guardan: son solo de Fede
     try { await loadAll(); }
     catch (e){ console.error(e); showLogin(); msg("No se pudieron cargar los datos. Revisá la conexión y probá de nuevo.", true); return; }
     const pp = PEOPLE.find(x => x.id === me);
     if (!pp){ await sb.auth.signOut({ scope:"local" }); showLogin(); msg("Tu usuario no está en la lista del equipo. Pedile a un Admin total que lo revise.", true); return; }
     viewer = pp; viewer.role = m.role; viewer.mustChange = false; viewer.active = true;
     const restored = restorePending(); // lo que no se llegó a guardar la vez anterior (sesión cortada o página cerrada)
-    document.querySelectorAll('label[for="viewas"], #viewas').forEach(el => el.hidden = m.role !== "Admin total" || me !== "fede"); // “ver como”: solo Admin total Fede
-    ready = true; subscribe(); presence(); enterApp();
+    document.querySelectorAll('label[for="viewas"], #viewas').forEach(el => el.hidden = m.role !== "Admin total" || !(typeof VIEW_AS === "object" && me in VIEW_AS)); // “ver como”: Fede (a cualquiera) y Alyssa (solo a Gisella, v298)
+    ready = true; subscribe(); presence(); enterApp(); setTimeout(saveCache, 3000);
     if (restored) setTimeout(() => { try { toast(`Se recuperó lo que habías cargado sin guardar (${restored === 1 ? "1 sección" : restored + " secciones"}). Ya se está guardando.`); } catch (e) {} }, 1200);
     checkClock(); if (!clockTimer) clockTimer = setInterval(checkClock, 30 * 60e3);
   }
@@ -477,6 +739,7 @@ const RMH = (() => {
     // Al salir, este dispositivo deja de recibir los mensajes de esta persona.
     try { const reg = await navigator.serviceWorker?.getRegistration(), sub = await reg?.pushManager?.getSubscription(); if (sub) await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); } catch (e) {}
     try { localStorage.setItem("rmh-navreset", "1"); } catch (e) {} // al volver a entrar, el menú arranca con General y el área de la persona abiertos
+    try { if (member?.user_id) await cache.clear(member.user_id); } catch (e) {} // la copia de los datos no queda en el dispositivo
     await sb.auth.signOut({ scope:"local" }); location.reload();
   });
 
@@ -502,6 +765,7 @@ const RMH = (() => {
     // Notificaciones push del chat: clave pública del servidor y los dispositivos de cada persona.
     // Guarda ya (sin esperar el segundo de pausa): los mensajes del chat salen al instante.
     flushNow(){ return flush(); },
+    deltaStats, // v320: cuántas veces se bajó solo lo que cambió (hits) y cuántas la fila entera (full)
     // GIFs y stickers (función "integraciones" de Supabase: las claves quedan en el servidor).
     async integ(body){
       if (previewing && !["gifs", "stickers", "preview_send", "tendencias"].includes(body.action)) return { ok:false, error:"No disponible en la vista previa" };
@@ -519,6 +783,8 @@ const RMH = (() => {
     async fileDel(path){ const { error } = await sb.storage.from("material").remove([path]); return !error; },
     // Sesión actual (para pedirle a las funciones de Vercel que actualicen datos, por ejemplo los mensajes de las cuentas).
     catchUp(){ return catchUp(); },
+    // El botón Actualizar ya redibujó con lo último: no queda nada pendiente para redibujar.
+    refreshed(){ rerenderPending = false; },
     async token(){ const { data } = await sb.auth.getSession(); return data?.session?.access_token || null; },
     async pushKey(){ const { data, error } = await sb.functions.invoke("chat-push", { method:"GET" }); return error ? null : data?.key || null; },
     async pushSave(sub){ if (!me || previewing) return false; const { error } = await sb.from("push_subs").upsert({ endpoint:sub.endpoint, person_id:me, sub }); return !error; },

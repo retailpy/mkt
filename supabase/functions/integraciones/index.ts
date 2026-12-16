@@ -4,11 +4,18 @@
 //   status · set_giphy {key} · script · set_sticker_url {url}       → solo Admin total
 //   gifs {q} · stickers · sticker_upload {name,type,data}           → cualquier persona del equipo
 //   chat_image {type,data} · chat_image_delete {id}                  → fotos del chat (carpeta "Fotos Retail MKT", una carpeta por mes)
+//   fetch_image {url}                                               → baja una imagen pegada que llegó como link (la devuelve en base64)
+//   diag {kind,info}                                                → diagnóstico de la app (solo queda en el registro)
 //   boceto_upload {job,name,type,data} · boceto_delete {id}          → bocetos de los pedidos (carpeta de Bocetos, una carpeta por mes)
+//   boceto_session {job,name,type,size} · boceto_done {id}            → v345: bocetos de hasta 100 MB, directo a Drive (el navegador sube el archivo)
+//   doc_session {name,type,size} · doc_done {id} · doc_folder        → documentos del chat, en su formato original ("Documentos Retail MKT", una carpeta por mes)
+//   adm_session {what,name,type,size,month} · adm_done {id,desc} · adm_folder {what,month} → v469: lo de Administración de Marketing en Drive
+//     ("Administración de Marketing" → año → "MM Mes" → "Facturas" o "Fotos de evidencia"; privada) · solo Admin total, Admin y Administración
+//     (fact_session / fact_done / fact_folder: lo mismo con what:"fact", de la v466)
 //   tendencias {area:"dg"|"cm"|"ideas", force?}                      → campañas, piezas y contenidos con foto, en español (force: solo Admin total)
 //   noticias {force?}                                                → lo que sale en los medios de Paraguay sobre Retail S.A. y sus marcas (3 meses)
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { parseOfertas, periodo, marcaDe, PARSE_V, nombreOfertas, excelOfertas } from "./comercial.ts";
+import { parseOfertas, periodo, PARSE_V, nombreOfertas, excelOfertas, FUENTES, FOLLETOS_ID, VIEJA_S6_ID, clasificar, marcaDe } from "./comercial.ts";
 import { armar } from "./tendencias.ts";
 import { buscarNoticias, juntarNoticias } from "./noticias.ts";
 
@@ -28,11 +35,13 @@ const BOCETO_FOLDER_ID = "11CTrI4SXqPnHj6an0xwcFnDy7lbU1XJK"; // carpeta de los 
 const COMERCIAL_FOLDER_ID = "1ciqZuhAtcIa-_OYYutd-8Zq8CTPZS-5N"; // ofertas de Comercial: los Excel "PUBLICADAS" de cada quincena (solo lectura)
 const VIDEO_FOLDER_ID = "1OZxiVg0RQlJL2PUDLUXkct5NAFIGw09o"; // videos editados de CM (adentro, una carpeta por mes con el año)
 const BACKUP_FOLDER_ID = "1A_WCm2AkSN9H6GdNazCk-9L4ngoaNWfZ"; // respaldo de las ofertas: el Excel de cada quincena, en la carpeta del mes y año de la oferta
+const DOCS_FOLDER_ID = "1w0G3EphbFMN6rKWVvEoybBWxr9PJZKz3"; // documentos del chat (PDF, fotos en alta, videos, Word…): "Documentos Retail MKT", una carpeta por mes
 const MAX_BYTES = 400 * 1024;
 const CHAT_MAX = 4 * 1024 * 1024; // la app achica las fotos antes de subirlas (suelen quedar en 200-600 KB)
 const BOCETO_MAX = 10 * 1024 * 1024; // boceto liviano para ver cómo va (el original va en los links del pedido)
+const BOCETO_BIG = 100 * 1024 * 1024; // v345: bocetos subidos directo a Drive (varios a la vez), hasta 100 MB cada uno
 const TYPES = ["image/png", "image/webp", "image/gif", "image/jpeg"];
-const SCRIPT_V = 5; // versión del script de Drive que necesita la app (2: fotos del chat por mes · 3: bocetos · 4: Comercial y videos de CM · 5: respaldo de las ofertas)
+const SCRIPT_V = 11; // versión del script de Drive que necesita la app (11: carpeta «Administración de Marketing» → año → mes → Facturas y Fotos de evidencia · 10: copia de las facturas · 9: bocetos grandes directo a la carpeta de Bocetos · 2: fotos del chat por mes · 3: bocetos · 4: Comercial y videos de CM · 5: respaldo de las ofertas · 6: documentos del chat · 7: ofertas de Superseis, Stock y Delimarket en varias carpetas · 8: carpeta «MKT - FOLLETOS» de las quincenales)
 const SCRIPT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/;
 const thumb = (id: string) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w320`;
 
@@ -43,9 +52,12 @@ const scriptText = (secret: string) => `// Retail MKT Hub · stickers, fotos del
 //   Stickers → carpeta "Stickers Retail MKT".
 //   Fotos del chat → carpeta "Fotos Retail MKT", con una carpeta por mes adentro (ej.: "2026-10 Octubre").
 //   Bocetos de los pedidos → su carpeta, también con una carpeta por mes.
-//   Comercial → lee (sin cambiar nada) los Excel "PUBLICADAS" de la carpeta de ofertas.
+//   Comercial → lee (sin cambiar nada) los Excel de las carpetas de ofertas (Superseis, Stock y Delimarket: quincenales,
+//   fin de semana, Express e Imbatibles, y la carpeta «MKT - FOLLETOS» con los FINAL de las quincenales), con sus subcarpetas.
 //   Videos editados de CM → su carpeta, con una carpeta por mes y año; el video se sube directo a Drive.
 //   Respaldo de las ofertas → el Excel de cada quincena, el día que empieza, en la carpeta del mes y año de la oferta.
+//   Documentos del chat (PDF, fotos en alta, videos, Word, Excel…) → "Documentos Retail MKT", una carpeta por mes; se suben directo a Drive, en su formato original.
+//   Administración de Marketing (versión 11) → "Administración de Marketing" (la crea sola) → una carpeta por año → una por mes → "Facturas" y "Fotos de evidencia"; NO se comparte: solo la ve esta cuenta de Drive.
 // Pegalo en script.google.com y publicalo como Aplicación web (Ejecutar como: Yo · Acceso: Cualquier usuario).
 // Si ya estaba publicado: Implementar → Administrar implementaciones → lápiz → Versión: Nueva versión → Implementar
 // (así queda la misma URL). Tiene una clave secreta adentro: no lo compartas.
@@ -55,11 +67,16 @@ const FOLDER_ID = "${FOLDER_ID}";
 const CHAT_FOLDER_ID = "${CHAT_FOLDER_ID}";
 const BOCETO_FOLDER_ID = "${BOCETO_FOLDER_ID}";
 const COMERCIAL_FOLDER_ID = "${COMERCIAL_FOLDER_ID}";
+const COMERCIAL_FOLDERS = ${JSON.stringify(FUENTES.map((f) => f.id))};
 const VIDEO_FOLDER_ID = "${VIDEO_FOLDER_ID}";
 const BACKUP_FOLDER_ID = "${BACKUP_FOLDER_ID}";
+const DOCS_FOLDER_ID = "${DOCS_FOLDER_ID}";
+const ADM_NAME = "Administración de Marketing";
+const ADM_KINDS = { fact: "Facturas", foto: "Fotos de evidencia" };
 const MAX_BYTES = ${MAX_BYTES};
 const CHAT_MAX = ${CHAT_MAX};
 const BOCETO_MAX = ${BOCETO_MAX};
+const BOCETO_BIG = ${BOCETO_BIG};
 const TYPES = ${JSON.stringify(TYPES)};
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -92,11 +109,19 @@ function doPost(e){
   if (b.k !== SECRET) return out({ ok: false, error: "no autorizado" });
   if (b.kind === "trash") return trash(b);
   if (b.kind === "boceto") return boceto(b);
-  if (b.kind === "comercial_list") return comercialList();
+  if (b.kind === "boceto_session") return bocetoSession(b);
+  if (b.kind === "boceto_done") return bocetoDone(b);
+  if (b.kind === "comercial_list") return comercialList(b);
   if (b.kind === "comercial_file") return comercialFile(b);
   if (b.kind === "video_folder") return out({ ok: true, folder: monthFolder(VIDEO_FOLDER_ID).getUrl() });
   if (b.kind === "video_session") return videoSession(b);
   if (b.kind === "video_done") return videoDone(b);
+  if (b.kind === "doc_folder") return docFolder();
+  if (b.kind === "doc_session") return docSession(b);
+  if (b.kind === "doc_done") return docDone(b);
+  if (b.kind === "adm_folder") return admFolderOut(b);
+  if (b.kind === "adm_session") return admSession(b);
+  if (b.kind === "adm_done") return admDone(b);
   if (b.kind === "backup_copy") return backupCopy(b);
   if (b.kind === "backup_file") return backupFile(b);
   if (TYPES.indexOf(b.type) < 0) return out({ ok: false, error: "tipo de imagen no permitido" });
@@ -120,18 +145,60 @@ function boceto(b){
   return out({ ok: true, file: { id: f.getId(), name: f.getName(), mime: f.getMimeType(), size: f.getSize() } });
 }
 
-// Comercial: los archivos de la carpeta de ofertas (solo se leen; no se cambia nada).
-function comercialList(){
-  const files = DriveApp.getFolderById(COMERCIAL_FOLDER_ID).getFiles(), list = [];
-  while (files.hasNext()){ const f = files.next(); list.push({ id: f.getId(), name: f.getName(), modified: f.getLastUpdated().toISOString(), created: f.getDateCreated().toISOString(), size: f.getSize() }); }
-  return out({ ok: true, files: list });
+// Bocetos grandes (v345, hasta 100 MB): se abre una subida directa a la carpeta del mes de Bocetos y el navegador manda el archivo.
+function bocetoSession(b){
+  const folder = monthFolder(BOCETO_FOLDER_ID), size = Number(b.size) || 0;
+  if (!size || size > BOCETO_BIG) return out({ ok: false, error: "el boceto supera 100 MB" });
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size", {
+    method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": String(b.type || "application/octet-stream"), "X-Upload-Content-Length": String(size), Origin: String(b.origin || "") },
+    payload: JSON.stringify({ name: String(b.name || "boceto").slice(0, 160), parents: [folder.getId()], description: String(b.by || "").slice(0, 40) }),
+  });
+  const url = res.getHeaders()["Location"] || res.getHeaders()["location"];
+  if (res.getResponseCode() >= 300 || !url) return out({ ok: false, error: "Drive no abrió la subida (" + res.getResponseCode() + ")" });
+  return out({ ok: true, url: url });
+}
+function bocetoDone(b){
+  let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
+  let ok = false; for (const ps = f.getParents(); ps.hasNext();){ const p = ps.next(); for (const pp = p.getParents(); pp.hasNext();) if (pp.next().getId() === BOCETO_FOLDER_ID) ok = true; }
+  if (!ok) return out({ ok: false, error: "no es de la carpeta de bocetos" });
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err){}
+  return out({ ok: true, name: f.getName(), mime: f.getMimeType(), size: f.getSize() });
+}
+
+// Comercial: los archivos de una carpeta de ofertas y de sus subcarpetas (hasta 2 niveles). Solo se leen; no se cambia nada.
+function comercialList(b){
+  const id = b.folder ? String(b.folder) : COMERCIAL_FOLDER_ID;
+  if (COMERCIAL_FOLDERS.indexOf(id) < 0) return out({ ok: false, error: "no es una carpeta de ofertas" });
+  let root; try { root = DriveApp.getFolderById(id); root.getName(); } catch (err){ return out({ ok: false, error: "No se puede abrir la carpeta (" + (err.message || err) + ")" }); }
+  const list = [];
+  const walk = (folder, path, depth) => {
+    for (const files = folder.getFiles(); files.hasNext() && list.length < 800;){ const f = files.next();
+      list.push({ id: f.getId(), name: f.getName(), modified: f.getLastUpdated().toISOString(), created: f.getDateCreated().toISOString(), size: f.getSize(), mime: f.getMimeType(), path: path }); }
+    if (depth < 2) for (const subs = folder.getFolders(); subs.hasNext();){ const s = subs.next(); walk(s, path ? path + " / " + s.getName() : s.getName(), depth + 1); }
+  };
+  try { walk(root, "", 0); } catch (err){ return out({ ok: false, error: "No se pudo leer la carpeta (" + (err.message || err) + ")" }); }
+  return out({ ok: true, folder: root.getName(), files: list });
+}
+// El archivo está en una carpeta de ofertas o en una subcarpeta (hasta 2 niveles más abajo).
+function enOfertas(f){
+  let nivel = [f];
+  for (let d = 0; d < 3 && nivel.length; d++){
+    const sig = [];
+    for (const x of nivel) for (const ps = x.getParents(); ps.hasNext();){ const p = ps.next(); if (COMERCIAL_FOLDERS.indexOf(p.getId()) >= 0) return true; sig.push(p); }
+    nivel = sig;
+  }
+  return false;
 }
 function comercialFile(b){
   let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
-  let inFolder = false; for (const ps = f.getParents(); ps.hasNext();) if (ps.next().getId() === COMERCIAL_FOLDER_ID) inFolder = true;
-  if (!inFolder) return out({ ok: false, error: "no es de la carpeta de ofertas" });
+  if (!enOfertas(f)) return out({ ok: false, error: "no es de las carpetas de ofertas" });
   if (f.getSize() > 15 * 1024 * 1024) return out({ ok: false, error: "archivo muy grande" });
-  return out({ ok: true, name: f.getName(), modified: f.getLastUpdated().toISOString(), b64: Utilities.base64Encode(f.getBlob().getBytes()) });
+  // Planilla de Google: se baja como Excel.
+  const blob = f.getMimeType() === MimeType.GOOGLE_SHEETS
+    ? UrlFetchApp.fetch("https://docs.google.com/spreadsheets/d/" + f.getId() + "/export?format=xlsx", { headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getBlob()
+    : f.getBlob();
+  return out({ ok: true, name: f.getName(), modified: f.getLastUpdated().toISOString(), b64: Utilities.base64Encode(blob.getBytes()) });
 }
 
 // Video editado de CM: se abre una subida directa a Drive (carpeta del mes) y el navegador manda el video ahí.
@@ -155,12 +222,85 @@ function videoDone(b){
   return out({ ok: true, link: f.getUrl(), name: f.getName() });
 }
 
+// Documentos del chat: cualquier archivo, en su formato original, a la carpeta del mes de "Documentos Retail MKT".
+// La carpeta y sus meses se ven con el link (solo ver), así cualquiera del equipo entra desde la app.
+function docShare(f){ try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err){} return f; }
+function docFolder(){
+  const root = docShare(DriveApp.getFolderById(DOCS_FOLDER_ID)), month = docShare(monthFolder(DOCS_FOLDER_ID));
+  return out({ ok: true, folder: month.getUrl(), root: root.getUrl(), month: month.getName() });
+}
+function docSession(b){
+  const folder = docShare(monthFolder(DOCS_FOLDER_ID)), size = Number(b.size) || 0;
+  if (!size || size > 5 * 1024 * 1024 * 1024) return out({ ok: false, error: "tamaño inválido" });
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,webViewLink", {
+    method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": String(b.type || "application/octet-stream"), "X-Upload-Content-Length": String(size), Origin: String(b.origin || "") },
+    payload: JSON.stringify({ name: String(b.name || "documento").slice(0, 160), parents: [folder.getId()], description: String(b.by || "").slice(0, 40) }),
+  });
+  const url = res.getHeaders()["Location"] || res.getHeaders()["location"];
+  if (res.getResponseCode() >= 300 || !url) return out({ ok: false, error: "Drive no abrió la subida (" + res.getResponseCode() + ")" });
+  return out({ ok: true, url: url, folder: folder.getUrl() });
+}
+function docDone(b){
+  let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
+  let ok = false; for (const ps = f.getParents(); ps.hasNext();){ const p = ps.next(); for (const pp = p.getParents(); pp.hasNext();) if (pp.next().getId() === DOCS_FOLDER_ID) ok = true; }
+  if (!ok) return out({ ok: false, error: "no es de la carpeta de documentos" });
+  docShare(f);
+  return out({ ok: true, link: f.getUrl(), name: f.getName(), mime: f.getMimeType(), size: f.getSize() });
+}
+
+// Administración de Marketing (versión 11): todo lo del área en "Administración de Marketing" (la carpeta se crea sola en Mi unidad
+// la primera vez; si ya existe con ese nombre, se usa esa) → una carpeta por año ("2026") → una por mes ("12 Diciembre") → "Facturas"
+// o "Fotos de evidencia". No se comparte: solo la ve esta cuenta (o con quien la compartas a mano).
+function admChild(parent, name){
+  const it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+function admRoot(){
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty("ADM_ROOT");
+  if (id){ try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (err){} }
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { const f = admChild(DriveApp.getRootFolder(), ADM_NAME); props.setProperty("ADM_ROOT", f.getId()); return f; } finally { lock.releaseLock(); }
+}
+function admFolder(what, ymWanted){
+  const ym = /^\\d{4}-\\d{2}$/.test(ymWanted || "") ? ymWanted : Utilities.formatDate(new Date(), "America/Asuncion", "yyyy-MM"), root = admRoot();
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const year = admChild(root, ym.slice(0, 4)), month = admChild(year, ym.slice(5) + " " + MESES[Number(ym.slice(5)) - 1]);
+    return admChild(month, ADM_KINDS[what] || ADM_KINDS.fact);
+  } finally { lock.releaseLock(); }
+}
+function admFolderOut(b){
+  const f = admFolder(b.what, b.month);
+  return out({ ok: true, folder: f.getUrl(), root: admRoot().getUrl(), name: f.getName() });
+}
+function admSession(b){
+  const folder = admFolder(b.what, b.month), size = Number(b.size) || 0;
+  if (!size || size > 50 * 1024 * 1024) return out({ ok: false, error: "tamaño inválido" });
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,webViewLink", {
+    method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": String(b.type || "application/octet-stream"), "X-Upload-Content-Length": String(size), Origin: String(b.origin || "") },
+    payload: JSON.stringify({ name: String(b.name || "archivo").slice(0, 160), parents: [folder.getId()], description: String(b.by || "").slice(0, 40) }),
+  });
+  const url = res.getHeaders()["Location"] || res.getHeaders()["location"];
+  if (res.getResponseCode() >= 300 || !url) return out({ ok: false, error: "Drive no abrió la subida (" + res.getResponseCode() + ")" });
+  return out({ ok: true, url: url, folder: folder.getUrl() });
+}
+function admDone(b){
+  let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
+  const rootId = admRoot().getId(); let ok = false, folder = "";
+  // el archivo está en Administración de Marketing → año → mes → Facturas/Fotos (3 carpetas arriba está la raíz)
+  for (const ps = f.getParents(); ps.hasNext();){ const p = ps.next(); let up = p;
+    for (let k = 0; k < 4 && up; k++){ if (up.getId() === rootId){ ok = true; folder = p.getUrl(); break; } const it = up.getParents(); up = it.hasNext() ? it.next() : null; } }
+  if (!ok) return out({ ok: false, error: "no es de la carpeta de Administración de Marketing" });
+  if (b.desc) try { f.setDescription(String(b.desc).slice(0, 500)); } catch (err){}
+  return out({ ok: true, link: f.getUrl(), name: f.getName(), mime: f.getMimeType(), size: f.getSize(), folder: folder });
+}
+
 // Respaldo de las ofertas: copia el Excel original (o guarda el que arma la app si el original ya no está) en la carpeta
 // del mes y año de la oferta. Si ya hay uno con ese nombre, no lo repite.
 function backupCopy(b){
   let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
-  let inFolder = false; for (const ps = f.getParents(); ps.hasNext();) if (ps.next().getId() === COMERCIAL_FOLDER_ID) inFolder = true;
-  if (!inFolder) return out({ ok: false, error: "no es de la carpeta de ofertas" });
+  if (!enOfertas(f)) return out({ ok: false, error: "no es de las carpetas de ofertas" });
   const folder = monthFolder(BACKUP_FOLDER_ID, b.ym), name = String(b.name || f.getName()).slice(0, 160), it = folder.getFilesByName(name);
   const c = it.hasNext() ? it.next() : f.makeCopy(name, folder);
   return out({ ok: true, id: c.getId(), url: c.getUrl() });
@@ -201,16 +341,55 @@ async function giphy(key: string, q: string){
 }
 // Qué versión del script de Drive está publicada (la 1 no tiene fotos del chat). Se recuerda un rato.
 let scriptV: { url: string; v: number; at: number } | null = null;
+const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+// v473: si Google no contesta (falla pasajera), se prueba una vez más y, si sigue sin contestar, se usa la última versión que
+// se supo. Antes se tomaba como la 1 y salía «Falta actualizar el script…» aunque el script estuviera al día.
 async function scriptVersion(url: string, secret: string){
   if (scriptV && scriptV.url === url && Date.now() - scriptV.at < (scriptV.v >= SCRIPT_V ? 30 * 60e3 : 30e3)) return scriptV.v;
-  let v = 1;
-  try { const j = JSON.parse(await (await fetch(`${url}?k=${encodeURIComponent(secret)}&v=1`, { redirect: "follow" })).text()); v = Number(j.version) || 1; } catch { /* sin respuesta: se toma como la 1 */ }
+  let v = 0;
+  for (let i = 0; i < 2 && !v; i++){
+    if (i) await pausa(1200);
+    try { const j = JSON.parse(await (await fetch(`${url}?k=${encodeURIComponent(secret)}&v=1`, { redirect: "follow" })).text()); v = Number(j.version) || 1; } catch { /* sin respuesta o página de error de Google */ }
+  }
+  if (!v){
+    if (scriptV?.url === url) return scriptV.v; // la última que se supo (no se guarda: la próxima vez se vuelve a preguntar)
+    throw new Error(GOOGLE_PASAJERO);
+  }
   scriptV = { url, v, at: Date.now() };
   return v;
 }
+// v473 · A veces Google devuelve una página de error en vez de la respuesta del script, y al rato anda (así falló el
+// 9/12 el último paso de un documento del chat). Los pasos que se pueden repetir sin duplicar nada (terminar una subida,
+// abrir una subida o una carpeta, leer, borrar) se reintentan solos hasta 3 veces; los que crean un archivo con los datos
+// adentro (foto, sticker, boceto chico) no, para no guardarlo dos veces.
+const GOOGLE_PASAJERO = "Google Drive no respondió (falla pasajera de Google): probá de nuevo en un momento.";
+const SCRIPT_RETRY = new Set(["doc_done", "doc_session", "doc_folder", "video_done", "video_session", "video_folder", "boceto_done", "boceto_session",
+  "adm_done", "adm_session", "adm_folder", "comercial_list", "comercial_file", "backup_copy", "backup_file", "trash"]);
 async function scriptPost(c: any, body: Record<string, unknown>){
-  const r = await fetch(c.sticker_url, { method: "POST", redirect: "follow", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ k: c.sticker_secret, ...body }) });
-  const t = await r.text(); try { return JSON.parse(t); } catch { throw new Error("El script de Drive no respondió bien"); }
+  const tries = SCRIPT_RETRY.has(String(body.kind)) ? 3 : 1;
+  for (let i = 0; ; i++){
+    let r: Response | null = null, t = "";
+    try { r = await fetch(c.sticker_url, { method: "POST", redirect: "follow", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ k: c.sticker_secret, ...body }) }); t = await r.text(); }
+    catch (e: any){ console.warn("[integraciones] script sin respuesta:", body.kind, e?.message); }
+    if (r) try { return JSON.parse(t); } catch { /* página de error de Google */ }
+    const why = scriptFail(t, r?.status || 0, String(body.kind));
+    if (i + 1 >= tries || r?.status === 404 || /autorizar/.test(why)) throw new Error(why); // lo que no se arregla solo, no se reintenta
+    await pausa(1500 * (i + 1));
+  }
+}
+// Si el script falla, Google devuelve una página de error (en el idioma de la cuenta) en vez del JSON: se lee el motivo.
+// El caso típico: el script usa algo nuevo (ej. UrlFetchApp para subir documentos) y nadie lo autorizó todavía.
+// v473: se anota también el código y el título de la página, para saber qué pasó. Las fallas de Google (5xx, 429, sin
+// respuesta o «no se puede abrir el archivo en este momento») son pasajeras: no avisan a Admin total como si el script
+// estuviera mal. Lo demás (ej. la página para iniciar sesión, si el script dejó de ser público) sí avisa.
+function scriptFail(html: string, status = 0, kind = ""){
+  const why = (html.match(/Exception:\s*([^<]{0,400})/) || [])[1]?.replace(/&quot;/g, '"').trim() || "";
+  const title = (html.match(/<title>([^<]{0,120})/i) || [])[1]?.trim() || "";
+  console.error("[integraciones] script:", kind, status, why || title || html.slice(0, 120).replace(/\s+/g, " "));
+  if (/permiss|permis|autoriz|authoriz/i.test(why)) return "Falta autorizar el script de Google Drive: Admin total lo abre en script.google.com, toca Ejecutar una vez y da Permitir.";
+  if (status === 404 || /no se encontr|not found|script function/i.test(why + " " + title)) return "El script de Drive no respondió bien";
+  if (!status || status >= 500 || status === 429 || /no se puede abrir|unable to open|try again|vuelve a intentarlo|temporar/i.test(title + " " + html.slice(0, 3000))) return GOOGLE_PASAJERO;
+  return "El script de Drive no respondió bien";
 }
 async function scriptList(url: string, secret: string){
   const r = await fetch(`${url}?k=${encodeURIComponent(secret)}`, { redirect: "follow" });
@@ -256,9 +435,11 @@ async function noticias(force: boolean){
   return data;
 }
 
-// ---------- Comercial: las ofertas publicadas de cada quincena (Excel "PUBLICADAS" de la carpeta de ofertas) ----------
-// Se guarda en app_state (s:COMERCIAL), una entrada por archivo. Los que después se borran de Drive quedan en la app
-// (memoria del mes); de las quincenas de hace más de 4 meses quedan solo los productos destacados.
+// ---------- Comercial: las ofertas de Superseis, Stock y Delimarket (Excel de las carpetas de ofertas en Drive) ----------
+// Cada carpeta (FUENTES en comercial.ts) es una categoría: quincenales, fin de semana, Express e Imbatibles; Express e Imbatibles
+// son compartidas entre Superseis y Stock y la marca sale del nombre. Se guarda en app_state (s:COMERCIAL), una entrada por archivo
+// con su marca y categoría. Las quincenas quedan aunque después se borren de Drive (memoria del mes); de las otras categorías se
+// guardan los últimos 2 meses. Lo que parece de una categoría pero no se puede asegurar queda en “pendientes de revisión”.
 // Productos que aparecen de más cuando se vuelve a leer un Excel que ya estaba (mismo código + nombre, contando repetidos).
 const claveProducto = (i: any) => `${i.cod || ""}|${i.desc || ""}`;
 function productosNuevos(antes: any[] = [], despues: any[] = []){
@@ -268,57 +449,177 @@ function productosNuevos(antes: any[] = [], despues: any[] = []){
   for (const sh of despues) for (const i of sh.items || []){ const k = claveProducto(i), n = cont.get(k) || 0; if (n > 0) cont.set(k, n - 1); else keys.push(k); }
   return keys;
 }
+const COM_LEER = 40; // archivos que se leen por vez (el resto, en la próxima revisión)
+const COM_DIAS: Record<string, number> = { quincenal: 120, otras: 60 }; // no se leen ofertas que terminaron hace más de esto (las carpetas guardan años de historia)
+// Por el nombre o por el tipo de archivo: a veces el Excel se sube sin «.xlsx» en el nombre (ej.: "FDS S6 23/10/2026 AL 25/10/2026.").
+const MIME_PLANILLA = /^application\/(vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-excel(\.sheet\.macroenabled\.12)?|vnd\.google-apps\.spreadsheet)$/i;
+const esPlanilla = (f: any) => /\.xlsx?$|\.xlsm$/i.test(f.name) || MIME_PLANILLA.test(f.mime || "");
+const ARCHIVADAS = /ANTERIOR|HISTORIC|VIEJ|ARCHIV/i; // subcarpetas con ofertas viejas: no se leen
+// Baja el Excel directo de Drive (las carpetas de ofertas se comparten con el link): es mucho más rápido que pasar por el script.
+// Si Drive no lo entrega (permisos, planilla de Google…), se pide al script de Drive como antes.
+async function bajarOfertas(c: any, f: any): Promise<Uint8Array | { error: string }> {
+  try {
+    const u = f.mime === "application/vnd.google-apps.spreadsheet" ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(f.id)}/export?format=xlsx` : `https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}`;
+    const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(20000) });
+    if (r.ok){ const b = new Uint8Array(await r.arrayBuffer()); if (b.length > 4 && ((b[0] === 0x50 && b[1] === 0x4B) || (b[0] === 0xD0 && b[1] === 0xCF))) return b; } // Excel (zip) o Excel viejo
+  } catch { /* se prueba con el script */ }
+  const j = await scriptPost(c, { kind: "comercial_file", id: f.id }).catch((e: any) => ({ ok: false, error: e.message }));
+  if (!j.ok || !j.b64) return { error: j.error || "sin respuesta" };
+  const bin = atob(j.b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+// Corre las tareas de a varias por vez.
+async function deAVarios<T>(items: T[], n: number, fn: (x: T) => Promise<void>){
+  let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
+}
 
 async function comercialSync(c: any, minAge: number){
   if (!c?.sticker_url) return { ok: false, nokey: true, error: "Falta conectar Google Drive (Configuración → Integraciones)." };
-  if (await scriptVersion(c.sticker_url, c.sticker_secret) < 4) return { ok: false, old: true, error: "Falta actualizar el script de Google Drive para leer las ofertas: Admin total lo hace en Configuración → Integraciones." };
+  const sv = await scriptVersion(c.sticker_url, c.sticker_secret);
+  if (sv < 4) return { ok: false, old: true, error: "Falta actualizar el script de Google Drive para leer las ofertas: Admin total lo hace en Configuración → Integraciones." };
+  // Con el script 7 se leen todas menos «MKT - FOLLETOS» (no la tiene en su lista y la rechaza); con el de antes, ninguna.
+  const fuentes = sv >= 8 ? FUENTES : sv >= 7 ? FUENTES.filter((fu) => fu.id !== FOLLETOS_ID) : [];
   for (let intento = 0; intento < 2; intento++){
     const { data: row } = await db.from("app_state").select("data, version").eq("key", "s:COMERCIAL").maybeSingle();
     const prev = row?.data || {};
-    if (prev.syncedAt && Date.now() - Date.parse(prev.syncedAt) < minAge) return { ok: true, skipped: true };
-    const l = await scriptPost(c, { kind: "comercial_list" });
-    if (!l.ok) throw new Error(l.error || "No se pudo leer la carpeta de ofertas");
-    const list = (l.files || []).filter((f: any) => /PUBLICAD/i.test(f.name) && /\.xlsx?$/i.test(f.name));
-    const files: Record<string, any> = { ...(prev.files || {}) }; let nuevos = 0, errores = 0, agregados = 0;
-    for (const f of list){
-      const o = files[f.id];
-      if (o && o.modified === f.modified && o.v === PARSE_V){ o.inDrive = true; continue; }
-      const j = await scriptPost(c, { kind: "comercial_file", id: f.id });
-      if (!j.ok || !j.b64){ errores++; continue; }
-      const bin = atob(j.b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      let p; try { p = parseOfertas(bytes); } catch { errores++; continue; }
-      const fresh: any = { id: f.id, name: f.name, brand: marcaDe(f.name), ...periodo(f.name, new Date(f.created || f.modified)), folleto: p.folleto, title: p.title,
-        modified: f.modified, v: PARSE_V, inDrive: true, n: p.count, at: new Date().toISOString(), sheets: p.sheets };
+    // v433 · Ofertas especiales (ej.: Especial Navidad de Superseis y Stock): Excel que Comercial manda aparte, cargados en
+    // s:COM_ESP_RAW ([{ name, b64, tema }]). Se leen con el mismo lector, quedan guardados aparte (cat "especial") y el Excel
+    // original va a la carpeta de respaldos de Drive. Si hay alguno esperando, se lee aunque se haya revisado hace poco.
+    const { data: rawRow } = await db.from("app_state").select("data").eq("key", "s:COM_ESP_RAW").maybeSingle();
+    const espRaw: any[] = Array.isArray(rawRow?.data) ? rawRow.data.filter((x: any) => x && ((x.name && x.b64) || x.gz)) : []; // b64: el Excel · gz: ya leídas (JSON comprimido)
+    if (!espRaw.length && prev.syncedAt && Date.now() - Date.parse(prev.syncedAt) < minAge) return { ok: true, skipped: true };
+    const now = new Date().toISOString(), hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date());
+    const dia = (dias: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date(Date.now() - dias * 864e5));
+    const limites: Record<string, string> = { quincenal: dia(COM_DIAS.quincenal), otras: dia(COM_DIAS.otras) }, limiteDe = (cat: string) => limites[cat] || limites.otras;
+    const reciente = (f: any) => Date.parse(f.modified) > Date.now() - 60 * 864e5;
+    const files: Record<string, any> = { ...(prev.files || {}) }, src: Record<string, any> = {}, pending: any[] = [], vistos = new Set<string>();
+    // Excel que ya se intentaron leer y no se pudo: no se vuelven a bajar hasta que los cambien en Drive.
+    const malos = new Map((prev.pending || []).filter((x: any) => x.read && x.v === PARSE_V).map((x: any) => [x.id, x]));
+    let nuevos = 0, errores = 0, agregados = 0, faltan = 0, n = 0;
+    // Las carpetas se leen todas a la vez.
+    const listar = (fu: any) => scriptPost(c, sv >= 7 ? { kind: "comercial_list", folder: fu.id } : { kind: "comercial_list" }).catch((e: any) => ({ ok: false, error: e.message }));
+    const listas: any[] = await Promise.all(fuentes.map(listar));
+    // La que falló se prueba otra vez, sola (el script de Google a veces no responde bien cuando le llegan varios pedidos juntos).
+    for (let k = 0; k < fuentes.length; k++) if (!listas[k].ok) listas[k] = await listar(fuentes[k]);
+    const cands: any[] = [], recon: any[] = [];
+    fuentes.forEach((fu, k) => {
+      const l: any = listas[k];
+      // Si no se puede abrir una carpeta, se avisa en la app (no se toma como vacía) y lo de esa carpeta queda como estaba.
+      if (!l.ok){ src[fu.id] = { at: now, err: String(l.error || "No se pudo leer la carpeta").slice(0, 200) }; return; }
+      src[fu.id] = { at: now, ok: true, name: l.folder || "", n: 0 };
+      for (const f of (l.files || []).filter(esPlanilla)){
+        if (ARCHIVADAS.test(f.path || "")) continue;
+        const r = clasificar(f.name, fu);
+        if (!r) continue; // otra dinámica, versión interna…
+        const per: any = periodo(f.name, new Date(f.created || f.modified));
+        const limite = limiteDe(r && !("pending" in r) ? r.cat : fu.cat);
+        const pend = (reason: string, read = false) => { if (reciente(f) || (per.to && per.to >= limite)) pending.push({ id: f.id, name: f.name, path: f.path || "", src: fu.id, cat: fu.cat, brand: fu.brand || "", reason, modified: f.modified, ...(read ? { read, v: PARSE_V } : {}) }); };
+        if ("pending" in r){ pend(r.pending); continue; }
+        if (!per.from){ pend("No tiene las fechas de la oferta en el nombre (ej.: “17 AL 19-10”)."); continue; }
+        recon.push({ f, fu, r, per, limite, pend });
+      }
+    });
+    // Quincena con Excel “FINAL” (Stock): se usa ese y no el de “PUBLICADAS” de las mismas fechas. El PUBLICADAS se deja de leer
+    // y se borra cuando la FINAL ya está leída (si la FINAL no se pudo leer, queda el PUBLICADAS, para no quedar sin ofertas).
+    const quincena = (b: string, cat: string, p: any) => `${b}|${cat}|${p.from}|${p.to}`;
+    const conFinal = new Set(recon.filter((x) => x.r.final).map((x) => quincena(x.r.brand, x.r.cat, x.per)));
+    const finalLeida = (q: string) => (Object.values(files) as any[]).some((x) => x.final && x.v === PARSE_V && quincena(x.brand, x.cat, x) === q);
+    const reemplazados = new Map<string, string>();
+    for (const { f, fu, r, per, limite, pend } of recon){
+      vistos.add(f.id); src[fu.id].n++; n++;
+      const o = files[f.id], meta = { brand: r.brand, cat: r.cat, src: fu.id, path: f.path || "", ...(r.final ? { final: true } : {}) };
+      const q = quincena(r.brand, r.cat, per);
+      if (!r.final && conFinal.has(q)){ reemplazados.set(f.id, q); if (finalLeida(q)){ if (o) Object.assign(o, meta, { inDrive: true }); continue; } }
+      if (o && o.modified === f.modified && o.v === PARSE_V){ Object.assign(o, meta, { inDrive: true }); continue; }
+      if (!o && per.to < limite) continue; // oferta vieja que nunca se leyó: no hace falta
+      const malo: any = malos.get(f.id); if (!o && malo?.modified === f.modified){ pend(malo.reason, true); continue; }
+      cands.push({ f, o, meta, per, pend });
+    }
+    // Primero lo vigente y lo que viene (por fecha de inicio), después lo que ya terminó (lo más reciente primero).
+    const vale = (x: any) => x.per.to >= hoy;
+    cands.sort((a, b) => (vale(b) ? 1 : 0) - (vale(a) ? 1 : 0) || (vale(a) ? a.per.from.localeCompare(b.per.from) : b.per.to.localeCompare(a.per.to)));
+    const aLeer = cands.slice(0, COM_LEER);
+    for (const x of cands.slice(COM_LEER)){ faltan++; if (x.o) x.o.inDrive = true; }
+    // Los Excel se bajan y se leen de a 6 por vez.
+    await deAVarios(aLeer, 6, async ({ f, o, meta, per, pend }) => {
+      const bytes = await bajarOfertas(c, f);
+      if (!(bytes instanceof Uint8Array)){ errores++; pend(`No se pudo bajar el archivo de Drive (${bytes.error}).`); if (o) o.inDrive = true; return; }
+      let p; try { p = parseOfertas(bytes); } catch { errores++; pend("No se pudo abrir el Excel.", true); return; }
+      if (!p.count){ pend("No se encontraron las columnas de producto y precio de oferta en el Excel.", true); return; }
+      const fresh: any = { id: f.id, name: f.name, ...meta, ...per, folleto: p.folleto, title: p.title,
+        modified: f.modified, v: PARSE_V, inDrive: true, n: p.count, at: now, sheets: p.sheets };
       // Si el Excel ya estaba y ahora trae productos de más, queda anotado cuántos y cuáles (la app avisa “Se sumaron N productos más”).
-      // Solo si se leyó con el mismo lector: si cambió el lector, la diferencia no es de productos nuevos.
+      // Solo si se leyó con el mismo lector: si cambió el lector, la diferencia no es de productos nuevos (queda el aviso de antes).
       if (o && o.v === PARSE_V){
         const keys = productosNuevos(o.sheets, p.sheets);
-        if (keys.length){ fresh.added = { n: keys.length, at: fresh.at, keys: keys.slice(0, 300) }; agregados += keys.length; }
+        if (keys.length){ fresh.added = { n: keys.length, at: now, keys: keys.slice(0, 300) }; agregados += keys.length; }
         else if (o.added) fresh.added = o.added;
-      }
+      } else if (o?.added) fresh.added = o.added;
+      if (o?.backup) fresh.backup = o.backup;
       files[f.id] = fresh;
       nuevos++;
+    });
+    // Lo que ya no está en su carpeta (solo si esa carpeta se pudo leer): queda guardado y la app avisa que el original ya no está.
+    for (const x of Object.values(files) as any[]){
+      if (!x.cat) Object.assign(x, { cat: "quincenal", brand: x.brand || "Superseis", src: VIEJA_S6_ID }); // las de antes: quincenales de Superseis
+      if (src[x.src]?.ok && !vistos.has(x.id)) x.inDrive = false;
+      if (x.light) delete x.light;
     }
-    const ids = new Set(list.map((f: any) => f.id));
-    for (const id of Object.keys(files)) if (!ids.has(id)) files[id].inDrive = false;
-    // Las quincenas quedan completas siempre (aunque el Excel se borre de Drive).
-    for (const x of Object.values(files) as any[]) if (x.light) delete x.light;
-    // Respaldo en Drive: el día que empieza la oferta (o después, si ese día no se revisó), una sola vez por archivo.
+    for (const [id, q] of reemplazados) if (finalLeida(q)) delete files[id];
+    // Quincenales de Superseis y Stock: SOLO los FINAL de «MKT - FOLLETOS». Todo lo demás guardado (de las carpetas de antes o
+    // que no es FINAL) se borra, aunque esté vigente.
+    for (const [id, x] of Object.entries(files) as [string, any][]) if (x.cat === "quincenal" && (x.brand === "Superseis" || x.brand === "Stock") && (x.src !== FOLLETOS_ID || !x.final)) delete files[id];
+    // Un FINAL guardado que ya no está en Drive (ej. lo movieron a «MKT - FOLLETOS», queda con otro id) se borra cuando el FINAL
+    // de esa quincena que sí está en Drive ya se leyó: así no quedan dos versiones de la misma quincena.
+    const finalEnDrive = new Set((Object.values(files) as any[]).filter((x) => x.final && x.inDrive && x.v === PARSE_V).map((x) => quincena(x.brand, x.cat, x)));
+    for (const [id, x] of Object.entries(files) as [string, any][]) if (x.cat === "quincenal" && !x.inDrive && finalEnDrive.has(quincena(x.brand, x.cat, x))) delete files[id];
+    // Las quincenas quedan completas siempre; de fin de semana, Express e Imbatibles, los últimos 2 meses.
+    for (const [id, x] of Object.entries(files) as [string, any][]) if (x.cat !== "quincenal" && x.cat !== "especial" && x.to && x.to < limiteDe(x.cat)) delete files[id]; // v433: las especiales quedan, como las quincenas
+    // v433 · Ofertas especiales: se leen, se guardan aparte y el Excel original va a la carpeta de respaldos de Drive.
+    let especiales = 0;
+    for (const e of espRaw.filter((x: any) => x.gz)){ // ofertas ya leídas (las carga Claude desde los Excel que mandaron por el chat): el respaldo lo hace la revisión de abajo
+      try {
+        const gz = atob(String(e.gz)), zb = new Uint8Array(gz.length); for (let i = 0; i < gz.length; i++) zb[i] = gz.charCodeAt(i);
+        const m: any = JSON.parse(await new Response(new Blob([zb]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+        for (const [id, x] of Object.entries(m || {}) as [string, any][]){
+          if (!x || x.cat !== "especial" || !Array.isArray(x.sheets) || !x.from || !x.to || !/^esp-/.test(id)) continue;
+          files[id] = { ...x, id, inDrive: false, manual: true, at: now, modified: now, ...(files[id]?.backup ? { backup: files[id].backup } : {}) }; especiales++;
+        }
+      } catch { /* no se pudo leer: se deja de lado */ }
+    }
+    for (const e of espRaw.filter((x: any) => !x.gz)){
+      try {
+        const bin = atob(String(e.b64)), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const p = parseOfertas(bytes), per: any = periodo(String(e.name), new Date()), brand = marcaDe(String(e.name));
+        if (!p.count || !per.from || !per.to || !["Superseis", "Stock", "Delimarket"].includes(brand)) continue;
+        const tema = String(e.tema || "Navidad").slice(0, 40), id = `esp-${brand}-${per.from}-${per.to}`.toLowerCase(), o = files[id];
+        const x: any = { id, name: String(e.name).slice(0, 200), brand, cat: "especial", tema, src: "especial", path: `Especial ${tema}`, ...per, folleto: p.folleto, title: p.title,
+          modified: now, v: PARSE_V, inDrive: false, manual: true, n: p.count, at: now, sheets: p.sheets };
+        if (o && o.v === PARSE_V){ const keys = productosNuevos(o.sheets, p.sheets); if (keys.length) x.added = { n: keys.length, at: now, keys: keys.slice(0, 300) }; }
+        if (sv >= 5) try { const j = await scriptPost(c, { kind: "backup_file", name: nombreOfertas(x) + ".xlsx", ym: per.from.slice(0, 7), data: String(e.b64) }); if (j.ok && j.url) x.backup = { at: now, id: j.id, url: j.url }; } catch { /* queda sin respaldo: se reintenta abajo en la próxima revisión */ }
+        if (!x.backup && o?.backup) x.backup = o.backup;
+        files[id] = x; especiales++;
+      } catch { /* Excel que no se pudo leer: se deja de lado */ }
+    }
+    // Respaldo en Drive de las quincenales de Superseis (como antes): el día que empieza la oferta (o después), una sola vez por archivo.
     let respaldos = 0;
-    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date());
-    const canBackup = await scriptVersion(c.sticker_url, c.sticker_secret) >= 5;
+    const canBackup = sv >= 5;
     if (canBackup) for (const x of Object.values(files) as any[]){
-      if (!x.from || x.from > hoy || x.backup?.url) continue;
+      if (x.backup?.url || !x.from || !(x.cat === "especial" || (x.cat === "quincenal" && x.brand === "Superseis" && x.from <= hoy))) continue; // v433: + las especiales (si no se pudo al cargarlas)
       const name = nombreOfertas(x) + ".xlsx", ym = x.from.slice(0, 7);
       try {
         const j = x.inDrive ? await scriptPost(c, { kind: "backup_copy", id: x.id, name, ym }) : await scriptPost(c, { kind: "backup_file", name, ym, data: excelOfertas(x) });
-        if (j.ok && j.url){ x.backup = { at: new Date().toISOString(), id: j.id, url: j.url }; respaldos++; }
+        if (j.ok && j.url){ x.backup = { at: now, id: j.id, url: j.url }; respaldos++; }
       } catch { /* se reintenta en la próxima revisión */ }
     }
-    const now = new Date().toISOString(), data = { v: 1, updated: nuevos || respaldos || !prev.updated ? now : prev.updated, syncedAt: now, backupScript: canBackup, files };
-    if (!row){ const { error } = await db.from("app_state").insert({ key: "s:COMERCIAL", data }); if (!error) return { ok: true, nuevos, agregados, errores, respaldos, n: list.length }; continue; }
+    // Carpetas que todavía no se leen porque falta actualizar el script de Drive.
+    for (const fu of FUENTES) if (!src[fu.id]) src[fu.id] = { at: now, old: true };
+    const data = { v: 1, updated: nuevos || respaldos || especiales || !prev.updated ? now : prev.updated, syncedAt: now, backupScript: canBackup, scriptV: sv, files, src, pending: pending.slice(0, 80) };
+    const res = { ok: true, nuevos, agregados, errores, respaldos, especiales, n, faltan, pendientes: pending.length, carpetasConError: Object.values(src).filter((x: any) => x.err).length, scriptViejo: sv < 8 }; // las ofertas necesitan la 8 (la 9 es para los bocetos grandes)
+    const listo = async () => { if (espRaw.length) await db.from("app_state").delete().eq("key", "s:COM_ESP_RAW"); return res; }; // v433: ya quedaron guardadas
+    if (!row){ const { error } = await db.from("app_state").insert({ key: "s:COMERCIAL", data }); if (!error) return await listo(); continue; }
     const { data: up } = await db.from("app_state").update({ data, version: row.version + 1, updated_at: now }).eq("key", "s:COMERCIAL").eq("version", row.version).select("version");
-    if (up && up.length) return { ok: true, nuevos, agregados, errores, respaldos, n: list.length };
+    if (up && up.length) return await listo();
   }
   return { ok: false, error: "Se estaba actualizando al mismo tiempo: probá de nuevo." };
 }
@@ -336,13 +637,18 @@ Deno.serve(async (req) => {
   }
   if (!u?.user) return json({ ok: false, error: "Iniciá sesión en la app" }, 401);
   if (!m || !m.active) return json({ ok: false, error: "Sin acceso" }, 403);
+  if (m.role === "Revisor") return json({ ok: false, error: "El usuario de revisión no tiene acceso a esto." }, 403); // solo Mensajes de las cuentas
   const admin = m.role === "Admin total";
   const c = await cfg();
   try {
     switch (b.action){
+      // Diagnóstico de la app (ej. qué entrega el navegador al pegar una captura): queda solo en el registro de la función.
+      case "diag":
+        console.log("DIAG", m.person_id, String(b.kind || "").slice(0, 30), JSON.stringify(b.info ?? null).slice(0, 2500));
+        return json({ ok: true });
       case "status":
         if (!admin) return json({ ok: false, error: "Solo Admin total" }, 403);
-        return json({ ok: true, giphy: !!c.giphy_key, stickers: !!c.sticker_url, scriptV: c.sticker_url ? await scriptVersion(c.sticker_url, c.sticker_secret) : 0, scriptNeed: SCRIPT_V });
+        return json({ ok: true, giphy: !!c.giphy_key, stickers: !!c.sticker_url, scriptV: c.sticker_url ? await scriptVersion(c.sticker_url, c.sticker_secret).catch(() => -1) : 0, scriptNeed: SCRIPT_V });
       case "set_giphy": {
         if (!admin) return json({ ok: false, error: "Solo Admin total" }, 403);
         const key = String(b.key || "").trim();
@@ -389,6 +695,24 @@ Deno.serve(async (req) => {
         if (!j.ok) return json({ ok: false, error: j.error || "No se pudo guardar" });
         return json({ ok: true, sticker: { ...j.sticker, url: thumb(j.sticker.id) } });
       }
+      // Imagen pegada en la hoja del pedido que llegó como link (copiada de una página, un documento, un correo o Canva): el
+      // navegador no la puede bajar (la otra página no lo permite); la baja el servidor y se la devuelve a la app, que la
+      // achica y la sube a Drive como siempre. Solo https a nombres de sitio (no a direcciones internas) y hasta 8 MB.
+      case "fetch_image": {
+        let u: URL; try { u = new URL(String(b.url || "")); } catch { return json({ ok: false, error: "Link inválido" }); }
+        const h = u.hostname.toLowerCase();
+        if (u.protocol !== "https:" || !h.includes(".") || /^[\d.]+$/.test(h) || h.includes(":") || /(^|\.)(localhost|local|internal|supabase\.co)$/.test(h)) return json({ ok: false, error: "Ese link no se puede bajar" });
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+        try {
+          const r = await fetch(u, { signal: ctl.signal, redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (RetailMKTHub)", "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" } });
+          const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          if (!r.ok || !/^image\/(png|jpeg|webp|gif)$/.test(type)) return json({ ok: false, error: `No se pudo bajar la imagen (${r.status}${type ? " " + type : ""})` });
+          const buf = new Uint8Array(await r.arrayBuffer());
+          if (!buf.length || buf.length > 8 * 1048576) return json({ ok: false, error: "La imagen es muy pesada (más de 8 MB)" });
+          let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+          return json({ ok: true, type, data: btoa(bin) });
+        } catch { return json({ ok: false, error: "No se pudo bajar la imagen (tardó demasiado o el sitio no responde)" }); } finally { clearTimeout(t); }
+      }
       // Fotos del chat: se guardan en Google Drive ("Fotos Retail MKT" → carpeta del mes), no en la base.
       case "chat_image": {
         if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Las fotos del chat todavía no están conectadas: Admin total conecta el script de Google Drive en Configuración → Integraciones." });
@@ -424,10 +748,31 @@ Deno.serve(async (req) => {
         if (!j.ok || !j.file?.id) return json({ ok: false, error: j.error || "No se pudo guardar el boceto" });
         return json({ ok: true, id: j.file.id, name: j.file.name, mime: j.file.mime, size: j.file.size });
       }
+      // v345 · Bocetos grandes (hasta 100 MB, varios a la vez): el navegador sube el archivo directo a Drive.
+      // Con el script 9, a la carpeta de Bocetos (carpeta del mes); con uno anterior (6 a 8), a Documentos: igual se ve en el pedido.
+      case "boceto_session": case "boceto_done": {
+        if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Google Drive todavía no está conectado: Admin total lo conecta en Configuración → Integraciones." });
+        const sv = await scriptVersion(c.sticker_url, c.sticker_secret);
+        if (sv < 6) return json({ ok: false, old: true, error: "Falta actualizar el script de Google Drive para los bocetos: Admin total lo hace en Configuración → Integraciones." });
+        const own = sv >= 9;
+        if (b.action === "boceto_done"){
+          const id = String(b.id || "");
+          if (!/^[\w-]{10,100}$/.test(id)) return json({ ok: false, error: "Boceto inválido" });
+          const j = await scriptPost(c, { kind: own ? "boceto_done" : "doc_done", id });
+          return json(j.ok ? { ok: true, id, name: j.name, mime: j.mime, size: j.size, folder: own ? "bocetos" : "documentos" } : { ok: false, error: j.error || "No se pudo terminar la subida" });
+        }
+        const size = Number(b.size) || 0, type = /^[\w.+-]+\/[\w.+-]+$/.test(String(b.type || "")) ? String(b.type) : "application/octet-stream";
+        if (!size || size > BOCETO_BIG) return json({ ok: false, error: "El boceto supera 100 MB: subí una versión más liviana" });
+        const base = String(b.name || "boceto").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-80) || "boceto";
+        const job = String(b.job || "").replace(/[^\w-]+/g, "").slice(0, 20);
+        const stamp = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).replace(", ", " ").replace(":", "");
+        const name = `${job ? job + " · " : ""}${stamp} · ${base}`;
+        return json(await scriptPost(c, { kind: own ? "boceto_session" : "doc_session", name, type, size, origin: req.headers.get("origin") || "", by: m.person_id }));
+      }
       // Comercial: "Actualizar" (cualquiera del equipo) o al abrir la página si hace rato que no se revisa.
       case "comercial_sync":
         return json(await comercialSync(c, b.force ? 15e3 : 30 * 60e3));
-      // Videos editados de CM: carpeta del mes en Drive, subida directa y link para compartir.
+      // Videos editados y archivos de CM: carpeta del mes en Drive ("Videos y archivos CM"), subida directa y link para compartir.
       case "video_folder": case "video_session": case "video_done": {
         if (!admin && m.role !== "CM") return json({ ok: false, error: "Solo CM o Admin total" }, 403);
         if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Falta conectar Google Drive (Configuración → Integraciones)." });
@@ -437,11 +782,46 @@ Deno.serve(async (req) => {
           if (!/^[\w-]{10,100}$/.test(String(b.id || ""))) return json({ ok: false, error: "Video inválido" });
           return json(await scriptPost(c, { kind: "video_done", id: String(b.id) }));
         }
-        const size = Number(b.size) || 0, type = String(b.type || "");
-        if (!/^video\//.test(type)) return json({ ok: false, error: "Elegí un archivo de video" });
-        if (!size || size > 5 * 1024 ** 3) return json({ ok: false, error: "El video supera 5 GB" });
+        // any: “Archivos de CM” (videos editados, fotos, PDF, Word… en su formato original), a la misma carpeta del mes.
+        const size = Number(b.size) || 0, type = String(b.type || (b.any ? "application/octet-stream" : "")).slice(0, 120);
+        if (!b.any && !/^video\//.test(type)) return json({ ok: false, error: "Elegí un archivo de video" });
+        if (!/^[\w.+-]+\/[\w.+-]+$/.test(type)) return json({ ok: false, error: "Tipo de archivo inválido" });
+        if (!size || size > 5 * 1024 ** 3) return json({ ok: false, error: b.any ? "El archivo supera 5 GB" : "El video supera 5 GB" });
         const name = String(b.name || "video").replace(/[\\/:*?"<>|#%]+/g, "_").slice(-140);
         return json(await scriptPost(c, { kind: "video_session", name, type, size, origin: req.headers.get("origin") || "", by: m.person_id }));
+      }
+      // Documentos del chat (cualquiera del equipo): PDF, fotos en alta, videos, Word, Excel… en su formato original,
+      // directo a Drive ("Documentos Retail MKT" → carpeta del mes). El navegador sube el archivo a la dirección que abre Drive.
+      case "doc_folder": case "doc_session": case "doc_done": {
+        if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Falta conectar Google Drive (Configuración → Integraciones)." });
+        if (await scriptVersion(c.sticker_url, c.sticker_secret) < 6) return json({ ok: false, old: true, error: "Falta actualizar el script de Google Drive para los documentos del chat: Admin total lo hace en Configuración → Integraciones." });
+        if (b.action === "doc_folder") return json(await scriptPost(c, { kind: "doc_folder" }));
+        if (b.action === "doc_done"){
+          if (!/^[\w-]{10,100}$/.test(String(b.id || ""))) return json({ ok: false, error: "Documento inválido" });
+          return json(await scriptPost(c, { kind: "doc_done", id: String(b.id) }));
+        }
+        const size = Number(b.size) || 0, type = String(b.type || "application/octet-stream").slice(0, 120);
+        if (!size || size > 5 * 1024 ** 3) return json({ ok: false, error: "El archivo supera 5 GB" });
+        const name = String(b.name || "documento").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "documento";
+        return json(await scriptPost(c, { kind: "doc_session", name, type, size, origin: req.headers.get("origin") || "", by: m.person_id }));
+      }
+      // v466 · v469 · Lo de Administración de Marketing en Drive ("Administración de Marketing" → año → mes → Facturas o Fotos de evidencia; privada).
+      case "adm_folder": case "adm_session": case "adm_done": case "fact_folder": case "fact_session": case "fact_done": {
+        if (!["Admin total", "Admin", "Administración"].includes(m.role)) return json({ ok: false, error: "Solo Administración de Marketing, Admin y Admin total" }, 403);
+        if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Falta conectar Google Drive (Configuración → Integraciones)." });
+        if (await scriptVersion(c.sticker_url, c.sticker_secret) < 11) return json({ ok: false, old: true, error: "Falta actualizar el script de Google Drive para guardar lo de Administración de Marketing: Admin total lo hace en Configuración → Integraciones." });
+        const act = String(b.action).replace(/^fact_/, "adm_"), what = String(b.action).startsWith("fact_") ? "fact" : ["fact", "foto"].includes(String(b.what)) ? String(b.what) : "fact";
+        const month = /^\d{4}-\d{2}$/.test(String(b.month || "")) ? String(b.month) : "";
+        if (act === "adm_folder") return json(await scriptPost(c, { kind: "adm_folder", what, month }));
+        if (act === "adm_done"){
+          if (!/^[\w-]{10,100}$/.test(String(b.id || ""))) return json({ ok: false, error: "Archivo inválido" });
+          return json(await scriptPost(c, { kind: "adm_done", id: String(b.id), desc: String(b.desc || "").slice(0, 500) }));
+        }
+        const size = Number(b.size) || 0, type = String(b.type || "application/octet-stream").slice(0, 120);
+        if (!/^[\w.+-]+\/[\w.+-]+$/.test(type)) return json({ ok: false, error: "Tipo de archivo inválido" });
+        if (!size || size > 50 * 1024 * 1024) return json({ ok: false, error: "El archivo supera 50 MB" });
+        const name = String(b.name || "archivo").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "archivo";
+        return json(await scriptPost(c, { kind: "adm_session", what, name, type, size, month, origin: req.headers.get("origin") || "", by: m.person_id }));
       }
       case "boceto_delete": {
         const id = String(b.id || "");
