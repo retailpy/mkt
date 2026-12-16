@@ -74,6 +74,8 @@ const RMH = (() => {
     STICKER_FAVS:[() => STICKER_FAVS, v => { STICKER_FAVS = v || {}; }],
     APP_FLAGS:[() => APP_FLAGS, v => { APP_FLAGS = v || {}; }],
     TEAM_IDEAS:[() => TEAM_IDEAS, v => { TEAM_IDEAS = Array.isArray(v) ? v : []; }],
+    // Locales de cada cadena para el mapa de TV Impacto (lista inicial “para revisar” hasta que Admin total la guarde).
+    LOCALES:[() => LOCALES || LOCALES_BASE, v => { LOCALES = v && typeof v === "object" && Array.isArray(v.list) ? v : null; }],
   };
   // Claves que solo existen para Admin total (la base no se las deja leer ni guardar al resto).
   const ADMIN_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS"]);
