@@ -998,7 +998,7 @@ html.tvrole #content{padding-top:0!important;padding-bottom:0!important}html.tvr
 .tvchow .tvur{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
 .tvchow .tvur .tvpn{font-size:18px;min-width:56px}.tvchow .tvur span{flex:1;min-width:200px;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ink)}
 .tvchow .tvur span svg{width:16px;height:16px;color:var(--cyan)}.tvchow .tvur em{font-style:normal;font-weight:700;color:#fbbf24;display:inline-flex;align-items:center;gap:5px}
-.tvchow .tvur.ok em{color:#4ade80}.tvchow .tvur em svg{width:16px;height:16px}
+.tvchow .tvur em.ok{color:#4ade80}.tvchow .tvur em.wait{color:var(--muted);font-weight:500}.tvchow .tvur em svg{width:16px;height:16px}
 @media (max-width:560px){.tvpgrid{gap:12px}.tvpbtn{min-height:clamp(110px,20vh,180px)}} /* en el celular también 2 × 2, así entra todo sin bajar */
 /* Celular: una conversación abierta ocupa toda la pantalla, con solo la flecha de volver (como WhatsApp) */
 @media (max-width:760px){
@@ -6753,7 +6753,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v500";
+const APP_VER = "v501";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -14946,7 +14946,7 @@ function pReportes(){
 // ----- Dar acceso al equipo (solo Admin total): una contraseña provisoria para cada persona que todavía no entró -----
 // Se crean las cuentas que faltan (o se renueva la provisoria de quien nunca entró) y se muestran solo acá, con el mensaje
 // listo para mandar por WhatsApp. Al entrar, cada uno elige su propia contraseña. Quien ya entró (vos incluida) no se toca.
-async function accessRefresh(){ const j = await window.RMH?.admin?.({ action:"accounts" }); userUI.accts = (j?.ok && j.accounts) || {}; if (page === "usuarios") render(); }
+async function accessRefresh(){ const j = await window.RMH?.admin?.({ action:"accounts" }); userUI.accts = (j?.ok && j.accounts) || {}; if (page === "usuarios" || page === "tvconf") render(); }
 const waPhone = pp => { let d = String(pp.phone || pp.phone2 || pp.workPhone || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "595" + d.slice(1); else if (/^9\d{8}$/.test(d)) d = "595" + d; return /^5959\d{8}$/.test(d) ? d : ""; };
 const accessMsg = x => `Hola ${x.nick} 👋 Ya tenés acceso a Retail MKT Hub.\nEntrá desde: ${location.origin}\n${x.user ? `Usuario: ${x.user}` : `Email: ${x.email}`}\nContraseña provisoria: ${x.pass}\nAl entrar te va a pedir que elijas tu propia contraseña. Después instalá la app (Configuración → Instalar la app) y activá las notificaciones.`;
 const canLogin = pp => !!(pp.username || mainEmail(pp));
@@ -17591,35 +17591,51 @@ document.addEventListener("click", e => {
 const tvUser = () => PEOPLE.find(pp => pp.role === "TV" && pp.active !== false && !tvFixOf(pp));
 const tvYList = l => l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l.slice(-1) : l.join("");
 const tvUserFor = n => PEOPLE.find(pp => pp.role === "TV" && pp.active !== false && tvFixOf(pp) === n);
+// v501: las fichas de tv1 a tv4 se agregan solas (tvSeedUsers) y salen en Usuarios y permisos “Sin acceso todavía”; la contraseña
+// se les pone como a cualquiera (Restablecer contraseña, o “Dar acceso” acá). Este cuadro muestra si cada una ya tiene cuenta.
+const tvNeedAcc = n => { const x = tvUserFor(n); if (!x) return true; const a = userUI.accts; return !!a && !a[x.id]?.account; };
 function tvUserBox(ed){
-  const u = tvUser(), miss = TV_N.filter(n => !tvUserFor(n));
-  const rows = TV_N.map(n => { const x = tvUserFor(n), c = tvCfg(n); return `<li class="tvur${x ? " ok" : ""}"><b class="tvpn">TV ${n}</b><span>usuario <b>tv${n}</b> · ${icon(tvView(c.v)[2])} ${esc(tvView(c.v)[1])}${c.name ? ` · ${esc(c.name)}` : ""}</span><em>${x ? `${icon("check")} Creado` : "Falta crear"}</em></li>`; }).join("");
+  if (ed && userUI.accts === undefined){ userUI.accts = null; accessRefresh(); }
+  const u = tvUser(), need = TV_N.filter(tvNeedAcc), loading = userUI.accts === null;
+  const st = n => { const x = tvUserFor(n); if (!x) return `<em>Falta crear</em>`; if (!ed || loading) return `<em class="wait">${loading ? "Revisando…" : ""}</em>`;
+    return userUI.accts?.[x.id]?.account ? `<em class="ok">${icon("check")} ${userUI.accts[x.id].signedIn ? "Ya entró" : "Tiene contraseña"}</em>` : `<em>Falta la contraseña</em>`; };
+  const rows = TV_N.map(n => { const c = tvCfg(n); return `<li class="tvur"><b class="tvpn">TV ${n}</b><span>usuario <b>tv${n}</b> · ${icon(tvView(c.v)[2])} ${esc(tvView(c.v)[1])}${c.name ? ` · ${esc(c.name)}` : ""}</span>${st(n)}</li>`; }).join("");
   return `<section class="panel tvchow"><h2 class="pmh">${pmIco("users")}Los usuarios de los televisores</h2>
-    <p class="note" style="margin:0">Un usuario por televisor: cada uno entra <b>directo a su pantalla</b> (sin elegir botones) y queda ahí aunque se apague o se recargue. Lo que muestra cada TV es lo que elegiste arriba.</p>
+    <p class="note" style="margin:0">Un usuario por televisor: cada uno entra <b>directo a su pantalla</b> (sin elegir botones) y queda ahí aunque se apague o se recargue. Lo que muestra cada TV es lo que elegiste arriba. También están en <a href="#usuarios" data-page="usuarios">Usuarios y permisos</a> (TV 1, TV 2, TV 3 y TV 4), donde se les cambia la contraseña como a cualquiera.</p>
     <ul class="tvurs">${rows}</ul>
-    ${miss.length ? `<p class="note" style="margin:0">${miss.length === TV_N.length ? "Todavía no están." : `${miss.length === 1 ? "Falta" : "Faltan"}: ${tvYList(miss.map(n => "tv" + n))}.`} Tocá el botón y se crean (rol TV, sin chat y fuera de Team MKT) con una contraseña provisoria al azar, que vas a ver solo vos en Usuarios y permisos (no la mandes por chat).</p>
-      ${ed ? `<div class="chips"><button type="button" class="btn primary" data-tvmkusers>${icon("plus")} ${miss.length === TV_N.length ? "Crear los usuarios tv1, tv2, tv3 y tv4" : `Crear ${tvYList(miss.map(n => "tv" + n))}`}</button></div>` : ""}`
-      : `<p class="note" style="margin:0">${icon("check")} Están los cuatro. La contraseña de cada uno se cambia en <a href="#usuarios" data-page="usuarios">Usuarios y permisos</a> → Restablecer contraseña.</p>`}
+    ${need.length && !loading ? `<p class="note" style="margin:0">Tocá el botón y ${need.length === 1 ? "se le arma" : "se les arma"} una contraseña provisoria al azar a ${tvYList(need.map(n => "tv" + n))}, que vas a ver solo vos en Usuarios y permisos (no la mandes por chat). La primera vez que entren, piden cambiarla.</p>
+      ${ed ? `<div class="chips"><button type="button" class="btn primary" data-tvmkusers>${icon("key-round")} Dar acceso a ${tvYList(need.map(n => "tv" + n))}</button></div>` : ""}`
+      : need.length ? "" : `<p class="note" style="margin:0">${icon("check")} Los cuatro tienen contraseña. Para cambiarla: <a href="#usuarios" data-page="usuarios">Usuarios y permisos</a> → Restablecer contraseña.</p>`}
     <ol><li>En cada televisor abrí la app y entrá con su usuario: <b>tv1</b> en la TV 1, <b>tv2</b> en la TV 2, <b>tv3</b> en la TV 3 y <b>tv4</b> en la TV 4 (la primera vez pide cambiar la contraseña).</li><li>Se abre solo su pantalla. Si no se pone en pantalla completa, tocá la pantalla o apretá OK en el control remoto.</li><li>Para cambiar de usuario: mové el mouse o tocá la pantalla y “Cerrar sesión”.</li></ol>
     ${u ? `<p class="note" style="margin:0">El usuario <b>${esc(u.username || "tv")}</b> (sin número) sigue andando: al entrar elige TV 1, TV 2, TV 3 o TV 4 con los botones.</p>` : ""}</section>`;
 }
+const tvNewPerson = n => ({ id:"u" + Date.now() + n, username:"tv" + n, tvn:n, name:`TV ${n}`, email:"", cargo:`Televisor de la oficina · TV ${n}`, role:"TV", brands:null, perms:new Set(ROLE_DEFAULTS.TV), active:true, mustChange:true, last:null, noChat:true, staffHidden:true, skills:[], birthday:null, mainBrand:"" });
+// v501 · Las fichas de tv1 a tv4 se agregan solas una vez (al entrar Admin total), así salen en Usuarios y permisos para ponerles
+// la contraseña como siempre. Si después se quita alguna, no vuelve (APP_FLAGS.tvUsers).
+function tvSeedUsers(){
+  if (viewer?.role !== "Admin total" || window.RMH?.previewing || APP_FLAGS.tvUsers) return;
+  const add = TV_N.filter(n => !PEOPLE.some(pp => (pp.username || "").toLowerCase() === "tv" + n));
+  add.forEach(n => PEOPLE.push(tvNewPerson(n)));
+  APP_FLAGS = { ...APP_FLAGS, tvUsers:TODAY };
+  if (add.length){ refreshPeople(); render(); }
+}
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-tvmkusers]"); if (!b) return;
-  if (viewer.role !== "Admin total" || window.RMH?.previewing || !window.RMH?.admin) return toast("Solo Admin total puede crear usuarios.");
-  const miss = TV_N.filter(n => !tvUserFor(n)); if (!miss.length) return toast("Los usuarios de las TV ya están creados.");
-  const taken = miss.filter(n => userTaken("tv" + n)); if (taken.length) return toast(`El usuario ${taken.map(n => "tv" + n).join(", ")} ya lo tiene otra persona: revisalo en Usuarios y permisos.`);
+  if (viewer.role !== "Admin total" || window.RMH?.previewing || !window.RMH?.admin) return toast("Solo Admin total puede dar acceso.");
+  const need = TV_N.filter(tvNeedAcc); if (!need.length) return toast("Los usuarios de las TV ya tienen contraseña.");
+  const taken = need.filter(n => !tvUserFor(n) && userTaken("tv" + n)); if (taken.length) return toast(`El usuario ${tvYList(taken.map(n => "tv" + n))} ya lo tiene otra persona: revisalo en Usuarios y permisos.`);
   b.disabled = true; const out = [];
-  for (const n of miss){
-    const id = "u" + Date.now() + n, pass = genPass(), user = "tv" + n, name = `TV ${n}`;
-    const ok = await RMH.admin({ action:"create", person_id:id, email:"", role:"TV", password:pass, username:user });
-    if (!ok){ out.push({ id, name, user, email:"", ok:false, err:"No se pudo crear" }); continue; }
-    PEOPLE.push({ id, username:user, tvn:n, name, email:"", cargo:`Televisor de la oficina · TV ${n}`, role:"TV", brands:null, perms:new Set(ROLE_DEFAULTS.TV), active:true, mustChange:true, last:null, tempPass:pass, noChat:true, staffHidden:true, skills:[], birthday:null, mainBrand:"" });
-    out.push({ id, name, nick:name, email:"", user, pass, wa:"", ok:true });
+  for (const n of need){
+    const old = tvUserFor(n), pp = old || tvNewPerson(n), pass = genPass();
+    const ok = await RMH.admin({ action:old ? "set_password" : "create", person_id:pp.id, email:"", role:"TV", password:pass, username:pp.username || "tv" + n });
+    if (!ok){ out.push({ id:pp.id, name:pp.name, user:pp.username, email:"", ok:false, err:"No se pudo" }); continue; }
+    pp.mustChange = true; pp.tempPass = pass; if (!old) PEOPLE.push(pp);
+    out.push({ id:pp.id, name:pp.name, nick:pp.name, email:"", user:pp.username, pass, wa:"", ok:true });
   }
-  b.disabled = false; const done = out.filter(x => x.ok).length;
-  if (!done){ render(); return; }
+  b.disabled = false; const done = out.filter(x => x.ok);
+  if (!done.length){ render(); return; }
   userUI.access = out; refreshPeople(); page = "usuarios"; render(); window.scrollTo(0, 0); accessRefresh(); setTimeout(() => document.querySelector(".accpanel")?.scrollIntoView({ behavior:"smooth", block:"start" }), 80);
-  toast(`Listo: ${done === 1 ? "se creó el usuario " + out.find(x => x.ok).user : `se crearon ${tvYList(out.filter(x => x.ok).map(x => x.user))}`} (rol TV). En “Dar acceso al equipo” están sus contraseñas provisorias.`);
+  toast(`Listo: ${tvYList(done.map(x => x.user))} ya ${done.length === 1 ? "tiene" : "tienen"} contraseña provisoria. Está en “Dar acceso al equipo”.`);
 });
 function tvSave(n, patch){ if (viewer.role !== "Admin total" || window.RMH?.previewing) return; TV_SCREENS = { ...(TV_SCREENS || {}), [n]:{ ...tvCfg(n), ...patch } }; window.RMH?.flushNow?.(); }
 document.addEventListener("change", e => {
@@ -26942,7 +26958,7 @@ document.addEventListener("click", e => {
   if (side.classList.contains("open") && e.target.closest(".side [data-page], .tabbar [data-page], #logout")){ side.classList.remove("open"); document.body.classList.remove("menuopen"); document.getElementById("menuBtn")?.setAttribute("aria-expanded", "false"); scrollTo(0, 0); }
 });
 function enterApp(){ setTimeout(() => { if (draftsMerge()) render(); }, 1200); // v369: borradores que quedaron solo en el dispositivo
-  try { if (localStorage.getItem("rmh-navreset") || !localStorage.getItem("rmh-navclosed2")) navResetFor(viewer.role); } catch {} setTimeout(seedExamples, 0); setTimeout(() => { const a = spawnRepeats(), b = spawnPostRepeats(); if (a || b) render(); }, 1500); loadPrefs(viewer); applyPrefs(); loadWeather(); presenceOnEnter(); viewer.last = "hoy " + new Date().toTimeString().slice(0,5);
+  try { if (localStorage.getItem("rmh-navreset") || !localStorage.getItem("rmh-navclosed2")) navResetFor(viewer.role); } catch {} setTimeout(seedExamples, 0); setTimeout(tvSeedUsers, 0); setTimeout(() => { const a = spawnRepeats(), b = spawnPostRepeats(); if (a || b) render(); }, 1500); loadPrefs(viewer); applyPrefs(); loadWeather(); presenceOnEnter(); viewer.last = "hoy " + new Date().toTimeString().slice(0,5);
   const want = enterApp.done ? "" : START_PAGE; enterApp.done = true; page = PAGES[want] && can(want) ? want : isTV() ? "tvpant" : isComercial() ? "pedcom" : "dashboard"; render.lastKey = null; brandFilter = "Todas"; $("#login").hidden = true; $("#changeForm").hidden = true; $("#loginForm").hidden = false; $("#loginMsg").hidden = true; render(); toast(`${hello()}. Entraste como ${viewer.role}.`);
   if (notifOn() && notifSupported() && Notification.permission === "granted") pushSubscribe().then(ok => { if (ok && page === "config") render(); });
   const oc = new URLSearchParams(location.search).get("chat"); if (oc){ history.replaceState(null, "", location.pathname + "#mensajes"); openChatFrom(oc); }
