@@ -993,6 +993,12 @@ html.tvrole #content{padding-top:0!important;padding-bottom:0!important}html.tvr
 .tvir b{color:var(--ink)}.tvir small{color:var(--muted)}.tvir div > span{font-size:12px;color:var(--faint)}.tvir em{font-style:normal;color:#4ade80;font-weight:700}
 .tvir.past{opacity:.55}.tvirk svg{width:16px;height:16px;color:var(--cyan);margin-top:2px}
 .tvchow ol{margin:6px 0 0;padding-left:20px;display:grid;gap:6px;color:var(--ink)}
+/* v500 · Los usuarios tv1 a tv4 en Pantallas TV */
+.tvchow .tvurs{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.tvchow .tvur{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+.tvchow .tvur .tvpn{font-size:18px;min-width:56px}.tvchow .tvur span{flex:1;min-width:200px;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ink)}
+.tvchow .tvur span svg{width:16px;height:16px;color:var(--cyan)}.tvchow .tvur em{font-style:normal;font-weight:700;color:#fbbf24;display:inline-flex;align-items:center;gap:5px}
+.tvchow .tvur.ok em{color:#4ade80}.tvchow .tvur em svg{width:16px;height:16px}
 @media (max-width:560px){.tvpgrid{gap:12px}.tvpbtn{min-height:clamp(110px,20vh,180px)}} /* en el celular también 2 × 2, así entra todo sin bajar */
 /* Celular: una conversación abierta ocupa toda la pantalla, con solo la flecha de volver (como WhatsApp) */
 @media (max-width:760px){
@@ -6131,7 +6137,7 @@ const ROLE_INFO = {
   "Revisor":"Para la revisión de Meta: solo Mensajes de las cuentas (mensajes, comentarios y menciones de Instagram y Facebook) y contestarlos. No ve el chat, los pedidos ni los datos del equipo.",
   "Comercial":"Compradores: Dashboard limitado (seguidores, publicaciones con su fecha y demográfico de Superseis, Stock y Delimarket), las ofertas de Comercial y la hoja para pedir activaciones (con su calendario). No ve el chat, el equipo ni el proceso de Diseño o CM: solo sus pedidos y cuándo se publicaron.",
   "Administración":"Administración de Marketing (Marlene y su equipo): lo general (Dashboard, Inicio, Planificación, Chat, Comercial, Bloc de notas), su área (Panel de Trabajo: Tablero de trabajos, Eventos, Implementación en locales, Facturas e Informe del mes), la Solicitud de pedidos, Informe Redes y Team MKT (para completar sus datos). No ve Diseño gráfico, CM, Informe mensual, Pauta Meta Ads, Recursos ni el resto de Equipo (Admin total le puede habilitar secciones).",
-  "TV":"Para los televisores de la oficina: solo ve los botones TV 1, TV 2, TV 3 y TV 4, y cada TV muestra la pantalla que Admin total eligió en Vista TV → Pantallas TV. No ve el menú, el chat ni nada más.",
+  "TV":"Para los televisores de la oficina: con el usuario tv1, tv2, tv3 o tv4 entra directo a esa TV; con “tv” elige con los botones TV 1, TV 2, TV 3 y TV 4. Cada TV muestra la pantalla que Admin total eligió en Vista TV → Pantallas TV. No ve el menú, el chat ni nada más.",
 };
 let resetRequests = [];
 let userUI = { newOpen:false, confirm:null, lastPass:null };
@@ -6747,7 +6753,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v498";
+const APP_VER = "v500";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -17416,6 +17422,10 @@ function tvAllEdge(d, i, len){
 let TV_SCREENS = {}; // { "1": { v:"tv", name:"Recepción" }, … }
 const tvCfg = n => { const x = (TV_SCREENS || {})[n] || {}; return { v:TV_VIEWS.some(t => t[0] === x.v) ? x.v : TV_DEF[n], name:String(x.name || ""), camp:x.camp !== false }; };
 const tvView = v => TV_VIEWS.find(t => t[0] === v) || [v, v, "tv"];
+// v500 · Usuarios tv1, tv2, tv3 y tv4: cada uno queda fijo en su TV (tv1 → TV 1 … tv4 → TV 4) y entra directo a esa pantalla,
+// sin los botones para elegir. Lo que muestra cada TV sigue saliendo de Pantallas TV. El usuario “tv” (sin número) elige con los botones.
+const tvFixOf = pp => { if (pp?.role !== "TV") return 0; const n = +pp.tvn || +((String(pp.username || "").match(/^tv[-.]?([1-4])$/i) || [])[1]); return TV_N.includes(n) ? n : 0; };
+const tvFixN = () => tvFixOf(viewer);
 // v287 · Fechas, temas y avisos de las TV. Los carga Admin total en Pantallas TV y se guardan en s:TV_SCREENS.items:
 //   fecha → fecha importante (ej. Semana Santa, Día del Padre): en el calendario de 4 meses y en “Campañas y temas”.
 //   tema  → campaña o tema (ej. Navidad, Corrida Superseis), con sus fechas y las TV donde sale: en “Campañas y temas”.
@@ -17503,11 +17513,13 @@ function tvFull(){
 }
 function tvGoFull(view){ tvSolo = view; tvAll = { cur:"" }; tvFull(); render(); window.scrollTo(0, 0); }
 function tvOpen(n){ tvKiosk = n; tvSolo = ""; tvAll = { cur:"" }; try { localStorage.setItem("rmh-tvkiosk", n); } catch {} tvFull(); render(); window.scrollTo(0, 0); }
-function tvExit(){ const back = tvSolo; tvKiosk = 0; tvSolo = ""; tvWasFull = false; try { localStorage.removeItem("rmh-tvkiosk"); } catch {} if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); page = isTV() ? "tvpant" : back === "tvall" ? "tvjunto" : back || "tvconf"; render(); }
+function tvExit(){ if (tvFixN() && tvKiosk === tvFixN()){ tvWasFull = false; if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); render(); return; } // v500: tv1…tv4 no vuelven a los botones: siguen en su TV (el próximo toque o el OK del control la pone en pantalla completa otra vez)
+  const back = tvSolo; tvKiosk = 0; tvSolo = ""; tvWasFull = false; try { localStorage.removeItem("rmh-tvkiosk"); } catch {} if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); page = isTV() ? "tvpant" : back === "tvall" ? "tvjunto" : back || "tvconf"; render(); }
 // Para el usuario TV: los cuatro botones, arriba el logo de Superseis, Delimarket y Stock y abajo “Cerrar sesión” (v270).
 const LOGOUT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>';
 function pTvPant(){
-  return `<div class="tvpant"><img class="tvpmarcas" src="marcas2.png" alt="Superseis · Delimarket · Stock"><div class="tvpgrid">${TV_N.map(n => `<button type="button" class="tvpbtn" data-tvopen="${n}" aria-label="TV ${n}: ${esc(tvView(tvCfg(n).v)[1])}"><span class="tvpn">TV ${n}</span></button>`).join("")}</div>
+  const ns = tvFixN() ? [tvFixN()] : TV_N; // v500: tv1…tv4 ven solo el botón de su TV
+  return `<div class="tvpant"><img class="tvpmarcas" src="marcas2.png" alt="Superseis · Delimarket · Stock"><div class="tvpgrid${ns.length === 1 ? " tvpone" : ""}">${ns.map(n => `<button type="button" class="tvpbtn" data-tvopen="${n}" aria-label="TV ${n}: ${esc(tvView(tvCfg(n).v)[1])}"><span class="tvpn">TV ${n}</span></button>`).join("")}</div>
   ${isTV() ? `<button type="button" class="btn tvplogout" data-tvlogout>${LOGOUT_SVG}Cerrar sesión</button>` : ""}</div>`;
 }
 // v303 · “Pantalla TV (todo junto)”: Admin (y Admin total) ve en la app, a pantalla completa, la vuelta entera de lo que muestran
@@ -17574,25 +17586,40 @@ document.addEventListener("click", e => {
 });
 // El usuario de los televisores: si todavía no está, se crea con un toque (usuario “tv”, rol TV); la contraseña provisoria la
 // arma la app y se ve solo en Usuarios y permisos, como la de cualquier persona nueva.
-const tvUser = () => PEOPLE.find(pp => pp.role === "TV" && pp.active !== false);
+// v500 · Además, un usuario por televisor: tv1 (TV 1), tv2 (TV 2), tv3 (TV 3) y tv4 (TV 4, todo junto). Cada uno entra directo a
+// su pantalla. Se crean juntos con un toque (los que falten) y sus contraseñas provisorias salen en Usuarios y permisos.
+const tvUser = () => PEOPLE.find(pp => pp.role === "TV" && pp.active !== false && !tvFixOf(pp));
+const tvYList = l => l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l.slice(-1) : l.join("");
+const tvUserFor = n => PEOPLE.find(pp => pp.role === "TV" && pp.active !== false && tvFixOf(pp) === n);
 function tvUserBox(ed){
-  const u = tvUser(), steps = `<li>En cada televisor abrí la app y entrá con el usuario <b>${esc(u?.username || "tv")}</b> (la primera vez pide cambiar la contraseña).</li><li>Tocá TV 1, TV 2, TV 3 o TV 4.</li><li>Para salir de la pantalla completa: mové el mouse o tocá la pantalla y “Salir”.</li>`;
-  return `<section class="panel tvchow"><h2 class="pmh">${pmIco("users")}El usuario de los televisores</h2>
-    ${u ? `<p class="note" style="margin:0">${icon("check")} Ya está creado: <b>${esc(u.name)}</b> · usuario <b>${esc(u.username || "")}</b>. La contraseña se restablece en <a href="#usuarios" data-page="usuarios">Usuarios y permisos</a>.</p><ol>${steps}</ol>`
-      : `<p class="note" style="margin:0">Todavía no está. Tocá el botón y se crea el usuario <b>tv</b> (rol TV) con una contraseña provisoria al azar, que vas a ver solo vos en Usuarios y permisos (no la mandes por chat).</p>
-      ${ed ? `<div class="chips"><button type="button" class="btn primary" data-tvmkuser>${icon("plus")} Crear el usuario de las TV</button></div>` : ""}<ol>${steps}</ol>`}</section>`;
+  const u = tvUser(), miss = TV_N.filter(n => !tvUserFor(n));
+  const rows = TV_N.map(n => { const x = tvUserFor(n), c = tvCfg(n); return `<li class="tvur${x ? " ok" : ""}"><b class="tvpn">TV ${n}</b><span>usuario <b>tv${n}</b> · ${icon(tvView(c.v)[2])} ${esc(tvView(c.v)[1])}${c.name ? ` · ${esc(c.name)}` : ""}</span><em>${x ? `${icon("check")} Creado` : "Falta crear"}</em></li>`; }).join("");
+  return `<section class="panel tvchow"><h2 class="pmh">${pmIco("users")}Los usuarios de los televisores</h2>
+    <p class="note" style="margin:0">Un usuario por televisor: cada uno entra <b>directo a su pantalla</b> (sin elegir botones) y queda ahí aunque se apague o se recargue. Lo que muestra cada TV es lo que elegiste arriba.</p>
+    <ul class="tvurs">${rows}</ul>
+    ${miss.length ? `<p class="note" style="margin:0">${miss.length === TV_N.length ? "Todavía no están." : `${miss.length === 1 ? "Falta" : "Faltan"}: ${tvYList(miss.map(n => "tv" + n))}.`} Tocá el botón y se crean (rol TV, sin chat y fuera de Team MKT) con una contraseña provisoria al azar, que vas a ver solo vos en Usuarios y permisos (no la mandes por chat).</p>
+      ${ed ? `<div class="chips"><button type="button" class="btn primary" data-tvmkusers>${icon("plus")} ${miss.length === TV_N.length ? "Crear los usuarios tv1, tv2, tv3 y tv4" : `Crear ${tvYList(miss.map(n => "tv" + n))}`}</button></div>` : ""}`
+      : `<p class="note" style="margin:0">${icon("check")} Están los cuatro. La contraseña de cada uno se cambia en <a href="#usuarios" data-page="usuarios">Usuarios y permisos</a> → Restablecer contraseña.</p>`}
+    <ol><li>En cada televisor abrí la app y entrá con su usuario: <b>tv1</b> en la TV 1, <b>tv2</b> en la TV 2, <b>tv3</b> en la TV 3 y <b>tv4</b> en la TV 4 (la primera vez pide cambiar la contraseña).</li><li>Se abre solo su pantalla. Si no se pone en pantalla completa, tocá la pantalla o apretá OK en el control remoto.</li><li>Para cambiar de usuario: mové el mouse o tocá la pantalla y “Cerrar sesión”.</li></ol>
+    ${u ? `<p class="note" style="margin:0">El usuario <b>${esc(u.username || "tv")}</b> (sin número) sigue andando: al entrar elige TV 1, TV 2, TV 3 o TV 4 con los botones.</p>` : ""}</section>`;
 }
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-tvmkuser]"); if (!b) return;
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-tvmkusers]"); if (!b) return;
   if (viewer.role !== "Admin total" || window.RMH?.previewing || !window.RMH?.admin) return toast("Solo Admin total puede crear usuarios.");
-  if (tvUser()) return toast("El usuario de las TV ya está creado.");
-  if (userTaken("tv")) return toast("El usuario “tv” ya lo tiene otra persona: crealo a mano en Usuarios y permisos con otro nombre.");
-  const id = "u" + Date.now(), pass = genPass();
-  const person = { id, username:"tv", name:"TV", email:"", cargo:"Televisores de la oficina", role:"TV", brands:null, perms:new Set(ROLE_DEFAULTS.TV), active:true, mustChange:true, last:null, tempPass:pass, noChat:true, staffHidden:true, skills:[], birthday:null, mainBrand:"" };
-  b.disabled = true;
-  RMH.admin({ action:"create", person_id:id, email:"", role:"TV", password:pass, username:"tv" }).then(ok => { b.disabled = false; if (!ok) return;
-    PEOPLE.push(person); userUI.lastPass = { name:"TV", pass, user:"tv" }; refreshPeople(); page = "usuarios"; render(); window.scrollTo(0, 0);
-    toast("Listo: se creó el usuario “tv” (rol TV). Arriba está su contraseña provisoria."); });
+  const miss = TV_N.filter(n => !tvUserFor(n)); if (!miss.length) return toast("Los usuarios de las TV ya están creados.");
+  const taken = miss.filter(n => userTaken("tv" + n)); if (taken.length) return toast(`El usuario ${taken.map(n => "tv" + n).join(", ")} ya lo tiene otra persona: revisalo en Usuarios y permisos.`);
+  b.disabled = true; const out = [];
+  for (const n of miss){
+    const id = "u" + Date.now() + n, pass = genPass(), user = "tv" + n, name = `TV ${n}`;
+    const ok = await RMH.admin({ action:"create", person_id:id, email:"", role:"TV", password:pass, username:user });
+    if (!ok){ out.push({ id, name, user, email:"", ok:false, err:"No se pudo crear" }); continue; }
+    PEOPLE.push({ id, username:user, tvn:n, name, email:"", cargo:`Televisor de la oficina · TV ${n}`, role:"TV", brands:null, perms:new Set(ROLE_DEFAULTS.TV), active:true, mustChange:true, last:null, tempPass:pass, noChat:true, staffHidden:true, skills:[], birthday:null, mainBrand:"" });
+    out.push({ id, name, nick:name, email:"", user, pass, wa:"", ok:true });
+  }
+  b.disabled = false; const done = out.filter(x => x.ok).length;
+  if (!done){ render(); return; }
+  userUI.access = out; refreshPeople(); page = "usuarios"; render(); window.scrollTo(0, 0); accessRefresh(); setTimeout(() => document.querySelector(".accpanel")?.scrollIntoView({ behavior:"smooth", block:"start" }), 80);
+  toast(`Listo: ${done === 1 ? "se creó el usuario " + out.find(x => x.ok).user : `se crearon ${tvYList(out.filter(x => x.ok).map(x => x.user))}`} (rol TV). En “Dar acceso al equipo” están sus contraseñas provisorias.`);
 });
 function tvSave(n, patch){ if (viewer.role !== "Admin total" || window.RMH?.previewing) return; TV_SCREENS = { ...(TV_SCREENS || {}), [n]:{ ...tvCfg(n), ...patch } }; window.RMH?.flushNow?.(); }
 document.addEventListener("change", e => {
@@ -17614,7 +17641,7 @@ function tvKioskUi(){
   if (!tvOn()){ b?.remove(); return; }
   const fresh = !b; if (!b){ b = document.createElement("div"); b.id = "tvKbar"; b.className = "tvkbar"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Televisor"); document.body.appendChild(b); }
   const c = tvKiosk ? tvCfg(tvKiosk) : { name:"" };
-  b.innerHTML = `<span class="tvkn">${tvKiosk ? `TV ${tvKiosk}${c.name ? " · " + esc(c.name) : tvAllOn() ? " · Todo junto" : ""}` : esc(tvView(tvSolo)[1])}</span>${document.fullscreenElement || !fsCan() ? "" : `<button type="button" class="btn sm" data-tvfull>⛶ Pantalla completa</button>`}<button type="button" class="btn sm" data-tvstep="-1" title="Pantalla anterior">‹ Anterior</button><button type="button" class="btn sm" data-tvstep="1" title="Pantalla siguiente">Siguiente ›</button>${tvKiosk ? `<button type="button" class="btn sm" data-tvexit title="Volver a TV 1, TV 2, TV 3 y TV 4">${icon("layout-grid")} Cambiar de TV</button><button type="button" class="btn sm primary" data-tvlogout title="Salir de este usuario para entrar con otro">${LOGOUT_SVG}Cerrar sesión</button>` : `<button type="button" class="btn sm primary" data-tvexit>✕ Salir</button>`}`; // v459: en cada TV, cambiar de TV o cerrar sesión (cambiar de usuario)
+  b.innerHTML = `<span class="tvkn">${tvKiosk ? `TV ${tvKiosk}${c.name ? " · " + esc(c.name) : tvAllOn() ? " · Todo junto" : ""}` : esc(tvView(tvSolo)[1])}</span>${document.fullscreenElement || !fsCan() ? "" : `<button type="button" class="btn sm" data-tvfull>⛶ Pantalla completa</button>`}<button type="button" class="btn sm" data-tvstep="-1" title="Pantalla anterior">‹ Anterior</button><button type="button" class="btn sm" data-tvstep="1" title="Pantalla siguiente">Siguiente ›</button>${tvKiosk ? `${tvFixN() ? "" : `<button type="button" class="btn sm" data-tvexit title="Volver a TV 1, TV 2, TV 3 y TV 4">${icon("layout-grid")} Cambiar de TV</button>`}<button type="button" class="btn sm primary" data-tvlogout title="Salir de este usuario para entrar con otro">${LOGOUT_SVG}Cerrar sesión</button>` : `<button type="button" class="btn sm primary" data-tvexit>✕ Salir</button>`}`; // v459: en cada TV, cambiar de TV o cerrar sesión (cambiar de usuario)
   if (window.lucide && b.querySelector("i[data-lucide]")) lucide.createIcons();
   if (fresh) tvKbarShow();
 }
@@ -26824,6 +26851,7 @@ function render(){
   render.goingBack = false; render.prevPage = page; render.prevFicha = jobUI.ficha; render.prevForm = jobUI.form;
   if (page === "perfil"){ page = "config"; cfgTab = "perfil"; } // Mi Perfil se edita solo en Configuración // y el de redes, dentro de Diseño para Redes
   if (!can(page)) page = isTV() ? "tvpant" : can("dashboard") ? "dashboard" : can("inicio") ? "inicio" : isComercial() ? "pedcom" : can("inbox") ? "inbox" : "perfil";
+  { const fx = tvFixN(); if (fx && tvKiosk !== fx && !window.RMH?.previewing){ tvKiosk = fx; tvSolo = ""; tvAll = { cur:"" }; try { localStorage.setItem("rmh-tvkiosk", fx); } catch {} } } // v500: tv1…tv4 van directo a su TV
   if (tvOn()){ const v = tvCurView(); if (page !== v) page = v; } // v266: un televisor muestra siempre lo que eligió Admin total (si lo cambia, se cambia solo)
   document.documentElement.classList.toggle("tvrole", isTV()); document.documentElement.classList.toggle("tvkiosk", tvOn());
   if (page !== "reportes" && reportTab === "analisis") reportTab = ""; // v319: el Análisis (pantalla completa) se cierra al ir a otra sección
