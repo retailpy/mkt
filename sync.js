@@ -140,7 +140,8 @@ const RMH = (() => {
   const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role) && !isDigital();
   // v474: los precios de los proveedores los bajan y los guardan solo Admin total, Admin y Marlene (también en la base).
   const PRICE_ONLY = new Set(["s:ADM_PROV_PRE", "s:ADM_MED_PRE"]), // v486: + el costo de los avisos en medios
-    isPrice = () => (isAdm() && !isDigital()) || (member?.role === "Administración" && me === "marlene");
+    // v504: entre los Admin, solo Patricia y Emanuel (Enrique Ortiz es Admin para hacer pedidos, pero el dinero no lo ve).
+    isPrice = () => (member?.role === "Admin total" && !isDigital()) || (member?.role === "Admin" && ["patricia", "emanuel"].includes(me)) || (member?.role === "Administración" && me === "marlene");
   // v476: la pauta de Meta Ads (campañas, anuncios, las pautas del mes, el plan y el presupuesto) la bajan y la guardan solo
   // Admin total (Fede y Alyssa, Admin digital) y Admin (también en la base).
   const PAUTA_ONLY = new Set(["s:CAMPAIGNS", "s:META_ADS", "s:META_CREATIVES", "s:PAUTA_PLAN", "s:PAUTA_LIMITS"]);
