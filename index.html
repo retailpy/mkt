@@ -2306,6 +2306,8 @@ html.light .pbdot{filter:invert(1) hue-rotate(180deg)}
 .pbrules span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
 .pbrules b{font-weight:500;font-size:13.5px;color:var(--ink)}
 .pbmodes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* v498 · Team MKT: lo que te falta completar */
+.smiss{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-color:rgba(34,211,238,.45);background:linear-gradient(to right,rgba(34,211,238,.10),transparent 70%)}.smiss>svg{width:22px;height:22px;color:#22d3ee;flex:0 0 auto}.smiss>div{flex:1 1 240px;display:flex;flex-direction:column;gap:2px}.smiss span{color:var(--muted)}
 /* v374 · Video Retail MKT Hub */
 .vhcard{padding:14px}.vhposter{appearance:none;border:0;padding:0;margin:0;display:block;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;position:relative;cursor:pointer;background:radial-gradient(circle at 30% 30%,rgba(34,211,238,.35),transparent 60%),linear-gradient(135deg,#0b1220,#1e1b4b)}
 .vhposter img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.vhplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:86px;height:86px;border-radius:999px;background:rgba(2,6,23,.65);border:2px solid rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;color:#fff;transition:transform .15s}
@@ -6039,7 +6041,7 @@ const ROLE_DEFAULTS = {
   "Revisor": ["inbox"],
   "Comercial": ["dashboard","pedcom"], // v423
   "TV": ["tvpant"],
-  "Administración": ["dashboard","inicio","planmes","mensajes","comercial","notas","redes","reportes"], // v464: + el Informe mensual, solo la parte de Redes sociales // v421: lo general, su área (siempre), la Solicitud de pedidos (siempre) e Informe Redes; sin Informe mensual, Pauta Meta Ads, Recursos ni Equipo
+  "Administración": ["dashboard","inicio","planmes","mensajes","comercial","notas","redes","reportes","staff"], // v498: + Team MKT, para que completen sus datos (pedido de Fede) // v464: + el Informe mensual, solo la parte de Redes sociales // v421: lo general, su área (siempre), la Solicitud de pedidos (siempre) e Informe Redes; sin Informe mensual, Pauta Meta Ads, Recursos ni Equipo
 };
 const PEOPLE = [
   { id:"alyssa", username:"Alesme", workPhone:"+595 21 618 1001", phone:"+595 981 111 222", mainBrand:"Varias", skills:["Planificación estratégica","Gestión de equipos","Análisis de datos"], birthday:"11-08", brandsHandled:["Superseis","Stock","Delimarket"], quote:"Mi idea es cambiar las cosas", name:"Alyssa Lesme", cargo:"Jefa de Marketing", email:"alyssa.lesme@empresa.com.py", role:"Admin total", brands:null, last:"hoy 08:12" },
@@ -6054,7 +6056,10 @@ const PEOPLE = [
 PEOPLE.forEach(p => { p.perms = new Set(p.perms || ROLE_DEFAULTS[p.role]); p.active = true; p.mustChange = false; if (p.role !== "Diseñador" && p.perms.has("pedidos")) { p.perms.add("gestioncm"); p.perms.add("historialcm"); } if (p.perms.has("calendario")) p.perms.add("caldiseno"); upgradePerms(p); });
 // Secciones que se agregaron después: quien ya veía la sección de origen, ve también la nueva (una sola vez;
 // después cada permiso se prende o apaga por separado en Usuarios y permisos).
-function upgradePerms(p){ const v = p.permsV || 1; if (v >= 12) return;
+// v498 · v13: Administración de Marketing ve Team MKT, para completar sus datos (pedido de Fede). Una sola vez: después Admin total
+// lo prende o apaga por persona en Usuarios y permisos.
+function upgradePerms(p){ if ((p.permsV || 1) < 12) upgradePerms12(p); if ((p.permsV || 1) < 13){ if (p.role === "Administración") p.perms.add("staff"); p.permsV = 13; } }
+function upgradePerms12(p){ const v = p.permsV || 1; if (v >= 12) return;
   if (v >= 11){ if (p.role === "Administración") p.perms.add("reportes"); p.permsV = 12; return; } // v464: Administración ve el Informe mensual (solo Redes sociales). Una sola vez.
   if (v < 10){
   if (v < 9){
@@ -6100,7 +6105,7 @@ const ROLE_INFO = {
   "CM":"Ve todo menos Vista TV, los historiales, Pauta Meta Ads, el Informe mensual y Usuarios (esas son solo para Admin). Admin total puede sacarle o darle secciones.",
   "Revisor":"Para la revisión de Meta: solo Mensajes de las cuentas (mensajes, comentarios y menciones de Instagram y Facebook) y contestarlos. No ve el chat, los pedidos ni los datos del equipo.",
   "Comercial":"Compradores: Dashboard limitado (seguidores, publicaciones con su fecha y demográfico de Superseis, Stock y Delimarket), las ofertas de Comercial y la hoja para pedir activaciones (con su calendario). No ve el chat, el equipo ni el proceso de Diseño o CM: solo sus pedidos y cuándo se publicaron.",
-  "Administración":"Administración de Marketing (Marlene y su equipo): lo general (Dashboard, Inicio, Planificación, Chat, Comercial, Bloc de notas), su área (Panel de Trabajo: Tablero de trabajos, Eventos, Implementación en locales, Facturas e Informe del mes), la Solicitud de pedidos e Informe Redes. No ve Diseño gráfico, CM, Informe mensual, Pauta Meta Ads, Recursos ni Equipo (Admin total le puede habilitar secciones).",
+  "Administración":"Administración de Marketing (Marlene y su equipo): lo general (Dashboard, Inicio, Planificación, Chat, Comercial, Bloc de notas), su área (Panel de Trabajo: Tablero de trabajos, Eventos, Implementación en locales, Facturas e Informe del mes), la Solicitud de pedidos, Informe Redes y Team MKT (para completar sus datos). No ve Diseño gráfico, CM, Informe mensual, Pauta Meta Ads, Recursos ni el resto de Equipo (Admin total le puede habilitar secciones).",
   "TV":"Para los televisores de la oficina: solo ve los botones TV 1, TV 2, TV 3 y TV 4, y cada TV muestra la pantalla que Admin total eligió en Vista TV → Pantallas TV. No ve el menú, el chat ni nada más.",
 };
 let resetRequests = [];
@@ -6717,7 +6722,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v496";
+const APP_VER = "v498";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -8441,6 +8446,12 @@ const STAFF_GROUPS = [["Jefa de Marketing", pp => pp.role === "Admin total" || p
 // Cómo se nombra cada puesto en Team MKT (sin siglas ni nombres internos de permisos).
 const CARGO_OF = { "Admin total":"Jefa de Marketing", "Admin":"Jefa de Marketing", "CM":"Community Manager", "Diseñador":"Diseñador gráfico", "Comercial":"Comercial", "Administración":"Administración de Marketing" };
 const cargoOf = pp => { const c = (pp.cargo || "").trim(); return !c || CARGO_OF[c] ? CARGO_OF[c || pp.role] || pp.role : c; };
+// v498 · Lo que le falta completar a cada uno en su tarjeta de Team MKT (pedido de Fede: que Administración de Marketing vaya
+// completando sus datos). Sale arriba en Team MKT, solo para quien entra y tiene tarjeta, con el botón a Mi perfil.
+const staffMissing = pp => [[!pp.photo, "tu foto"], [!pp.birthday, "tu cumpleaños"], [!pp.phone, "tu celular"], [!pp.quote, "una frase que te defina"], [!(pp.skills || []).length, "tus habilidades"]].filter(x => x[0]).map(x => x[1]);
+const staffMissBox = () => { const v = viewer; if (!v || window.RMH?.previewing || v.staffHidden || !STAFF_GROUPS.some(([, f]) => f(v))) return "";
+  const m = staffMissing(v); if (!m.length) return "";
+  return `<div class="panel smiss">${icon("id-card")}<div><b>Completá tus datos para que el equipo te conozca</b><span>Te falta ${m.length > 1 ? m.slice(0, -1).join(", ") + " y " + m[m.length - 1] : m[0]}.</span></div><button type="button" class="btn primary" data-mycard>${icon("pencil")} Completar mi perfil</button></div>`; };
 function pStaff(){
   const sup = viewer.role === "Admin total";
   // Tu tarjeta te lleva a Mi perfil. Admin total elige quién aparece en Team MKT (los ocultos solo los ve Admin total).
@@ -8463,6 +8474,7 @@ function pStaff(){
     <div class="facts" style="display:flex;gap:6px;flex-wrap:wrap">${(pp.skills || []).map(sk => `<span class="skill">${esc(sk)}</span>`).join("") || `<span class="note">Sin habilidades cargadas</span>`}</div>${me ? `<p class="myedit">${icon("pencil")} Tocá tu tarjeta para editar tu perfil</p>` : `<button type="button" class="btn sm schat" data-chatwith="${pp.id}">${icon("messages-square")} Chatear con ${esc(nickOf(pp) || gname(pp.name))}</button>`}${sup ? `<div class="svisrow"><button class="btn sm" data-staffedit="${pp.id}">${icon("pencil")} Editar datos</button><button class="btn sm" data-staffvis="${pp.id}">${pp.staffHidden ? `${icon("eye-off")} Oculto · mostrar` : `${icon("eye")} Visible · ocultar`}</button></div>` : ""}</div>`; };
   const hidden = PEOPLE.filter(pp => pp.active && pp.staffHidden).length;
   return `<div><h1>Team MKT</h1><p class="sub">Las personas que forman parte de Retail MKT, para que todos se conozcan.${sup ? ` Como Admin total podés editar los datos de cada persona y elegir quién aparece (“Visible” / “Oculto”)${hidden ? ` · ${hidden} ${hidden === 1 ? "oculta" : "ocultas"}` : ""}.` : ""}</p></div>
+  ${staffMissBox()}
   ${STAFF_GROUPS.map(([title, f]) => { const list = PEOPLE.filter(pp => pp.active && f(pp) && (sup || !pp.staffHidden)).sort((a, c) => Number(!!c.admLead) - Number(!!a.admLead)); return list.length ? `<h2 style="margin:6px 0 -8px;font-size:18px">${title} <span class="note">· ${list.length}</span></h2><div class="staff-grid">${list.map(card).join("")}</div>` : ""; }).join("")}
   <p class="note">Cada persona completa su foto, frase, teléfonos, email personal y habilidades en Mi perfil. El email de la empresa y el usuario de ingreso los carga un admin.</p>${staffDrawer()}`;
 }
