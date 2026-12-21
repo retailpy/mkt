@@ -100,7 +100,7 @@ const RMH = (() => {
     ADM_MEDIOS:[() => ADM_MEDIOS, v => { ADM_MEDIOS = Array.isArray(v) ? v : []; }], // v486: Publicidad en medios (TV, radio, prensa, vía pública, influencers): como todo lo del área
     ADM_MED_PRE:[() => ADM_MED_PRE, v => { ADM_MED_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v486: el costo de cada aviso: solo Marlene, Admin y Admin total
     ADM_FACT:[() => ADM_FACT, v => { ADM_FACT = Array.isArray(v) ? v : []; }], // v460: Facturas del mes de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
-    BANCO_DATOS:[() => BANCO_DATOS, v => { BANCO_DATOS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v508: Banco de Imágenes: nombre, marca y medida de cada foto (por código); lo ve y lo carga todo el equipo
+    BANCO_DATOS:[() => BANCO_DATOS, v => { BANCO_DATOS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v509: Banco de Imágenes: nombre, marca y medida de cada foto (por código); lo ve y lo carga todo el equipo
     ADM_FOTOS:[() => ADM_FOTOS, v => { ADM_FOTOS = Array.isArray(v) ? v : []; }], // v405: Fotos en los locales (lo mismo) // v242: pedidos de activaciones de Comercial (los compradores)
     CAMP_FOLDERS:[() => CAMP_FOLDERS, v => { CAMP_FOLDERS = Array.isArray(v) ? v : CF_DEF.map(c => ({ ...c, brands:[...c.brands] })); }], // v344: campañas (carpetas de la Planificación)
     APP_VIDEO:[() => APP_VIDEO, v => { APP_VIDEO = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v374: el video de la app (v394: lo ve todo el equipo; lo cambia Admin total)
