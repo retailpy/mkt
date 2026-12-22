@@ -14,7 +14,7 @@
 //     (fact_session / fact_done / fact_folder: lo mismo con what:"fact", de la v466)
 //   tendencias {area:"dg"|"cm"|"ideas", force?}                      → campañas, piezas y contenidos con foto, en español (force: solo Admin total)
 //   noticias {force?}                                                → lo que sale en los medios de Paraguay sobre Retail S.A. y sus marcas (3 meses)
-//   banco_list {force?} · banco_session {folder,name,type,size} · banco_done {id} → v510: Banco de Imágenes («Productos Generales» en Drive):
+//   banco_list {force?} · banco_session {folder,name,type,size} · banco_done {id} → v511: Banco de Imágenes («Productos Generales» en Drive):
 //     lee las carpetas y fotos (queda en s:BANCO_DRIVE para todo el equipo) y sube un producto nuevo a la carpeta elegida (script versión 12)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseOfertas, periodo, PARSE_V, nombreOfertas, excelOfertas, FUENTES, FOLLETOS_ID, VIEJA_S6_ID, clasificar, marcaDe } from "./comercial.ts";
@@ -37,7 +37,7 @@ const BOCETO_FOLDER_ID = "11CTrI4SXqPnHj6an0xwcFnDy7lbU1XJK"; // carpeta de los 
 const COMERCIAL_FOLDER_ID = "1ciqZuhAtcIa-_OYYutd-8Zq8CTPZS-5N"; // ofertas de Comercial: los Excel "PUBLICADAS" de cada quincena (solo lectura)
 const VIDEO_FOLDER_ID = "1OZxiVg0RQlJL2PUDLUXkct5NAFIGw09o"; // videos editados de CM (adentro, una carpeta por mes con el año)
 const BACKUP_FOLDER_ID = "1A_WCm2AkSN9H6GdNazCk-9L4ngoaNWfZ"; // respaldo de las ofertas: el Excel de cada quincena, en la carpeta del mes y año de la oferta
-const BANCO_FOLDER_ID = "1pPH3nUKs9HuyDorY50tKB53-3xwrpekX"; // v510: Banco de Imágenes, carpeta «Productos Generales» (fotos de productos; el nombre del archivo es el código)
+const BANCO_FOLDER_ID = "1pPH3nUKs9HuyDorY50tKB53-3xwrpekX"; // v511: Banco de Imágenes, carpeta «Productos Generales» (fotos de productos; el nombre del archivo es el código)
 const DOCS_FOLDER_ID = "1w0G3EphbFMN6rKWVvEoybBWxr9PJZKz3"; // documentos del chat (PDF, fotos en alta, videos, Word…): "Documentos Retail MKT", una carpeta por mes
 const MAX_BYTES = 400 * 1024;
 const CHAT_MAX = 4 * 1024 * 1024; // la app achica las fotos antes de subirlas (suelen quedar en 200-600 KB)
@@ -672,7 +672,7 @@ async function comercialSync(c: any, minAge: number){
   return { ok: false, error: "Se estaba actualizando al mismo tiempo: probá de nuevo." };
 }
 
-// v510 · Banco de Imágenes: la lista de carpetas y fotos de Drive queda en s:BANCO_DRIVE (la app la lee; no la guarda).
+// v511 · Banco de Imágenes: la lista de carpetas y fotos de Drive queda en s:BANCO_DRIVE (la app la lee; no la guarda).
 async function bancoGuardar(c: any): Promise<any> {
   const j = await scriptPost(c, { kind: "banco_list" });
   if (!j?.ok || !Array.isArray(j.folders) || !Array.isArray(j.files)) return { ok: false, error: j?.error || "No se pudo leer la carpeta de Drive" };

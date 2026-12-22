@@ -100,9 +100,9 @@ const RMH = (() => {
     ADM_MEDIOS:[() => ADM_MEDIOS, v => { ADM_MEDIOS = Array.isArray(v) ? v : []; }], // v486: Publicidad en medios (TV, radio, prensa, vía pública, influencers): como todo lo del área
     ADM_MED_PRE:[() => ADM_MED_PRE, v => { ADM_MED_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v486: el costo de cada aviso: solo Marlene, Admin y Admin total
     ADM_FACT:[() => ADM_FACT, v => { ADM_FACT = Array.isArray(v) ? v : []; }], // v460: Facturas del mes de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
-    BANCO_DATOS:[() => BANCO_DATOS, v => { BANCO_DATOS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v509: Banco de Imágenes: nombre, marca, medida y observaciones de cada foto (por código); lo ve y lo carga todo el equipo
-    BANCO_DRIVE:[() => BANCO_DRIVE, v => { BANCO_DRIVE = v && typeof v === "object" && Array.isArray(v.folders) && Array.isArray(v.files) ? v : null; }], // v510: las carpetas y fotos que leyó el servidor en Drive (solo lectura)
-    BANCO_FOTOS:[() => BANCO_FOTOS, v => { BANCO_FOTOS = Array.isArray(v) ? v : []; }], // v510: fotos de productos subidas que quedaron en la app hasta pasarlas a Drive
+    BANCO_DATOS:[() => BANCO_DATOS, v => { BANCO_DATOS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v511: Banco de Imágenes: nombre, marca, medida y observaciones de cada foto (por código); lo ve y lo carga todo el equipo
+    BANCO_DRIVE:[() => BANCO_DRIVE, v => { BANCO_DRIVE = v && typeof v === "object" && Array.isArray(v.folders) && Array.isArray(v.files) ? v : null; }], // v511: las carpetas y fotos que leyó el servidor en Drive (solo lectura)
+    BANCO_FOTOS:[() => BANCO_FOTOS, v => { BANCO_FOTOS = Array.isArray(v) ? v : []; }], // v511: fotos de productos subidas que quedaron en la app hasta pasarlas a Drive
     ADM_FOTOS:[() => ADM_FOTOS, v => { ADM_FOTOS = Array.isArray(v) ? v : []; }], // v405: Fotos en los locales (lo mismo) // v242: pedidos de activaciones de Comercial (los compradores)
     CAMP_FOLDERS:[() => CAMP_FOLDERS, v => { CAMP_FOLDERS = Array.isArray(v) ? v : CF_DEF.map(c => ({ ...c, brands:[...c.brands] })); }], // v344: campañas (carpetas de la Planificación)
     APP_VIDEO:[() => APP_VIDEO, v => { APP_VIDEO = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v374: el video de la app (v394: lo ve todo el equipo; lo cambia Admin total)
@@ -242,7 +242,7 @@ const RMH = (() => {
   let flushing = null, lastSeen = "", changedAt = 0, dirtySince = 0, rerenderPending = false, saveErrShown = false, retryAt = 0;
   // Pendiente de guardar: cambió desde lo último del servidor, o todavía no existe en la base (v 0: se crea).
   // De solo lectura: las escriben las funciones de Meta; la app las lee pero nunca las guarda.
-  const READONLY = new Set(["s:META_FOLLOWERS", "s:META_DEMO", "s:META_POSTS", "s:META_CREATIVES", "s:META_INBOX", "s:META_REFS", "s:COMERCIAL", "s:META_DM", "s:META_DM_LOG", "s:META_IG_ACT", "s:META_STORIES", "s:META_INFLU", "s:BANCO_DRIVE"]); // v510: s:BANCO_DRIVE la escribe el servidor (lista de Drive del Banco de Imágenes)
+  const READONLY = new Set(["s:META_FOLLOWERS", "s:META_DEMO", "s:META_POSTS", "s:META_CREATIVES", "s:META_INBOX", "s:META_REFS", "s:COMERCIAL", "s:META_DM", "s:META_DM_LOG", "s:META_IG_ACT", "s:META_STORIES", "s:META_INFLU", "s:BANCO_DRIVE"]); // v511: s:BANCO_DRIVE la escribe el servidor (lista de Drive del Banco de Imágenes)
   // El Revisor (usuario de la revisión de Meta) solo guarda “contestado” y su presencia: la base tampoco le deja otra cosa.
   const REVISOR_SAVE = new Set(["s:INBOX_DONE", "s:PRESENCE"]);
   // Comercial (los compradores) solo guarda sus pedidos, su presencia y su perfil: la base tampoco le deja otra cosa.
