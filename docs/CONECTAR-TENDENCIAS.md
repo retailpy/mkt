@@ -3,8 +3,8 @@
 Para quien maneja la otra app (o su programador, o la IA con la que se programa).
 La información sale de **Retail MKT Hub**, la app de Marketing de Retail S.A.
 
-> **Estado al 22/12/2026: la dirección todavía no está activa.** Este documento es el acuerdo de cómo va a funcionar.
-> Marketing avisa cuando esté lista y entrega la clave. Mientras tanto se puede armar la pantalla con el ejemplo del punto 4.
+> **Estado al 22/12/2026: la dirección ya está publicada.** Para usarla hace falta la clave que entrega Marketing.
+> Sin la clave responde `401`. Mientras tanto se puede armar la pantalla con el ejemplo del punto 4.
 
 ## 1. Qué vas a recibir
 
@@ -171,7 +171,7 @@ En todas, mostrá la fecha de `actualizado`, para que se sepa de cuándo son los
 
 ## 8. Lista para terminar
 
-- [ ] Marketing avisó que la dirección está activa.
+- [ ] Marketing entregó la clave y la dirección responde con datos.
 - [ ] La clave está solo en el servidor.
 - [ ] La app guarda una copia y la usa si la conexión falla.
 - [ ] Se ven la fecha de actualización y los links originales.
