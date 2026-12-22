@@ -157,6 +157,7 @@ En todas, mostrá la fecha de `actualizado`, para que se sepa de cuándo son los
 - **Es para uso interno.** No lo publiques en una página abierta: las fotos y textos son de cada cadena o medio.
 - **Mostrá los textos como texto**, no como HTML: vienen de afuera.
 - **Las estrategias son una lectura de lo que se publica en Instagram.** No muestran ventas, alcance, inversión en publicidad ni otras redes. El tema se reconoce por palabras del texto, así que puede haber errores.
+- **De cada cadena de Paraguay se guardan hasta 30 publicaciones.** Las que publican mucho pueden no llegar a cubrir los 30 días; para comparar cuánto publica cada una, usá `dias=7`.
 - **De las cadenas de afuera hay menos datos:** hasta 8 publicaciones por cadena y sin reels. Por eso no conviene comparar los formatos de `nacional` con los de `internacional`.
 
 ## 7. Si algo falla

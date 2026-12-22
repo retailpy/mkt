@@ -71,7 +71,7 @@ equipo. Es una **PWA** (se instala en celular, tablet y compu).
 `META_TOKEN` (token de Meta, de la app **Retail S.A.**) · `META_APP_SECRET` (clave secreta de la app Retail S.A.,
 para la firma del webhook) · `META_IG_APP_SECRET` (opcional, otra clave aceptada) · `META_VERIFY_TOKEN` (opcional;
 si no está, el token de verificación del webhook es `retail-mkt-hub`, que no es secreto) · `SUPABASE_URL` ·
-`SUPABASE_KEY` · `INGEST_KEY` · `CRON_SECRET`. En Supabase (Edge Functions): `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+`SUPABASE_KEY` · `INGEST_KEY` · `CRON_SECRET` · `EXPORT_KEY` (clave de la otra app que lee tendencias y competencia; mínimo 24 letras). En Supabase (Edge Functions): `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`. **Nunca pegar estos valores en un chat.**
 
 ### Funciones `api/` (Meta)
@@ -81,7 +81,7 @@ si no está, el token de verificación del webhook es `retail-mkt-hub`, que no e
 | `publicaciones.js` | publicaciones de Instagram (1 archivo por mes) | `s:META_POSTS` |
 | `anuncios.js` | pautas de Meta Ads del mes actual y del mes pasado (imagen, campaña, inicio → fin, estado real, gasto, alcance, clics, conversaciones) | `s:META_CREATIVES` (v 2) |
 | `mensajes.js` | lista de conversaciones IG/FB (a Instagram Meta la corta por tiempo) | `s:META_INBOX` |
-| `referentes.js` | supermercados de referencia · `?set=local` competencia de Paraguay · **`?set=influ` publicaciones de los influencers (v428, lógica en `api/_lib/influencers.js`)** | `s:META_REFS` · `s:META_INFLU` |
+| `referentes.js` | supermercados de referencia · `?set=local` competencia de Paraguay · **`?set=influ` publicaciones de los influencers (v428, lógica en `api/_lib/influencers.js`)** · `?set=export` tendencias y competencia para otra app, solo lectura con `EXPORT_KEY` (`api/_lib/exportar.js`, RPC `read_export`, guía `docs/CONECTAR-TENDENCIAS.md`) | `s:META_REFS` · `s:META_INFLU` |
 | `comercial.js` | ofertas de los Excel de Drive | `s:COMERCIAL` |
 | **`webhook-meta.js`** | recibe en vivo mensajes, comentarios con @marca y menciones | `s:META_DM`, `s:META_IG_ACT`, registro `s:META_DM_LOG` |
 | **`interacciones.js`** | lee los comentarios que arroban a la marca (posts de los últimos 30 días) | `s:META_IG_ACT` |
