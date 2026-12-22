@@ -23,12 +23,12 @@ equipo. Es una **PWA** (se instala en celular, tablet y compu).
 - **Arriba de todo (destacado, v375):** Panel de Seguimiento (solo Fede, Alyssa, Emanuel y Patricia; pantalla completa).
 - **General:** Dashboard, Inicio, Planificación del mes, Alertas, Avisos, Chat Retail MKT, Comercial, Bloc de notas.
 - **Diseño gráfico:** Panel de Trabajo, Planificación, Carga de trabajo, Tendencias, Diseño para Redes / Cartelería / Web / Pantallas, Historial.
+- **Recursos (v513: justo debajo de Diseño gráfico):** Prompts de imágenes (con eventos festivos), **Banco de Imágenes** (v511: fotos de productos de Drive con sus datos y subir producto), Archivos y enlaces.
 - **Community Manager:** Panel de Trabajo, Planificación, Carga de trabajo, Tendencias, Noticias, Plan de posteo,
   Gestión Redes, Gestión Historia, Gestión Canal WhatsApp, Gestión de Video, **Gestión de Contenidos** (v200), Historial CM, Ideas Random,
   **Mensajes de las cuentas** (pestañas Mensajes y Menciones), **Búsqueda de Escraches** (v200), Reclamos del mes.
 - **Influencers (v428):** grupo común debajo de Community Manager (como Diseño gráfico; v430: sin color propio). Lo ven CM, Admin total y Admin. Tania: Delimarket; los demás: Superseis (v435).
 - **Administración de Marketing (v401):** Panel de Trabajo, Tablero de trabajos, Eventos, Informe del mes. Solo rol Administración, Admin y Admin total.
-- **Recursos:** Prompts de imágenes (con eventos festivos), **Banco de Imágenes** (v511: fotos de productos de Drive con sus datos y subir producto), Archivos y enlaces.
 - **Informes:** Meta Ads, Informe Redes, Informe mensual. **Vista TV:** TV Team, TV Redes, TV Impacto.
 - **Admin:** Usuarios y permisos. **Equipo:** Team MKT (antes Staff), Turnos Sábados, Cumpleaños. **Ayuda:** Guía de uso.
 
@@ -198,6 +198,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v513 · Menú: Recursos debajo de Diseño gráfico (22/12/2026):** pedido: «la botonera de Recursos se encuentra debajo de Diseño gráfico». El grupo **Recursos** (Prompts de imágenes, Banco de Imágenes, Archivos y enlaces) pasa a estar en el menú justo debajo de **Diseño gráfico** (antes iba después de Administración de Marketing): se movieron sus tres líneas en `SECTIONS` (el menú, Usuarios y permisos y el menú del celular siguen ese orden) y su bloque en la Guía de uso. No cambia ningún permiso. Pruebas: orden del menú, las 85 páginas, banco2 y permisos sin errores.
 - **v512 · Banco de Imágenes: Volver (22/12/2026):** pedido: «el botón Volver dentro del Banco, cuando veo una foto, me lleva al inicio; debería llevar al Banco». Ahora **Volver** va un paso para atrás dentro del Banco (`bnkBackStep`, usado por `backTo()`; el botón de arriba lleva `data-bnkback` y dice a dónde va):
   1. Con una foto abierta → la cierra y queda en su carpeta. La foto tiene además su propio **Volver** (arriba a la izquierda, `.bnkvback`).
   2. Con una búsqueda o «Sin datos» → los saca y vuelve a la carpeta.
