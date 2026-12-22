@@ -14,6 +14,8 @@
 //     (fact_session / fact_done / fact_folder: lo mismo con what:"fact", de la v466)
 //   tendencias {area:"dg"|"cm"|"ideas", force?}                      → campañas, piezas y contenidos con foto, en español (force: solo Admin total)
 //   noticias {force?}                                                → lo que sale en los medios de Paraguay sobre Retail S.A. y sus marcas (3 meses)
+//   banco_list {force?} · banco_session {folder,name,type,size} · banco_done {id} → v511: Banco de Imágenes («Productos Generales» en Drive):
+//     lee las carpetas y fotos (queda en s:BANCO_DRIVE para todo el equipo) y sube un producto nuevo a la carpeta elegida (script versión 12)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseOfertas, periodo, PARSE_V, nombreOfertas, excelOfertas, FUENTES, FOLLETOS_ID, VIEJA_S6_ID, clasificar, marcaDe } from "./comercial.ts";
 import { armar } from "./tendencias.ts";
@@ -35,13 +37,14 @@ const BOCETO_FOLDER_ID = "11CTrI4SXqPnHj6an0xwcFnDy7lbU1XJK"; // carpeta de los 
 const COMERCIAL_FOLDER_ID = "1ciqZuhAtcIa-_OYYutd-8Zq8CTPZS-5N"; // ofertas de Comercial: los Excel "PUBLICADAS" de cada quincena (solo lectura)
 const VIDEO_FOLDER_ID = "1OZxiVg0RQlJL2PUDLUXkct5NAFIGw09o"; // videos editados de CM (adentro, una carpeta por mes con el año)
 const BACKUP_FOLDER_ID = "1A_WCm2AkSN9H6GdNazCk-9L4ngoaNWfZ"; // respaldo de las ofertas: el Excel de cada quincena, en la carpeta del mes y año de la oferta
+const BANCO_FOLDER_ID = "1pPH3nUKs9HuyDorY50tKB53-3xwrpekX"; // v511: Banco de Imágenes, carpeta «Productos Generales» (fotos de productos; el nombre del archivo es el código)
 const DOCS_FOLDER_ID = "1w0G3EphbFMN6rKWVvEoybBWxr9PJZKz3"; // documentos del chat (PDF, fotos en alta, videos, Word…): "Documentos Retail MKT", una carpeta por mes
 const MAX_BYTES = 400 * 1024;
 const CHAT_MAX = 4 * 1024 * 1024; // la app achica las fotos antes de subirlas (suelen quedar en 200-600 KB)
 const BOCETO_MAX = 10 * 1024 * 1024; // boceto liviano para ver cómo va (el original va en los links del pedido)
 const BOCETO_BIG = 100 * 1024 * 1024; // v345: bocetos subidos directo a Drive (varios a la vez), hasta 100 MB cada uno
 const TYPES = ["image/png", "image/webp", "image/gif", "image/jpeg"];
-const SCRIPT_V = 11; // versión del script de Drive que necesita la app (11: carpeta «Administración de Marketing» → año → mes → Facturas y Fotos de evidencia · 10: copia de las facturas · 9: bocetos grandes directo a la carpeta de Bocetos · 2: fotos del chat por mes · 3: bocetos · 4: Comercial y videos de CM · 5: respaldo de las ofertas · 6: documentos del chat · 7: ofertas de Superseis, Stock y Delimarket en varias carpetas · 8: carpeta «MKT - FOLLETOS» de las quincenales)
+const SCRIPT_V = 12; // versión del script de Drive que necesita la app (12: Banco de Imágenes, leer «Productos Generales» y subir productos · 11: carpeta «Administración de Marketing» → año → mes → Facturas y Fotos de evidencia · 10: copia de las facturas · 9: bocetos grandes directo a la carpeta de Bocetos · 2: fotos del chat por mes · 3: bocetos · 4: Comercial y videos de CM · 5: respaldo de las ofertas · 6: documentos del chat · 7: ofertas de Superseis, Stock y Delimarket en varias carpetas · 8: carpeta «MKT - FOLLETOS» de las quincenales)
 const SCRIPT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/;
 const thumb = (id: string) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w320`;
 
@@ -56,6 +59,7 @@ const scriptText = (secret: string) => `// Retail MKT Hub · stickers, fotos del
 //   fin de semana, Express e Imbatibles, y la carpeta «MKT - FOLLETOS» con los FINAL de las quincenales), con sus subcarpetas.
 //   Videos editados de CM → su carpeta, con una carpeta por mes y año; el video se sube directo a Drive.
 //   Respaldo de las ofertas → el Excel de cada quincena, el día que empieza, en la carpeta del mes y año de la oferta.
+//   Banco de Imágenes (versión 12) → lee las carpetas y fotos de «Productos Generales» y sube los productos nuevos a la carpeta elegida.
 //   Documentos del chat (PDF, fotos en alta, videos, Word, Excel…) → "Documentos Retail MKT", una carpeta por mes; se suben directo a Drive, en su formato original.
 //   Administración de Marketing (versión 11) → "Administración de Marketing" (la crea sola) → una carpeta por año → una por mes → "Facturas" y "Fotos de evidencia"; NO se comparte: solo la ve esta cuenta de Drive.
 // Pegalo en script.google.com y publicalo como Aplicación web (Ejecutar como: Yo · Acceso: Cualquier usuario).
@@ -71,6 +75,7 @@ const COMERCIAL_FOLDERS = ${JSON.stringify(FUENTES.map((f) => f.id))};
 const VIDEO_FOLDER_ID = "${VIDEO_FOLDER_ID}";
 const BACKUP_FOLDER_ID = "${BACKUP_FOLDER_ID}";
 const DOCS_FOLDER_ID = "${DOCS_FOLDER_ID}";
+const BANCO_FOLDER_ID = "${BANCO_FOLDER_ID}";
 const ADM_NAME = "Administración de Marketing";
 const ADM_KINDS = { fact: "Facturas", foto: "Fotos de evidencia" };
 const MAX_BYTES = ${MAX_BYTES};
@@ -123,6 +128,9 @@ function doPost(e){
   if (b.kind === "adm_session") return admSession(b);
   if (b.kind === "adm_done") return admDone(b);
   if (b.kind === "backup_copy") return backupCopy(b);
+  if (b.kind === "banco_list") return bancoList();
+  if (b.kind === "banco_session") return bancoSession(b);
+  if (b.kind === "banco_done") return bancoDone(b);
   if (b.kind === "backup_file") return backupFile(b);
   if (TYPES.indexOf(b.type) < 0) return out({ ok: false, error: "tipo de imagen no permitido" });
   const chat = b.kind === "chat", bytes = Utilities.base64Decode(b.data || "");
@@ -313,6 +321,46 @@ function backupFile(b){
   return out({ ok: true, id: c.getId(), url: c.getUrl() });
 }
 
+// Banco de Imágenes (versión 12): «Productos Generales» → grupos → carpetas → subcarpetas, con las fotos (el nombre del archivo es el código).
+// La lista: folders [id, nombre, carpeta madre (índice; -1 = la principal)] · files [id, nombre, KB, carpeta (índice)]. Solo imágenes, sin la papelera.
+function bancoWalk(folder, parent, depth, acc){
+  const fs = folder.searchFiles("trashed = false and mimeType contains 'image/'");
+  while (fs.hasNext()){ const f = fs.next(); acc.files.push([f.getId(), f.getName(), Math.max(1, Math.round(f.getSize() / 1024)), parent]); }
+  if (depth >= 5) return;
+  const ds = folder.searchFolders("trashed = false");
+  while (ds.hasNext()){ const d = ds.next(); acc.folders.push([d.getId(), d.getName(), parent]); bancoWalk(d, acc.folders.length - 1, depth + 1, acc); }
+}
+function bancoList(){
+  const acc = { folders: [], files: [] };
+  bancoWalk(DriveApp.getFolderById(BANCO_FOLDER_ID), -1, 0, acc);
+  return out({ ok: true, folders: acc.folders, files: acc.files });
+}
+// ¿La carpeta (o la carpeta del archivo) está dentro de «Productos Generales»?
+function enBanco(folder){
+  for (let up = folder, k = 0; up && k < 7; k++){ if (up.getId() === BANCO_FOLDER_ID) return true; const it = up.getParents(); up = it.hasNext() ? it.next() : null; }
+  return false;
+}
+function bancoSession(b){
+  let folder; try { folder = DriveApp.getFolderById(String(b.folder || "")); } catch (err){ return out({ ok: false, error: "no existe la carpeta" }); }
+  if (folder.isTrashed() || !enBanco(folder)) return out({ ok: false, error: "no es una carpeta del Banco de Imágenes" });
+  const size = Number(b.size) || 0, type = String(b.type || "");
+  if (!size || size > 50 * 1024 * 1024 || !/^image\\//.test(type)) return out({ ok: false, error: "foto inválida" });
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size", {
+    method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(size), Origin: String(b.origin || "") },
+    payload: JSON.stringify({ name: String(b.name || "producto").slice(0, 160), parents: [folder.getId()], description: String(b.by || "").slice(0, 40) }),
+  });
+  const url = res.getHeaders()["Location"] || res.getHeaders()["location"];
+  if (res.getResponseCode() >= 300 || !url) return out({ ok: false, error: "Drive no abrió la subida (" + res.getResponseCode() + ")" });
+  return out({ ok: true, url: url });
+}
+function bancoDone(b){
+  let f; try { f = DriveApp.getFileById(String(b.id || "")); } catch (err){ return out({ ok: false, error: "no existe" }); }
+  let ok = false, parent = ""; for (const ps = f.getParents(); ps.hasNext();){ const p = ps.next(); if (enBanco(p)){ ok = true; parent = p.getId(); } }
+  if (!ok) return out({ ok: false, error: "no es del Banco de Imágenes" });
+  return out({ ok: true, id: f.getId(), name: f.getName(), kb: Math.max(1, Math.round(f.getSize() / 1024)), folder: parent });
+}
+
 // Borrar una foto del chat o un boceto (va a la papelera de Drive): solo si está en esas carpetas y lo subió esa persona
 // (Admin total puede borrar cualquier boceto).
 function trash(b){
@@ -364,7 +412,7 @@ async function scriptVersion(url: string, secret: string){
 // adentro (foto, sticker, boceto chico) no, para no guardarlo dos veces.
 const GOOGLE_PASAJERO = "Google Drive no respondió (falla pasajera de Google): probá de nuevo en un momento.";
 const SCRIPT_RETRY = new Set(["doc_done", "doc_session", "doc_folder", "video_done", "video_session", "video_folder", "boceto_done", "boceto_session",
-  "adm_done", "adm_session", "adm_folder", "comercial_list", "comercial_file", "backup_copy", "backup_file", "trash"]);
+  "adm_done", "adm_session", "adm_folder", "comercial_list", "comercial_file", "backup_copy", "backup_file", "trash", "banco_list", "banco_session", "banco_done"]);
 async function scriptPost(c: any, body: Record<string, unknown>){
   const tries = SCRIPT_RETRY.has(String(body.kind)) ? 3 : 1;
   for (let i = 0; ; i++){
@@ -624,6 +672,20 @@ async function comercialSync(c: any, minAge: number){
   return { ok: false, error: "Se estaba actualizando al mismo tiempo: probá de nuevo." };
 }
 
+// v511 · Banco de Imágenes: la lista de carpetas y fotos de Drive queda en s:BANCO_DRIVE (la app la lee; no la guarda).
+async function bancoGuardar(c: any): Promise<any> {
+  const j = await scriptPost(c, { kind: "banco_list" });
+  if (!j?.ok || !Array.isArray(j.folders) || !Array.isArray(j.files)) return { ok: false, error: j?.error || "No se pudo leer la carpeta de Drive" };
+  const data = { at: new Date().toISOString(), folders: j.folders, files: j.files };
+  for (let i = 0; i < 4; i++){
+    const { data: row } = await db.from("app_state").select("version").eq("key", "s:BANCO_DRIVE").maybeSingle();
+    if (!row){ const { error } = await db.from("app_state").insert({ key: "s:BANCO_DRIVE", data }); if (!error) return { ok: true, drive: data }; continue; }
+    const { data: up } = await db.from("app_state").update({ data, version: row.version + 1, updated_at: data.at }).eq("key", "s:BANCO_DRIVE").eq("version", row.version).select("version");
+    if (up && up.length) return { ok: true, drive: data };
+  }
+  return { ok: true, drive: data }; // se leyó bien aunque no se pudo guardar: la app la usa igual
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "Método no permitido" }, 405);
@@ -822,6 +884,31 @@ Deno.serve(async (req) => {
         if (!size || size > 50 * 1024 * 1024) return json({ ok: false, error: "El archivo supera 50 MB" });
         const name = String(b.name || "archivo").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "archivo";
         return json(await scriptPost(c, { kind: "adm_session", what, name, type, size, month, origin: req.headers.get("origin") || "", by: m.person_id }));
+      }
+      case "banco_list": case "banco_session": case "banco_done": {
+        if (!c.sticker_url) return json({ ok: false, nokey: true, error: "Falta conectar Google Drive (Configuración → Integraciones)." });
+        if (await scriptVersion(c.sticker_url, c.sticker_secret) < 12) return json({ ok: false, old: true, error: "Falta actualizar el script de Google Drive para el Banco de Imágenes: Admin total lo hace en Configuración → Integraciones." });
+        if (b.action === "banco_list"){
+          // Lo último guardado, si es de hace menos de 10 minutos (o de 1 minuto, si alguien tocó «Actualizar»).
+          const { data: row } = await db.from("app_state").select("data").eq("key", "s:BANCO_DRIVE").maybeSingle();
+          const at = Date.parse(row?.data?.at || "") || 0;
+          if (row?.data?.files && Date.now() - at < (b.force ? 60e3 : 10 * 60e3)) return json({ ok: true, drive: row.data, cached: true });
+          return json(await bancoGuardar(c));
+        }
+        if (["Admin", "TV"].includes(m.role)) return json({ ok: false, error: "Tu usuario es solo para ver." }, 403);
+        if (b.action === "banco_done"){
+          if (!/^[\w-]{10,100}$/.test(String(b.id || ""))) return json({ ok: false, error: "Foto inválida" });
+          const j = await scriptPost(c, { kind: "banco_done", id: String(b.id) });
+          if (!j?.ok) return json(j);
+          const g = await bancoGuardar(c).catch(() => null);
+          return json({ ...j, ...(g?.ok ? { drive: g.drive } : {}) });
+        }
+        const folder = String(b.folder || ""), size = Number(b.size) || 0, type = String(b.type || "").slice(0, 60);
+        if (!/^[\w-]{10,100}$/.test(folder)) return json({ ok: false, error: "Carpeta inválida" });
+        if (!/^image\/[\w.+-]+$/.test(type)) return json({ ok: false, error: "Tiene que ser una foto" });
+        if (!size || size > 50 * 1024 * 1024) return json({ ok: false, error: "La foto supera 50 MB" });
+        const name = String(b.name || "producto").replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(-160) || "producto";
+        return json(await scriptPost(c, { kind: "banco_session", folder, name, type, size, origin: req.headers.get("origin") || "", by: m.person_id }));
       }
       case "boceto_delete": {
         const id = String(b.id || "");
