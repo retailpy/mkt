@@ -5727,7 +5727,7 @@ html.light .bnkbgb.b-white{background:#000}html.light .bnkbgb.b-black{background
 .bnkvl{display:flex;flex-direction:column;gap:8px;min-width:0}.bnkvl>.bnkbgs{align-self:center}
 .bnkvimg{position:relative;display:grid;place-items:center;border-radius:14px;overflow:hidden;min-height:260px}.bnkvimg img{display:block;max-width:100%;max-height:70vh;object-fit:contain;padding:4%;box-sizing:border-box}
 .bnknav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(15,23,42,.7)!important;color:#fff!important}.bnknav.l{left:8px}.bnknav.r{right:8px}
-.bnkvx{position:absolute;top:10px;right:10px;z-index:2}
+.bnkvx{position:absolute;top:10px;right:10px;z-index:2}.bnkvback{position:absolute;top:22px;left:22px;z-index:2;gap:6px;padding:7px 13px 7px 10px;border-radius:999px;font-weight:700;background:rgba(15,23,42,.78)!important;color:#fff!important;border-color:rgba(148,163,184,.35)!important}.bnkvback svg{width:16px;height:16px;stroke-width:2.5}
 .bnkvi{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:6px 2px;min-width:0}.bnkvi>*{max-width:100%}.bnkvi h2{margin:0;padding-right:40px;font-size:22px;line-height:1.25}.bnkvi .chips{width:100%}
 .bnkcom{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent)}.bnkcom svg{width:13px;height:13px}
 .bnkdl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0;font-size:14px;width:100%}.bnkdl dt{color:var(--muted)}.bnkdl dd{margin:0;min-width:0;overflow-wrap:anywhere}.bnkobs{white-space:pre-wrap}
@@ -6865,7 +6865,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v511";
+const APP_VER = "v512";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -17594,6 +17594,26 @@ function pBanco(){
   ${nSel ? `<div class="bnkselbar" role="region" aria-label="Fotos seleccionadas"><b>${nSel} ${nSel === 1 ? "foto seleccionada" : "fotos seleccionadas"}</b><button type="button" class="btn primary" data-bnkzip ${bnkUI.zipBusy ? "disabled" : ""}>${icon("download")} ${bnkUI.zipBusy ? "Preparando…" : nSel === 1 ? "Descargar" : "Descargar juntas (.zip)"}</button><button type="button" class="btn" data-bnkclear>${icon("x")} Quitar selección</button></div>` : ""}
   ${bnkView()}${bnkUpView()}</div>`;
 }
+// v512 · Volver dentro del Banco: de la foto a su carpeta, de los resultados de una búsqueda a la carpeta, de una carpeta a
+// la de arriba y, desde el primer nivel, a Inicio (antes Volver llevaba siempre a Inicio). Con una foto abierta, el «atrás»
+// del celular la cierra (queda un paso en el historial mientras está abierta) en vez de salir de la app.
+function bnkOpen(id){
+  const was = bnkUI.open; bnkUI.open = id; bnkUI.edit = false;
+  if (!was && history.state?.bnk !== "foto") try { history.pushState({ bnk:"foto" }, "", location.href); } catch {}
+}
+function bnkClose(){
+  bnkUI.open = null; bnkUI.edit = false; bnkUI.later = false;
+  if (history.state?.bnk === "foto") try { history.back(); } catch {}
+}
+window.addEventListener("popstate", () => { if (page === "banco" && bnkUI.open && history.state?.bnk !== "foto"){ bnkUI.open = null; bnkUI.edit = false; bnkUI.later = false; render(); } });
+function bnkBackStep(){
+  if (page !== "banco" || !viewer) return null;
+  const { g, f } = bnkCur(), searching = !!bnkUI.q.trim() || bnkUI.falta, up = bnkChainOf(f).slice(-2)[0];
+  if (bnkUI.open) return { t:searching ? "los resultados" : f.name, go:bnkClose };
+  if (searching) return { t:f.name, go:() => { bnkUI.q = ""; bnkUI.falta = false; bnkUI.lim = 60; } };
+  if (f !== g && up) return { t:up.name, go:() => { bnkUI.f = up.id; bnkUI.lim = 60; } };
+  return null;
+}
 function bnkView(){
   const x = bnkUI.open && bnkById(bnkUI.open); if (!x) return "";
   const d = bnkData(x), list = bnkList(), i = list.findIndex(y => y.id === x.id), prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null, on = bnkUI.sel.has(x.id);
@@ -17617,7 +17637,7 @@ function bnkView(){
       <div class="chips"><button type="button" class="btn primary" data-bnkdl="${esc(x.id)}">${icon("download")} Descargar</button><button type="button" class="btn" data-bnksel="${esc(x.id)}" aria-pressed="${on}">${icon(on ? "x" : "check")} ${on ? "Quitar de la selección" : "Seleccionar"}</button>
         ${bnkEdit() ? `<button type="button" class="btn" data-bnkedit="1">${icon("pencil")} Editar datos</button>` : ""}
         ${x.app ? (bnkEdit() ? `<button type="button" class="btn" data-bnkdrive="${esc(x.id)}" ${bnkUI.driveBusy ? "disabled" : ""}>${icon("cloud-upload")} ${bnkUI.driveBusy ? "Pasando…" : "Pasar a Drive"}</button>` : "") : `<a class="btn" href="https://drive.google.com/file/d/${esc(x.id)}/view" target="_blank" rel="noopener">${icon("external-link")} Ver en Drive</a>`}</div>`;
-  return `<div class="bnkview" role="dialog" aria-modal="true" aria-label="${esc(bnkTitle(x))}"><div class="bnkvbox"><button type="button" class="btn ib bnkvx" data-bnkx aria-label="Cerrar">${icon("x")}</button>
+  return `<div class="bnkview" role="dialog" aria-modal="true" aria-label="${esc(bnkTitle(x))}"><div class="bnkvbox"><button type="button" class="btn ib bnkvx" data-bnkx aria-label="Cerrar">${icon("x")}</button><button type="button" class="btn bnkvback" data-bnkback title="Volver a ${esc(bnkBackStep()?.t || "la carpeta")} (Esc)">${icon("arrow-left")} Volver</button>
     <div class="bnkvl"><div class="bnkvimg bnkbg">${bnkImg(x, 1200)}
       ${prev ? `<button type="button" class="btn ib bnknav l" data-bnkopen="${esc(prev.id)}" aria-label="Foto anterior">${icon("chevron-left")}</button>` : ""}${next ? `<button type="button" class="btn ib bnknav r" data-bnkopen="${esc(next.id)}" aria-label="Foto siguiente">${icon("chevron-right")}</button>` : ""}</div>${bnkBgCtl()}</div>
     <div class="bnkvi">${i >= 0 ? `<span class="note">${i + 1} de ${list.length}</span>` : ""}${info}</div></div></div>`;
@@ -17709,7 +17729,7 @@ async function bnkUpload(){
   if (dat.n || dat.mk || dat.m || dat.o) bnkSaveData(sku, dat, true);
   window.RMH?.flushNow?.();
   const ch = bnkChainOf(folder); bnkUI.g = ch[0]?.id || ""; bnkUI.f = folder.id; bnkUI.q = ""; bnkUI.falta = false; bnkUI.lim = 60;
-  bnkUI.up = null; bnkUI.open = id; bnkUI.edit = false; render(); toast(msg);
+  bnkUI.up = null; bnkOpen(id); render(); toast(msg);
 }
 const bnkFPath = f => bnkChainOf(f).map(k => k.name).join(" › ");
 // Una foto que quedó en la app → a su carpeta de Drive (cuando el script ya está actualizado).
@@ -17762,8 +17782,9 @@ document.addEventListener("click", async e => {
     return;
   }
   const sel = t.closest("[data-bnksel]"); if (sel){ const id = sel.dataset.bnksel; bnkUI.sel.has(id) ? bnkUI.sel.delete(id) : bnkUI.sel.add(id); render(); return; }
-  const op = t.closest("[data-bnkopen]"); if (op){ bnkUI.open = op.dataset.bnkopen; bnkUI.edit = false; render(); return; }
-  if (t.closest("[data-bnkx]") || t.classList?.contains("bnkview")){ bnkUI.open = null; bnkUI.edit = false; render(); if (bnkUI.later){ bnkUI.later = false; } return; }
+  const op = t.closest("[data-bnkopen]"); if (op){ bnkOpen(op.dataset.bnkopen); render(); return; }
+  if (t.closest("[data-bnkx]") || t.classList?.contains("bnkview")){ bnkClose(); render(); return; }
+  if (t.closest("[data-bnkback]")){ const s = bnkBackStep(), foto = !!bnkUI.open; if (s){ s.go(); render(); if (!foto) window.scrollTo({ top:0 }); } return; } // v512
   const bg = t.closest("[data-bnkbg]"); if (bg){ bnkUI.bg = bg.dataset.bnkbg; try { localStorage.setItem("rmh:bnkbg", bnkUI.bg); } catch {} render(); return; }
   const fo = t.closest("[data-bnkf]"); if (fo){ const f = bnkFolder(fo.dataset.bnkf); if (!f) return; const ch = bnkChainOf(f); bnkUI.g = ch[0]?.id || f.id; bnkUI.f = f.id; bnkUI.q = ""; bnkUI.falta = false; bnkUI.lim = 60; render(); window.scrollTo({ top:0 }); return; }
   if (t.closest("[data-bnkfalta]")){ bnkUI.falta = !bnkUI.falta; bnkUI.lim = 60; render(); return; }
@@ -17799,7 +17820,7 @@ document.addEventListener("keydown", e => {
   if (page !== "banco") return;
   if (bnkUI.up){ if (e.key === "Escape" && !bnkUI.up.busy) bnkUpClose(); return; }
   if (!bnkUI.open) return;
-  if (e.key === "Escape"){ if (bnkUI.edit) bnkUI.edit = false; else bnkUI.open = null; render(); return; }
+  if (e.key === "Escape"){ if (bnkUI.edit) bnkUI.edit = false; else bnkClose(); render(); return; }
   if (bnkUI.edit || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || "")) return;
   if (e.key === "ArrowLeft" || e.key === "ArrowRight"){ const l = bnkList(), i = l.findIndex(y => y.id === bnkUI.open), n = l[i + (e.key === "ArrowRight" ? 1 : -1)]; if (i >= 0 && n){ bnkUI.open = n.id; render(); } }
 });
@@ -18487,7 +18508,7 @@ const GUIDE = [
     ["inbox","Mensajes y menciones","En Panel de CM → Mensajes hay dos pestañas. Mensajes: los mensajes directos de Instagram y Facebook de cada marca; los de Instagram se pueden contestar desde la app (abrí la conversación, escribí y tocá Enviar: sale desde la cuenta de la marca, hasta 24 horas después del último mensaje de la persona). Menciones: los comentarios de Instagram que arroban a la marca (escriben @ y la cuenta), en sus publicaciones o en las de otras cuentas; los demás comentarios no aparecen. Los que son solo etiquetas a amigos (sorteos) no esperan respuesta. Cada uno dice si ya se contestó; tocalo para abrirlo en Instagram, o marcá “Contestado” si se respondió desde el celular. Queda anotado quién lo contestó y cuándo (cualquier CM puede marcarlo); si la marca ya respondió desde Instagram o Meta, tocá “Lo contesté yo” para que quede tu nombre. Lo que se envía desde la app queda anotado solo. Llegan al momento y, además, se actualizan solos dos veces por día (o con “Actualizar”). Son los de los últimos 30 días."]]],
   ["Recursos", [
     ["wand-sparkles","Prompts de imágenes","Primero elegís la marca (Superseis, Stock o Delimarket): se carga su estilo de fotos (luz, cámara, colores de la escena y emoción) y el prompt lo respeta siempre, aunque cambies el escenario. Después armás el prompt para ChatGPT, Gemini o Nano Banana en seis modalidades: producto en escenario, varios productos, producto con modelos, modelos en locación, fondo pleno o transparente y opción libre. En el paso 2, “¿Es para un evento festivo?”, elegí la fecha (Verano, Carnaval, Vuelta a Clases, Otoño, Semana Santa, Independencia Paraguay, Día de la Madre, Día del Padre, Invierno, Día del Niño, Primavera, Halloween, Navidad, Año Nuevo) o tocá Otro y escribila: se suma su decoración, sus colores y su emoción, siempre con la onda de la marca. Si no es para una fecha, dejá “Ninguno”. Si adjuntás fotos (producto, fondo o persona), el prompt pide respetarlas al 100%: sin deformar productos, logos, letras ni caras. La cámara, el lente y la exposición se eligen solos; se suman bloques de realismo y la lista de lo que hay que evitar."],
-    ["images","Banco de Imágenes","Las fotos de productos de la carpeta de Drive, ordenadas igual que en Drive: arriba Productos en general o Producción propia, después la carpeta (la categoría) y sus carpetas de adentro. Cada foto tiene su Código SKU (el nombre del archivo), nombre del producto, marca, medida o peso y observaciones: casi todas ya vienen con los datos de los Excel de Comercial, y se corrigen o completan en «Editar datos» (Admin no edita). Tocá una foto para verla grande y bajarla; tildá el círculo de varias y tocá «Descargar juntas (.zip)». Las fotos son PNG con fondo transparente: con «Fondo» elegís verlas sobre el fondo de la app, blanco, negro o cuadros. El buscador encuentra por código, nombre, marca, medida, observaciones o carpeta, y «Sin datos» muestra las que todavía no tienen nombre. «Subir producto» manda una foto nueva a la carpeta de Drive que elijas, con el código como nombre del archivo."],
+    ["images","Banco de Imágenes","Las fotos de productos de la carpeta de Drive, ordenadas igual que en Drive: arriba Productos en general o Producción propia, después la carpeta (la categoría) y sus carpetas de adentro. Cada foto tiene su Código SKU (el nombre del archivo), nombre del producto, marca, medida o peso y observaciones: casi todas ya vienen con los datos de los Excel de Comercial, y se corrigen o completan en «Editar datos» (Admin no edita). Tocá una foto para verla grande y bajarla; tildá el círculo de varias y tocá «Descargar juntas (.zip)». Las fotos son PNG con fondo transparente: con «Fondo» elegís verlas sobre el fondo de la app, blanco, negro o cuadros. El buscador encuentra por código, nombre, marca, medida, observaciones o carpeta, y «Sin datos» muestra las que todavía no tienen nombre. «Subir producto» manda una foto nueva a la carpeta de Drive que elijas, con el código como nombre del archivo. «Volver» va un paso para atrás dentro del Banco: de la foto a su carpeta y de una carpeta a la de arriba (el atrás del celular también cierra la foto)."],
     ["link","Archivos y enlaces","Los links de Canva, Drive y descarga de cada marca por mes, más los que quieras agregar. Arriba las marcas que ya tienen links; abajo las pendientes. “Abrir” abre el archivo y el ícono de al lado copia el link."]]],
   ["Informes", [
     ["megaphone","Pauta Meta Ads","Plan de pauta: el límite de cada marca por mes, lo cargado y la calificación de cada pauta. Informe Meta Ads: lo gastado, alcance y resultados."],
@@ -28277,6 +28298,7 @@ function backTo(){
   if (isRevisor()) return null; // el Revisor solo tiene Mensajes de las cuentas
   const home = can("inicio") ? "inicio" : isComercial() ? "pedcom" : "dashboard", pk = panelOf(page);
   if (page === home) return null;
+  if (page === "banco"){ const s = bnkBackStep(); if (s) return { k:"banco", t:s.t, bnk:true }; } // v512: dentro del Banco, un paso para atrás (ver bnkBackStep)
   // v373: con un informe abierto, Volver lleva a las tarjetas del Informe mensual (antes iba a Inicio).
   if (page === "reportes" && reportTab && reportTab !== "analisis" && !isAdmRole()) return { k:"reportes", t:"Informe mensual", rep:true }; // v464: Administración solo tiene el de Redes (Volver no lleva a las tarjetas)
   // v402: dentro de Administración de Marketing (Tablero, Eventos, Informe; y Solicitud de pedidos para el rol Administración), Volver = su Panel de Trabajo.
@@ -28378,7 +28400,7 @@ function render(){
   else if (postUI.form){ const pf = postForm(); if (pf){ $("#content").innerHTML = pf; if (!canEditPost()) postReadOnly(); if (render.pfOpen !== postUI.form){ render.pfOpen = postUI.form; window.scrollTo(0, 0); } } } // publicación, historia o canal: página completa
   else if (lpFull){ $("#content").innerHTML = lpFullPage(); } // últimas publicaciones en grande: página completa
   else if (!jobUI.ficha && backTo() && !$("#content .pback")){ const b = backTo(), x = [...PANEL_DESIGN, ...PANEL_CM, ...PANEL_TOOLS].find(y => y.k === page);
-    $("#content").insertAdjacentHTML("afterbegin", `<nav class="pcrumb" aria-label="Ubicación"><button type="button" class="btn gback" data-page="${b.k}"${b.back ? " data-back" : ""}${b.rep ? " data-repback" : ""} title="Volver a ${esc(b.t)}">${icon("arrow-left")} Volver</button>${x && b.k.startsWith("panel") ? `<span>›</span><b>${esc(x.t)}</b>` : b.k === "admpanel" && ADM_KEYS.includes(page) ? `<span>›</span><b>${esc(SECTIONS.find(y => y.k === page)?.n || "")}</b>` : ""}</nav>`); }
+    $("#content").insertAdjacentHTML("afterbegin", `<nav class="pcrumb" aria-label="Ubicación"><button type="button" class="btn gback" ${b.bnk ? "data-bnkback" : `data-page="${b.k}"`}${b.back ? " data-back" : ""}${b.rep ? " data-repback" : ""} title="Volver a ${esc(b.t)}">${icon("arrow-left")} Volver${b.bnk ? `<small>${esc(b.t)}</small>` : ""}</button>${x && b.k.startsWith("panel") ? `<span>›</span><b>${esc(x.t)}</b>` : b.k === "admpanel" && ADM_KEYS.includes(page) ? `<span>›</span><b>${esc(SECTIONS.find(y => y.k === page)?.n || "")}</b>` : ""}</nav>`); }
   else if (jobUI.ficha){ const fx = jobFicha(); if (fx) $("#content").innerHTML = fx; else jobUI.ficha = null; } // el pedido se abre como página completa, desde cualquier página
   if (jobUI.ficha || jobUI.form?.mode === "edit") renderNav(); // al abrir un pedido propio, el +N de la botonera baja enseguida
   { const ci = document.getElementById("chatInput"); if (ci && keepChat){ ci.value = keepChat.v; if (keepChat.f){ ci.focus(); ci.setSelectionRange(keepChat.s, keepChat.e); } }
