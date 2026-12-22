@@ -412,7 +412,7 @@ async function scriptVersion(url: string, secret: string){
 // adentro (foto, sticker, boceto chico) no, para no guardarlo dos veces.
 const GOOGLE_PASAJERO = "Google Drive no respondió (falla pasajera de Google): probá de nuevo en un momento.";
 const SCRIPT_RETRY = new Set(["doc_done", "doc_session", "doc_folder", "video_done", "video_session", "video_folder", "boceto_done", "boceto_session",
-  "adm_done", "adm_session", "adm_folder", "comercial_list", "comercial_file", "backup_copy", "backup_file", "trash"]);
+  "adm_done", "adm_session", "adm_folder", "comercial_list", "comercial_file", "backup_copy", "backup_file", "trash", "banco_list", "banco_session", "banco_done"]);
 async function scriptPost(c: any, body: Record<string, unknown>){
   const tries = SCRIPT_RETRY.has(String(body.kind)) ? 3 : 1;
   for (let i = 0; ; i++){
