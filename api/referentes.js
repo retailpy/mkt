@@ -8,9 +8,11 @@
 // La llaman: el cron diario de Vercel y el botón “Actualizar” de Tendencias (con la sesión de Admin total, Admin o CM).
 // Con ?set=local trae la competencia nacional (Resumen ejecutivo; ver LOCALES).
 // Con ?set=influ (v428) trae las publicaciones de los influencers de las marcas → s:META_INFLU (ver _lib/influencers.js).
+// Con ?set=export entrega tendencias y competencia a otra app, con su propia clave (ver _lib/exportar.js).
 // Probar sin guardar:  /api/referentes?dry=1&secret=EL_CRON_SECRET
 const { ORDEN, cronOrUser, graph, brandPages, save, readMeta, tokenHint } = require("./_lib/meta");
 const { influencers } = require("./_lib/influencers");
+const { exportar } = require("./_lib/exportar");
 
 // Cuenta de Instagram → nombre de la cadena y país (para la banderita). Si un usuario no existe, queda el error y sigue.
 // Solo supermercados de afuera: la idea es inspirarse con gráficas internacionales (nada de Paraguay).
@@ -72,6 +74,7 @@ const DIAS = 45;        // solo lo reciente (lo de la temporada)
 const FIELDS = (u) => `business_discovery.username(${u}){username,name,followers_count,media.limit(18){media_type,media_product_type,media_url,permalink,caption,timestamp,like_count,comments_count}}`;
 
 module.exports = async (req, res) => {
+  if (req.query.set === "export") return exportar(req, res); // solo lectura, con EXPORT_KEY
   const who = await cronOrUser(req);
   if (!who) return res.status(401).json({ ok: false, error: "No autorizado" });
   if (!process.env.META_TOKEN) return res.status(500).json({ ok: false, error: "Falta la variable META_TOKEN en Vercel" });
