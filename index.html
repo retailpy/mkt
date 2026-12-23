@@ -6117,7 +6117,7 @@ const SECTIONS = [
   { g:"General", k:"cronograma", l:"Cronograma de Acciones", i:"calendar-range", virtual:true }, // v326: acciones de comunicación con fechas y medios (Redes, Tótem, TV…); lo ven Admin total y Admin, lo cambia Admin total
   { g:"General", k:"seguimiento", l:"Panel Interactivo de Seguimiento de Marketing", n:"Panel de Seguimiento", i:"chart-gantt", virtual:true, hide:true }, // v375: reuniones de procesos; botón destacado arriba del menú, solo las personas de s:SEG_ACCESS y Admin total; pantalla completa
   { g:"General", k:"resumen", l:"Resumen ejecutivo", i:"presentation", virtual:true, hide:true }, // v400: reunión con el CEO (cada martes); botón destacado debajo del Panel de Seguimiento (Admin total y Admin)
-  { g:"General", k:"pubventa", l:"Publicado y alcance", i:"chart-spline", virtual:true, hide:true }, // v516: productos publicados y sus ventas; botón destacado debajo del Resumen ejecutivo (Admin total y Admin)
+  { g:"General", k:"pubventa", l:"Publicado y alcance", i:"chart-spline", virtual:true, hide:true }, // v516: productos publicados y sus ventas; botón destacado debajo del Resumen ejecutivo (v517: solo Fede)
   { g:"General", k:"copys", l:"Generador de copy", i:"pen-line", virtual:true }, // v334: textos del creativo → copy de ClaudIA (Admin total, Admin y CM)
   { g:"General", k:"oficina", l:"Oficina de Agentes", i:"building-2", virtual:true }, // v326: agentes de IA (SofIA, MatIAs, ClaudIA) y el equipo en una oficina dibujada; solo Admin total y Admin
   { g:"General", k:"notas", l:"Bloc de notas", i:"notebook-pen" },
@@ -6888,7 +6888,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v516";
+const APP_VER = "v517";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -9158,7 +9158,7 @@ const canMember = key => ONLY_AT.includes(key) || ONLY_ADMINS.includes(key) ? fa
   : key === "tendg" ? can("paneldg") : key === "tencm" || key === "noticias" ? can("panelcm") : key === "caldg" ? ["pedidos","cartel","web","pantallas"].some(k => can(k)) : key === "calcm" ? can("plan") : key === "gcm" || key === "calact" ? CM_GEST.some(k => can(k))
   : key === "paneldg" ? PANEL_DG_KEYS.some(k => can(k)) : key === "panelcm" ? PANEL_CM_KEYS.some(k => can(k)) : viewer.perms.has(key);
 const GONE_KEYS = ["planmes","copys"]; // v424: Planificación del mes y Generador de copy se sacaron de la app (pedido de Admin total; lo guardado en la base queda)
-const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : key === "adminf" ? admInfCan() /* v468: el Informe de Administración, solo Marlene, Admin y Admin total */ : key === "admloc" ? locSees() /* v490: Locales, todo el equipo */ : key === "admvideo" ? locSees() /* v493: el Video Administración, todo el equipo */ : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" || key === "pubventa" ? reCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
+const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : key === "adminf" ? admInfCan() /* v468: el Informe de Administración, solo Marlene, Admin y Admin total */ : key === "admloc" ? locSees() /* v490: Locales, todo el equipo */ : key === "admvideo" ? locSees() /* v493: el Video Administración, todo el equipo */ : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "pubventa" ? pvCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
 const myGroups = () => viewer.brands || GROUPS;
 const seesBrand = b => myGroups().includes(groupOf(b));
 const myBrands = () => Object.keys(BRANDS).filter(seesBrand);
@@ -26454,14 +26454,15 @@ document.addEventListener("load", e => { if (page === "resumen" && reShowOn() &&
 
 // ---------- v516 · Publicado y alcance ----------
 // Una fila por publicación de Superseis, Stock y Delimarket que nombra un producto, con el código de material (sale de las
-// ofertas de Comercial) y, cuando se carga el Excel de ventas por día, cuánto se vendió de más. Solo Admin total y Admin
-// (reCan, también en la base). Dos claves propias:
+// ofertas de Comercial) y, cuando se carga el Excel de ventas por día, cuánto se vendió de más. Solo Fede
+// (pvCan, también en la base). Dos claves propias:
 // s:PUB_VENTA → { id de la publicación: { mats:["10070752"], ok, no, pauta, stk, by, at } }: lo que se confirma o se marca a mano.
 // s:VENTAS_PROD → { at, by, file, days:{marca:{mes:"1,,1"}}, u:{marca:{material:{mes:"12,,8"}}}, n, t, g, s, tt }: ventas por día.
 // Cada mes es un texto con un valor por día separado por comas (ocupa poco y dos personas a la vez no mezclan días).
 let PUB_VENTA = {}, VENTAS_PROD = {};
 const PV_FROM = "2026-10", PV_WIN = 4, PV_MIN = 30; // ventana: el día de la publicación y los 3 siguientes · publicaciones para hablar de correlación
 let pvUI = { b:"", st:"", all:false, open:"", n:40, q:"", busy:"", msg:null };
+const pvCan = () => !!viewer && viewer.id === "fede" && viewer.role === "Admin total"; // v517: solo Fede (pedido de Fede; también en la base)
 const pvMat = v => String(v ?? "").trim().replace(/\.0+$/, "").replace(/^0+(?=\d)/, "");
 const PV_STOP = new Set("para con por los las del una uno que sus mas marca marcas propia propio produccion todas todo todos nuevo nueva juego degustacion caja pack super seis superseis stock delimarket grande familiar tipo especial especiales premium navidad navidena navideno navidenas navidenos temporada productos producto unidad unidades x kg kl gr cc ml lts litro litros latas lata botella botellas sabor sabores varios variedad seleccionados seleccionadas".split(" "));
 const PV_SYN = { palta:"aguacate", gaseosas:"gaseosa", cervezas:"cerveza", helados:"helado", pavo:"pavita", panetone:"pan dulce", panettone:"pan dulce", papas:"papa" };
@@ -26686,14 +26687,14 @@ function pvDetail(r){
       <div class="chips"><button type="button" class="btn primary" data-pvok>${icon("check")} Guardar códigos</button>${r.hand || r.mk.no ? `<button type="button" class="btn" data-pvauto>Volver a lo automático</button>` : ""}${r.mk.no ? "" : `<button type="button" class="btn" data-pvno>No es de un producto</button>`}</div></div>
     <div class="chips pvmk"><span class="note">Marcar:</span>${[["pauta", "Tuvo pauta"], ["stk", "Faltó stock"]].map(([k, l]) => `<button type="button" class="chip${r.mk[k] ? " on" : ""}" data-pvmk="${k}" aria-pressed="${!!r.mk[k]}">${l}</button>`).join("")}<span class="note">Estas se ven en la lista, pero no entran en el promedio ni en el gráfico.</span></div></div>`; }
 function pPubVenta(){
-  if (!reCan()) return `<div class="empty">Esta sección es solo para Admin.</div>`;
+  if (!pvCan()) return `<div class="empty">Esta sección es solo de Fede.</div>`;
   const R0 = pvRows(), inM = R0.filter(r => (pvUI.all || r.p.date.slice(0, 7) === MONTH) && (!pvUI.b || r.p.brand === pvUI.b)), N = k => inM.filter(r => r.k === k).length;
   const M = inM.filter(r => r.k === "ok" && r.net != null), C = M.filter(r => r.clean), G = C.filter(r => isNum(r.p.reach)), has = pvHasSales(), cr = pvCorr(G.map(r => [r.p.reach, r.net])), cs = pvCorr(C.map(r => [(r.p.saved || 0) + (r.p.shares || 0), r.net])), md = pvMed(C.map(r => r.net));
   const Vn = k => M.filter(r => r.v === k).length, F = [["", "Con producto", N("ok") + N("dud") + N("sin")], ["ok", "Con código", N("ok")], ["dud", "Por confirmar", N("dud")], ["sin", "Sin código", N("sin")], ["gen", "Sin producto puntual", N("gen") + N("no")]];
   const st = F.some(f => f[0] === pvUI.st) ? pvUI.st : "", L = inM.filter(r => st === "gen" ? r.k === "gen" || r.k === "no" : st ? r.k === st : ["ok", "dud", "sin"].includes(r.k)).sort((a, c) => String(c.p.ts).localeCompare(String(a.p.ts)));
   const allD = Object.values(VENTAS_PROD.days || {}).flatMap(x => Object.entries(x).flatMap(([m, t]) => String(t).split(",").flatMap((v, i) => v ? [`${m}-${String(i + 1).padStart(2, "0")}`] : []))).sort();
   const kpi = (n, l, d) => `<div class="panel kpi"><div class="l">${l}</div><div class="n">${n}</div><div class="d">${d}</div></div>`, per = pvUI.all ? "desde octubre" : `en ${monthName(MONTH)}`;
-  return `<div class="pv"><div class="head"><div><h1>Publicado y alcance</h1><p class="sub">Qué productos publicamos y si se vendieron más por eso. Solo lo ven Admin total y Admin.</p></div>
+  return `<div class="pv"><div class="head"><div><h1>Publicado y alcance</h1><p class="sub">Qué productos publicamos y si se vendieron más por eso. Solo lo ves vos.</p></div>
       <div class="chips"><button type="button" class="btn" data-pvtpl>${icon("download")} Excel modelo</button><button type="button" class="btn" data-pvxls>${icon("download")} Descargar lista</button><label class="btn primary pvup${pvUI.busy ? " off" : ""}">${icon("upload")} ${pvUI.busy ? esc(pvUI.busy) : "Cargar ventas"}<input type="file" accept=".xlsx,.csv,.txt,.tsv" data-pvfile ${pvUI.busy ? "disabled" : ""}></label></div></div>
     ${pvUI.msg ? `<div class="pvmsg${pvUI.msg.bad ? " bad" : ""}" role="status">${icon(pvUI.msg.bad ? "triangle-alert" : "circle-check")}<span>${esc(pvUI.msg.t)}</span><button type="button" class="btn ib" data-pvmsgx aria-label="Cerrar">${icon("x")}</button></div>` : ""}
     ${has ? `<p class="note">Ventas cargadas del ${dm(allD[0])} al ${dm(allD[allD.length - 1])}${VENTAS_PROD.by ? ` · última carga: ${esc(VENTAS_PROD.by)}, ${metaWhen(VENTAS_PROD.at)}` : ""}</p>` : `<div class="panel pvstart"><h2>Todavía no hay ventas cargadas</h2><p>Mientras tanto podés dejar confirmados los códigos de cada publicación. Para ver las ventas:</p><ol><li>Tocá <b>Excel modelo</b> y mandáselo a quien saca los datos de Tableau.</li><li>Pedí las ventas por día y por producto <b>desde el 1 de octubre</b>, de Superseis, Stock y Delimarket, con todos los productos (también los que no se publicaron: con esos se compara).</li><li>Cuando lo tengas, tocá <b>Cargar ventas</b> y elegí el archivo.</li></ol></div>`}
