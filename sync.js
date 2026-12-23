@@ -112,6 +112,8 @@ const RMH = (() => {
     PROMPT_LOG:[() => PROMPT_LOG, v => { PROMPT_LOG = Array.isArray(v) ? v : []; }], // v334: los prompts de imágenes que se generan (sin nombres; SantIAgo)
     COPY_LOG:[() => COPY_LOG, v => { COPY_LOG = Array.isArray(v) ? v : []; }], // v334: los copys del Generador de copy (sin nombres; ClaudIA)
     CRONOGRAMA:[() => CRONOGRAMA, v => { CRONOGRAMA = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v326: Cronograma de Acciones (lo cambia Admin total)
+    PUB_VENTA:[() => PUB_VENTA, v => { PUB_VENTA = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v516: Publicado y alcance, códigos confirmados
+    VENTAS_PROD:[() => VENTAS_PROD, v => { VENTAS_PROD = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v516: ventas por día y producto
     RESUMEN_EJEC:[() => RESUMEN_EJEC, v => { RESUMEN_EJEC = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v400: notas del Resumen ejecutivo (reunión con el CEO; Admin total y Admin)
     TV_SCREENS:[() => TV_SCREENS, v => { TV_SCREENS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v266: qué muestra cada televisor (TV 1 a TV 4); lo cambia Admin total
     // v375 · Panel de Seguimiento: quién lo ve (lo cambia Admin total) y el panel (solo esas personas y Admin total; también en la base).
@@ -132,7 +134,7 @@ const RMH = (() => {
   const ATCM_ONLY = new Set(["s:INFLUENCERS", "s:PLAN_TXT"]);
   const isATCM = () => ["Admin total", "CM"].includes(member?.role);
   // Claves que solo usan Admin total y Admin (v326: la Oficina de Agentes): las demás personas no las bajan.
-  const ADM_ONLY = new Set(["s:AGENTS", "s:AGENT_CHAT", "s:CRONOGRAMA", "s:RESUMEN_EJEC"]); // v400: + el Resumen ejecutivo // solo Admin total y Admin (también en la base) · v394: s:APP_VIDEO lo lee todo el equipo
+  const ADM_ONLY = new Set(["s:AGENTS", "s:AGENT_CHAT", "s:CRONOGRAMA", "s:RESUMEN_EJEC", "s:PUB_VENTA", "s:VENTAS_PROD"]); // v400: + el Resumen ejecutivo // solo Admin total y Admin (también en la base) · v394: s:APP_VIDEO lo lee todo el equipo
   const isAdm = () => ["Admin total", "Admin"].includes(member?.role);
   // v401: Administración de Marketing: solo la bajan y la guardan Admin total, Admin y el rol Administración (también en la base).
   const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC", "s:ADM_MEDIOS"]); // v486: + la publicidad en medios · v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
