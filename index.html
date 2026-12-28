@@ -4388,6 +4388,14 @@ html.light .aheadchip{color:#0e7490;background:rgba(14,116,144,.08)}
 .comvkclr{margin-left:6px}
 .comckon>.comgh{flex-wrap:wrap;row-gap:6px}
 @media (max-width:640px){.comckon .cofm{padding-right:72px}.cofr>.cofck{position:absolute;top:8px;right:38px;margin:0}.comckon>.comgh .comvk{order:5;margin-left:0}.comckon>.comgh .comvkclr{order:6}}
+/* v518 · Comercial: la foto del Banco de Imágenes, chiquita al lado de cada producto (por el código), o «Falta foto» */
+.cofpm{display:flex;align-items:center;gap:10px;min-width:0}.cofpm>.cofm{flex:1}
+.cfoto{position:relative;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:10px;overflow:hidden}
+.cfoto img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block}
+.cfoto.falta{border:1px dashed var(--line);background:var(--inner-2);color:var(--muted);font-size:9.5px;font-weight:600;line-height:1.15;text-align:center;padding:2px;box-sizing:border-box}
+.cfoto.broken img{opacity:0}.cfoto.broken::after{content:"Sin vista previa";position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:8.5px;line-height:1.1;text-align:center;padding:2px}
+.ctnm{display:flex;align-items:center;gap:10px}.ctnm>b{font-size:15px;font-weight:700;line-height:1.3;color:var(--ink)}.ctc>.cofcp+.ctnm{padding-right:30px}.ctnm>.cfoto{width:56px;height:56px}
+@media (max-width:640px){.cofpm{grid-column:1/-1}.cfoto{width:44px;height:44px}}
 /* v307 · Informe mensual: Trabajo del equipo */
 .twnote{margin:4px 0 0;display:flex;gap:8px;align-items:flex-start}.twnote svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--cyan)}
 tr.twtot td{border-top:2px solid var(--line-3)}
@@ -6888,7 +6896,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v517";
+const APP_VER = "v518";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -15537,7 +15545,7 @@ const photoUp = (im, m) => { const loc = IMG_LOCAL["up:" + m.id], late = Date.no
 const photoTag = im => `<button type="button" class="cimg" data-cimg="${esc(im.id)}" style="aspect-ratio:${+im.w || 4}/${+im.h || 3}" aria-label="Ver la foto en grande"><img src="${esc(driveImg(im.id))}" alt="Foto" loading="lazy" referrerpolicy="no-referrer" onerror="imgRetry(this)"></button>`;
 // Recién subida, Drive puede no tener la miniatura todavía: se reintenta unas veces.
 // Si no carga: se alterna entre la dirección pública (lh3) y la miniatura de Drive, unas veces y cada vez con más espera.
-function imgRetry(el){ const n = +(el.dataset.r || 0) + 1; if (n > 6 || !/^https:/.test(el.src)){ el.closest(".cimg,.bkimg,.cstkw,.avpic,.bnkimg,.bnkcov,.bnkvimg")?.classList.add("broken"); return; } el.dataset.r = n;
+function imgRetry(el){ const n = +(el.dataset.r || 0) + 1; if (n > 6 || !/^https:/.test(el.src)){ el.closest(".cimg,.bkimg,.cstkw,.avpic,.bnkimg,.bnkcov,.bnkvimg,.cfoto")?.classList.add("broken"); return; } el.dataset.r = n;
   const m = el.src.match(/googleusercontent\.com\/d\/([\w-]+)=w(\d+)/) || el.src.match(/[?&]id=([\w-]+)&sz=w(\d+)/);
   const next = m ? (n % 2 ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${m[2]}&r=${n}` : driveSrc(m[1], m[2])) : el.src.replace(/&r=\d+$/, "") + "&r=" + n;
   setTimeout(() => { el.src = next; }, n === 1 ? 0 : 1200 * n); }
@@ -27905,6 +27913,18 @@ const comF = (txt, what, html, tag = "span") => { if (!txt) return tag === "span
   const k = tag === "b" ? html.lastIndexOf(" ") + 1 : 0; // en el nombre, el ícono va pegado a la última palabra (no queda solo en otra línea)
   return `<${tag} class="comf" role="button" tabindex="0" data-comcp="${esc(txt)}" title="Copiar ${what}" aria-label="Copiar ${what}: ${esc(txt)}">${k ? html.slice(0, k) + `<span class="comfw">${html.slice(k)}${icon("copy")}</span>` : html + icon("copy")}</${tag}>`; };
 const comFd = i => comF(comName(i), "el producto", esc(comName(i)), "b");
+// v518 · La foto de cada producto, del Banco de Imágenes (el nombre del archivo es el código): por el código del producto o el de
+// sus variantes, chiquita al lado del producto. Si el Banco no tiene foto de ese código: «Falta foto». El índice código → foto se
+// arma una vez por cada lista de fotos (bnkModel: s:BANCO_DRIVE, o la copia BNK_SNAP, más las subidas que quedaron en la app).
+let comBnkI = null, comBnkM = null, comHyd = 0;
+function comBnkOf(i){
+  const M = bnkModel(); if (comBnkM !== M){ comBnkI = new Map(); M.files.forEach(x => x.codes.forEach(c => { if (!comBnkI.has(c)) comBnkI.set(c, x); })); comBnkM = M; }
+  for (const c of [i?.cod, ...(i?.vars || []).map(v => v?.cod)]){ const k = String(c ?? "").trim(); if (k && comBnkI.has(k)) return comBnkI.get(k); }
+  return null; }
+const comFoto = i => { const x = comBnkOf(i), n = esc(comName(i));
+  if (!x) return `<span class="cfoto falta" title="Falta la foto de este producto en el Banco de Imágenes${i?.cod ? " (código " + esc(String(i.cod)) + ")" : ""}">Falta foto</span>`;
+  if (x.app && !comHyd) comHyd = setTimeout(() => { comHyd = 0; admHydrate(); }, 0); // la foto quedó guardada en la app (falta pasarla a Drive): link firmado
+  return `<span class="cfoto bnkbg" title="Foto del Banco de Imágenes · ${esc(x.fn)}">${x.app ? `<img data-admsrc="${esc(x.app.p)}" alt="Foto: ${n}" loading="lazy">` : `<img src="${esc(driveSrc(x.id, 120))}" alt="Foto: ${n}" loading="lazy" referrerpolicy="no-referrer" onerror="imgRetry(this)">`}</span>`; };
 const comFo = (i, html) => comF(comOfTxt(i), "el precio de oferta", html);
 const comFp = (i, html) => comF(comPvpTxt(i), "el precio de antes", html);
 const comFc = (i, html) => comF(comPcTxt(i) ? (comPctNum(comPcTxt(i)) ? "-" : "") + comPcTxt(i) : "", "el descuento", html);
@@ -27924,7 +27944,7 @@ async function comClip(txt, msg){
   toast(ok ? msg : "No se pudo copiar: seleccioná el texto y copialo.");
 }
 const comCard = (i, id) => { const pc = comPct(i), was = !!comPvpTxt(i) && i.of !== i.pvp;
-  return `<div class="ctc">${id ? comCopyBtn(id) : ""}${comFd(i)}<div class="ctp">${comFo(i, `<em>${esc(comOfTxt(i))}</em>`)}${pc ? comFc(i, comPctTag(pc)) : ""}</div>${was ? `<span class="cwas">Antes ${comFp(i, esc(comPvpTxt(i)))}</span>` : ""}${comTemTag(i)}<small>${esc(comSec(i.sec || i.sector))}</small></div>`; };
+  return `<div class="ctc">${id ? comCopyBtn(id) : ""}<div class="ctnm">${comFoto(i)}${comFd(i)}</div><div class="ctp">${comFo(i, `<em>${esc(comOfTxt(i))}</em>`)}${pc ? comFc(i, comPctTag(pc)) : ""}</div>${was ? `<span class="cwas">Antes ${comFp(i, esc(comPvpTxt(i)))}</span>` : ""}${comTemTag(i)}<small>${esc(comSec(i.sec || i.sector))}</small></div>`; };
 function pComercial(){
   const per = comPeriods();
   if (!comUI.auto && !window.RMH?.previewing){ comUI.auto = true; if (!COMERCIAL.syncedAt || Date.now() - Date.parse(COMERCIAL.syncedAt) > 3 * 3600e3) setTimeout(() => comSync(false), 0); }
@@ -27948,7 +27968,7 @@ function pComercial(){
   const ckOn = comChkOn(), ckMap = ckOn ? comChks(f.id) : {}, ckN = ckOn ? sh.items.filter(i => ckMap[comChkKey(sh, i)]).length : 0; // v304
   const row = (i, k) => { const id = f.id + ":" + sheets.indexOf(sh) + ":" + k, open = comUI.open === id, pc = comPct(i), ck = ckOn ? comChkKey(sh, i) : "", on = !!(ck && ckMap[ck]);
     return `<div class="cof${open ? " open" : ""}${on ? " ok" : ""}"><div class="cofr"><div class="cofb${nv ? " nv" : ""}" data-comopen="${esc(id)}" role="button" tabindex="0" aria-expanded="${open}">
-      <span class="cofm">${comFd(i)}${isNew(i) ? `<span class="cnew" title="Se sumó al Excel en la última actualización">Nuevo</span>` : ""}${i.flag ? comFlag(i) : ""}${comTemTag(i)}${i.vars?.length ? `<span class="cvars${comVarDif(i) ? " dif" : ""}">${icon("layers")}${i.vars.length + 1} variantes${comVarDif(i) ? " · con otro precio" : ""}</span>` : ""}</span>${nv ? `<span class="cofv" data-l="Novedad">${comNov(i)}</span>` : ""}
+      <span class="cofpm">${comFoto(i)}<span class="cofm">${comFd(i)}${isNew(i) ? `<span class="cnew" title="Se sumó al Excel en la última actualización">Nuevo</span>` : ""}${i.flag ? comFlag(i) : ""}${comTemTag(i)}${i.vars?.length ? `<span class="cvars${comVarDif(i) ? " dif" : ""}">${icon("layers")}${i.vars.length + 1} variantes${comVarDif(i) ? " · con otro precio" : ""}</span>` : ""}</span></span>${nv ? `<span class="cofv" data-l="Novedad">${comNov(i)}</span>` : ""}
       <span class="cofn" data-l="Antes">${comPvpTxt(i) ? comFp(i, esc(comPvpTxt(i))) : ""}</span>
       <span class="cofo" data-l="Oferta">${comFo(i, esc(comOfTxt(i)))}</span>
       <span class="cofd2" data-l="${pc ? "Descuento" : ""}">${pc ? comFc(i, comPctTag(pc, 1)) : ""}</span></div>${comCopyBtn(id)}${ck ? comChkBtn(f.id, ck, on) : ""}</div>

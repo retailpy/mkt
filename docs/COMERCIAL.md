@@ -36,6 +36,13 @@ En cada categoría:
   el precio normal; «2 x 28.000» → 28.000; sin precio («2x1») → al final, en el orden del Excel. El título de la página dice
   «N de M ofertas» si la búsqueda deja menos. «Copiar lista» copia en el orden que se ve. El orden y la búsqueda quedan mientras la app
   está abierta (`comUI.pg`, por quincena, hoja y página); no se guardan en la base ni cambian el Excel/PDF.
+- **Foto de cada producto (v518):** al lado del nombre (en la lista y en las tarjetas de Tapa, Redes y Destacados) sale la foto
+  del producto **chiquita**, sacada del **Banco de Imágenes** (Recursos → Banco de Imágenes; el nombre del archivo en Drive es el
+  código). Se busca por el **código** del producto (`i.cod`) y, si no está, por el código de sus variantes. Si el Banco no tiene foto
+  de ese código dice **«Falta foto»** (recuadro punteado; al pasar el mouse muestra el código). Código: `comBnkOf(i)` (índice
+  código → foto armado una vez con `bnkModel()`: `s:BANCO_DRIVE` o la copia `BNK_SNAP`, más las subidas que quedaron en la app) y
+  `comFoto(i)`; estilos `.cofpm`, `.cfoto`, `.ctnm` (bloque `/* v518 · Comercial: la foto del Banco…`). La foto viene de Drive
+  (`driveSrc`, 120 px, `imgRetry`; si no carga: «Sin vista previa»). No cambia el Excel/PDF ni lo que se copia.
 - Arriba: **Excel** y **PDF** (descarga de lo que se ve), **Carpeta de Comercial (Drive)** (la carpeta general «OFERTAS DIVISION», `1Tlj4ITfLdxtKZ8CuciI0e7UDn_em6rek` = `COM_ROOT`, con todas las carpetas adentro; v195) y **Actualizar** (vuelve a leer todas las carpetas).
 - En cada quincena: **Ver Excel original**, **Abrir carpeta en Drive** (la carpeta de esa categoría), **Respaldo en Drive** y "Revisado hace…".
 - Alerta "**Se sumaron N productos más**" cuando al volver a leer un Excel aparecen productos nuevos (con "Ver solo los nuevos").
