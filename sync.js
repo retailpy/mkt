@@ -115,6 +115,7 @@ const RMH = (() => {
     CRONOGRAMA:[() => CRONOGRAMA, v => { CRONOGRAMA = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v326: Cronograma de Acciones (lo cambia Admin total)
     PUB_VENTA:[() => PUB_VENTA, v => { PUB_VENTA = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v516: Publicado y alcance, códigos confirmados
     VENTAS_PROD:[() => VENTAS_PROD, v => { VENTAS_PROD = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v516: ventas por día y producto
+    VENTAS_DIA:[() => VENTAS_DIA, v => { VENTAS_DIA = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v520: ventas por marca, tienda y canal (reportes PDF)
     RESUMEN_EJEC:[() => RESUMEN_EJEC, v => { RESUMEN_EJEC = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v400: notas del Resumen ejecutivo (reunión con el CEO; Admin total y Admin)
     TV_SCREENS:[() => TV_SCREENS, v => { TV_SCREENS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v266: qué muestra cada televisor (TV 1 a TV 4); lo cambia Admin total
     // v375 · Panel de Seguimiento: quién lo ve (lo cambia Admin total) y el panel (solo esas personas y Admin total; también en la base).
@@ -156,7 +157,7 @@ const RMH = (() => {
   const ADMIN_WRITE = new Set(["s:TV_SCREENS", "s:CRONOGRAMA", "s:APP_VIDEO", "s:SEG_ACCESS"]); // v326: el Cronograma de Acciones lo mira Admin y lo cambia Admin total · v374: el video de la app · v375: quién ve el Panel de Seguimiento
   const isAT = () => member?.role === "Admin total";
   // v454 · Encuestas y Sugerencias (y v517, Publicado y alcance con sus ventas): solo Fede (ni los otros Admin total las bajan ni las guardan; también en la base).
-  const FEDE_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS", "s:PUB_VENTA", "s:VENTAS_PROD"]), isFede = () => isAT() && me === "fede";
+  const FEDE_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS", "s:PUB_VENTA", "s:VENTAS_PROD", "s:VENTAS_DIA"]), isFede = () => isAT() && me === "fede";
   // v375: el Panel de Seguimiento (s:SEGUIMIENTO) lo bajan y lo guardan solo las personas de s:SEG_ACCESS y Admin total.
   const segIn = () => !!member && !["Revisor", "Comercial", "TV"].includes(member.role) && (isAT() || (Array.isArray(SEG_ACCESS) ? SEG_ACCESS : []).includes(me));
 
