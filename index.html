@@ -4396,6 +4396,18 @@ html.light .aheadchip{color:#0e7490;background:rgba(14,116,144,.08)}
 .cfoto.broken img{opacity:0}.cfoto.broken::after{content:"Sin vista previa";position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:8.5px;line-height:1.1;text-align:center;padding:2px}
 .ctnm{display:flex;align-items:center;gap:10px}.ctnm>b{font-size:15px;font-weight:700;line-height:1.3;color:var(--ink)}.ctc>.cofcp+.ctnm{padding-right:30px}.ctnm>.cfoto{width:56px;height:56px}
 @media (max-width:640px){.cofpm{grid-column:1/-1}.cfoto{width:44px;height:44px}}
+/* v519 · «Falta foto» se toca: subir la foto o elegirla del Banco; la foto se toca para verla grande, cambiarla o desconectarla */
+button.cfoto{border:0;padding:0;font:inherit;cursor:pointer}button.cfoto.falta{border:1px dashed var(--line);padding:2px;color:var(--muted)}
+button.cfoto.falta:hover,button.cfoto.falta:focus-visible{border-color:var(--cyan);color:var(--cyan);background:rgba(34,211,238,.08)}button.cfoto:not(.falta):hover{outline:2px solid var(--cyan);outline-offset:1px}
+.cfbox{position:relative;width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-sizing:border-box}
+.cfh{margin:0 40px 2px 0;font-size:18px;display:flex;gap:8px;align-items:center}.cfh svg{width:20px;height:20px;flex:none;color:var(--cyan)}.cfcod{margin:0 0 14px}
+.cfopts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cfopt{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--inner);color:var(--ink);font:inherit;cursor:pointer}
+.cfopt:hover,.cfopt:focus-visible{border-color:var(--cyan)}.cfopt svg{width:26px;height:26px;color:var(--cyan)}.cfopt b{font-size:15px}.cfopt small{color:var(--muted);font-size:12.5px;line-height:1.4}.cfopt small b{font-size:inherit;color:var(--ink)}
+.cfshow{display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start}.cfoto.cfbig{width:220px;height:220px;border-radius:14px}.cfoto.cfbig img{padding:8%}
+.cfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px}
+.cftile{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--inner);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}.cftile:hover,.cftile:focus-visible{border-color:var(--cyan)}
+.cfoto.cfimg{width:100%;height:auto;aspect-ratio:1/1;border-radius:8px}.cftile b{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cftile small{font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.cfopts,.cfshow{grid-template-columns:1fr}.cfoto.cfbig{width:100%;height:auto;aspect-ratio:1/1;max-width:260px}.cfgrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.cfbox{padding:14px}}
 /* v307 · Informe mensual: Trabajo del equipo */
 .twnote{margin:4px 0 0;display:flex;gap:8px;align-items:flex-start}.twnote svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--cyan)}
 tr.twtot td{border-top:2px solid var(--line-3)}
@@ -6896,7 +6908,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v518";
+const APP_VER = "v519";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -17467,6 +17479,7 @@ let BANCO_DATOS = {};   // SKU → { n: nombre, mk: marca, m: medida/peso, o: ob
 let BANCO_DRIVE = null;  // lo último que leyó el servidor en Drive (s:BANCO_DRIVE, solo lectura): { at, folders, files } igual que BNK_SNAP
 let BANCO_FOTOS = [];    // fotos subidas que quedaron guardadas en la app porque Drive no estaba listo: { id, p, fn, kb, folder, sku, at, by, gone?, drive? } (s:BANCO_FOTOS)
 let bnkNew = [];         // las subidas a Drive de esta sesión, hasta que llegue la lista nueva: { id, fn, kb, folder }
+let BANCO_CONEX = {};    // v519 · código de un producto de Comercial → la foto del Banco que se le conectó a mano (en Drive tiene otro nombre): { f: id de la foto, fn, at, by } (s:BANCO_CONEX)
 const bnkCodes = fn => String(fn || "").replace(/\.[a-z0-9]{2,5}$/i, "").match(/\d{6,14}/g) || [];
 const bnkBase = fn => String(fn || "").replace(/\.[a-z0-9]{2,5}$/i, "").trim();
 const bnkSkuNorm = s => (String(s || "").match(/\d{6,14}/g) || []).join(" ");
@@ -17497,6 +17510,18 @@ function bnkModel(){
   return bnkM;
 }
 const bnkById = id => bnkModel().byFile.get(id);
+// v519 · Las conexiones de s:BANCO_CONEX ya resueltas: código → foto y foto → códigos. Si la foto estaba guardada en la app y
+// después se pasó a Drive («Pasar a Drive»), se sigue por su id nuevo. Una foto que ya no está en el Banco no cuenta.
+let bnkCxI = null, bnkCxK = "";
+function bnkConex(){
+  const M = bnkModel(), k = Object.entries(BANCO_CONEX || {}).map(([c, v]) => c + "=" + (v?.f || "")).join(",");
+  if (bnkCxI && bnkCxI.M === M && bnkCxK === k) return bnkCxI;
+  const byCode = new Map(), byFile = new Map(), drv = new Map((Array.isArray(BANCO_FOTOS) ? BANCO_FOTOS : []).filter(a => a?.drive).map(a => [a.id, a.drive]));
+  for (const [c, v] of Object.entries(BANCO_CONEX || {})){ const x = v?.f && (M.byFile.get(v.f) || M.byFile.get(drv.get(v.f))); if (!x) continue;
+    byCode.set(c, x); if (!byFile.has(x.id)) byFile.set(x.id, []); byFile.get(x.id).push(c); }
+  bnkCxI = { M, byCode, byFile }; bnkCxK = k; return bnkCxI;
+}
+const bnkCxOf = x => bnkConex().byFile.get(x.id) || []; // los códigos de Comercial conectados a mano con esta foto
 const bnkFolder = id => bnkModel().byId.get(id);
 const bnkChainOf = f => { const ch = []; for (let k = f; k && k.depth > 0; k = k.up) ch.unshift(k); return ch; };
 const bnkCat = x => x.chain.slice(1).map(f => f.name).join(" › ") || x.chain[0]?.name || "—"; // la categoría (sin el grupo)
@@ -17532,7 +17557,7 @@ function bnkComOf(code){
   bnkCD.set(code, r); return r;
 }
 const bnkComSku = sku => { for (const c of String(sku || "").split(/\s+/).filter(Boolean)){ const r = bnkComOf(c); if (r) return r; } return null; };
-const bnkCom = x => bnkComSku(x.codes.join(" "));
+const bnkCom = x => bnkComSku([...x.codes, ...bnkCxOf(x)].join(" ")); // v519: + los códigos conectados desde Comercial
 // Los datos de una foto: lo guardado por el equipo y, lo que falte, de Comercial.
 function bnkData(x){
   const s = BANCO_DATOS[x.sku] || {}, c = bnkCom(x);
@@ -17549,7 +17574,7 @@ function bnkCur(){
   let f = M.byId.get(bnkUI.f); if (!f || (f !== g && !bnkChainOf(f).includes(g))) f = g;
   return { M, g, f, gs };
 }
-const bnkHay = (x, d) => gsNorm([x.sku, x.fn, d.n, d.mk, d.m, d.o, d.ds, x.chain.map(f => f.name).join(" ")].join(" "));
+const bnkHay = (x, d) => gsNorm([x.sku, x.fn, d.n, d.mk, d.m, d.o, d.ds, x.chain.map(f => f.name).join(" "), ...bnkCxOf(x)].join(" ")); // v519: + códigos conectados
 function bnkList(){
   const { M, f } = bnkCur(), words = gsNorm(bnkUI.q).trim().split(/\s+/).filter(Boolean), any = words.length || bnkUI.falta;
   return (any ? M.files : f.files).filter(x => { const d = bnkData(x); if (bnkUI.falta && d.n) return false; return !words.length || words.every(w => bnkHay(x, d).includes(w)); });
@@ -17660,7 +17685,7 @@ function bnkView(){
       <p class="note admw" style="margin:0">El Código SKU es el nombre del archivo en Drive. La categoría sale de la carpeta (${esc(cat)}).${x.codes.length > 1 ? " Estos datos son de toda la foto (tiene varios códigos)." : ""}</p>
       <div class="chips admw"><button type="submit" class="btn primary">${icon("save")} Guardar</button><button type="button" class="btn" data-bnkedit="0">Cancelar</button></div></form>`
     : `<h2>${esc(d.n || "Sin nombre")}</h2>${d.fromCom ? `<span class="bnkcom">${icon("store")} Datos de Comercial</span>` : ""}
-      <dl class="bnkdl"><dt>${x.codes.length > 1 ? "Códigos SKU" : "Código SKU"}</dt><dd class="bnkcodes">${(x.codes.length ? x.codes : [x.sku]).map(c => `<button type="button" class="bnkcopy" data-bnkcopy="${esc(c)}" title="Copiar el código">${esc(c)} ${icon("copy")}</button>`).join("")}</dd>
+      <dl class="bnkdl"><dt>${x.codes.length > 1 ? "Códigos SKU" : "Código SKU"}</dt><dd class="bnkcodes">${(x.codes.length ? x.codes : [x.sku]).map(c => `<button type="button" class="bnkcopy" data-bnkcopy="${esc(c)}" title="Copiar el código">${esc(c)} ${icon("copy")}</button>`).join("")}</dd>${bnkCxOf(x).length ? `<dt>Conectada en Comercial</dt><dd class="bnkcodes" title="Productos de Comercial que usan esta foto (se conectaron desde «Falta foto»)">${bnkCxOf(x).map(c => `<button type="button" class="bnkcopy" data-bnkcopy="${esc(c)}" title="Copiar el código">${esc(c)} ${icon("copy")}</button>`).join("")}</dd>` : ""}
         <dt>Marca</dt><dd>${esc(d.mk || "—")}</dd><dt>Medida / peso</dt><dd>${esc(d.m || "—")}</dd><dt>Categoría</dt><dd>${esc(cat)}${grp && cat !== grp ? ` <small class="note">· ${esc(grp)}</small>` : ""}</dd>
         ${d.o ? `<dt>Observaciones</dt><dd class="bnkobs">${esc(d.o)}</dd>` : ""}${d.ds ? `<dt>En el sistema</dt><dd>${esc(d.ds)}</dd>` : ""}
         <dt>Archivo</dt><dd>${esc(x.fn)} · ${bnkKB(x.kb)}${x.app ? ` · <span class="bnkwarn">guardada en la app (falta pasarla a Drive)</span>` : ""}</dd></dl>
@@ -17706,11 +17731,11 @@ function bnkUpView(){
       <p class="note admw" style="margin:0">Se guarda en la carpeta de Drive con el código como nombre del archivo: <b id="bnkUpName">${esc(name)}</b>.</p>
       <div class="chips admw"><button type="submit" class="btn primary" ${u.busy ? "disabled" : ""}>${icon("upload")} ${u.busy ? "Subiendo…" : "Subir"}</button><button type="button" class="btn" data-bnkupx>Cancelar</button></div></form></div></div>`;
 }
-function bnkUpOpen(folderId){
+function bnkUpOpen(folderId, pre){ // v519: pre = los datos ya completos (desde «Falta foto» de Comercial: código, nombre, marca, medida y back)
   const { f } = bnkCur(), M = bnkModel(); let fo = M.byId.get(folderId) || f; if (!fo || fo.depth < 1) fo = M.root.kids[0];
-  bnkUI.up = { folder:fo?.id || "", sku:"", n:"", mk:"", m:"", o:"" }; bnkUI.open = null; bnkUI.edit = false; render();
+  bnkUI.up = { folder:fo?.id || "", sku:"", n:"", mk:"", m:"", o:"", ...(pre || {}) }; bnkUI.open = null; bnkUI.edit = false; render();
 }
-function bnkUpClose(){ if (bnkUI.up?.url) try { URL.revokeObjectURL(bnkUI.up.url); } catch {} bnkUI.up = null; render(); }
+function bnkUpClose(){ const back = bnkUI.up?.back; if (bnkUI.up?.url) try { URL.revokeObjectURL(bnkUI.up.url); } catch {} bnkUI.up = null; if (back) page = back; render(); } // v519: si vino de Comercial, vuelve ahí
 function bnkUpFile(file){
   const u = bnkUI.up; if (!u || !file) return;
   if (!/^image\//.test(file.type)) return toast("Tiene que ser una foto (PNG, WebP o JPG).");
@@ -17760,6 +17785,7 @@ async function bnkUpload(){
   if (dat.n || dat.mk || dat.m || dat.o) bnkSaveData(sku, dat, true);
   window.RMH?.flushNow?.();
   const ch = bnkChainOf(folder); bnkUI.g = ch[0]?.id || ""; bnkUI.f = folder.id; bnkUI.q = ""; bnkUI.falta = false; bnkUI.lim = 60;
+  if (u.back){ bnkUI.up = null; page = u.back; render(); scrollTo(0, 0); toast(msg + " Ya sale en Comercial."); return; } // v519: vino de «Falta foto» de Comercial
   bnkUI.up = null; bnkOpen(id); render(); toast(msg);
 }
 const bnkFPath = f => bnkChainOf(f).map(k => k.name).join(" › ");
@@ -27917,14 +27943,80 @@ const comFd = i => comF(comName(i), "el producto", esc(comName(i)), "b");
 // sus variantes, chiquita al lado del producto. Si el Banco no tiene foto de ese código: «Falta foto». El índice código → foto se
 // arma una vez por cada lista de fotos (bnkModel: s:BANCO_DRIVE, o la copia BNK_SNAP, más las subidas que quedaron en la app).
 let comBnkI = null, comBnkM = null, comHyd = 0;
-function comBnkOf(i){
+const comCods = i => [i?.cod, ...(i?.vars || []).map(v => v?.cod)].map(c => String(c ?? "").trim()).filter(Boolean);
+const comCode = i => comCods(i).find(c => /^\d{6,14}$/.test(c)) || ""; // el código para subir o conectar la foto (el del producto o, si no tiene, el de una variante)
+// v519 · Primero la foto conectada a mano (s:BANCO_CONEX, desde «Falta foto»), después la que en Drive se llama con el código.
+function comBnkHit(i){
   const M = bnkModel(); if (comBnkM !== M){ comBnkI = new Map(); M.files.forEach(x => x.codes.forEach(c => { if (!comBnkI.has(c)) comBnkI.set(c, x); })); comBnkM = M; }
-  for (const c of [i?.cod, ...(i?.vars || []).map(v => v?.cod)]){ const k = String(c ?? "").trim(); if (k && comBnkI.has(k)) return comBnkI.get(k); }
+  const cods = comCods(i), cx = bnkConex().byCode;
+  for (const c of cods) if (cx.has(c)) return { x:cx.get(c), code:c, conex:true };
+  for (const c of cods) if (comBnkI.has(c)) return { x:comBnkI.get(c), code:c, conex:false };
   return null; }
-const comFoto = i => { const x = comBnkOf(i), n = esc(comName(i));
-  if (!x) return `<span class="cfoto falta" title="Falta la foto de este producto en el Banco de Imágenes${i?.cod ? " (código " + esc(String(i.cod)) + ")" : ""}">Falta foto</span>`;
+const comBnkOf = i => comBnkHit(i)?.x || null;
+const comFotoEdit = () => can("banco") && bnkEdit(); // subir y conectar: quien edita el Banco de Imágenes (Admin solo mira)
+const comFotoImg = (x, alt, w) => x.app ? `<img data-admsrc="${esc(x.app.p)}" alt="${alt}" loading="lazy">` : `<img src="${esc(driveSrc(x.id, w))}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer" onerror="imgRetry(this)">`;
+// id = «archivo:hoja:fila» del producto (el mismo de copiar): con id, la foto se toca (ver, cambiar) y «Falta foto» abre subir o elegir.
+const comFoto = (i, id) => { const h = comBnkHit(i), x = h?.x, n = esc(comName(i)), cod = i?.cod ? esc(String(i.cod)) : "";
+  if (!x){ const act = !!id && comFotoEdit() && !!comCode(i);
+    return act ? `<button type="button" class="cfoto falta cfb" data-comfoto="${esc(id)}" title="Falta la foto de este producto en el Banco de Imágenes${cod ? " (código " + cod + ")" : ""}. Tocá para subirla o elegir una del Banco.">Falta foto</button>`
+      : `<span class="cfoto falta" title="Falta la foto de este producto en el Banco de Imágenes${cod ? " (código " + cod + ")" : ""}">Falta foto</span>`; }
   if (x.app && !comHyd) comHyd = setTimeout(() => { comHyd = 0; admHydrate(); }, 0); // la foto quedó guardada en la app (falta pasarla a Drive): link firmado
-  return `<span class="cfoto bnkbg" title="Foto del Banco de Imágenes · ${esc(x.fn)}">${x.app ? `<img data-admsrc="${esc(x.app.p)}" alt="Foto: ${n}" loading="lazy">` : `<img src="${esc(driveSrc(x.id, 120))}" alt="Foto: ${n}" loading="lazy" referrerpolicy="no-referrer" onerror="imgRetry(this)">`}</span>`; };
+  const tag = id ? "button" : "span", at = id ? ` type="button" data-comfoto="${esc(id)}"` : "";
+  return `<${tag} class="cfoto bnkbg${id ? " cfb" : ""}"${at} title="Foto del Banco de Imágenes · ${esc(x.fn)}${h.conex ? " (conectada a mano)" : ""}${id ? " · Tocá para verla grande" : ""}">${comFotoImg(x, "Foto: " + n, 120)}</${tag}>`; };
+const comItemById = id => { const a = String(id || "").split(":"); if (a.length < 3) return null; const [si, k] = a.slice(-2); return COMERCIAL.files?.[a.slice(0, -2).join(":")]?.sheets?.[+si]?.items?.[+k] || null; };
+// La carpeta del Banco que más se parece a la página del folleto (Carnes, Bebidas, Almacén…); si no hay, la primera.
+function comFotoFolder(i){
+  const t = " " + gsNorm([comSec(i.sec || i.sector), i.sub, i.sector].filter(Boolean).join(" ")).replace(/[^a-z0-9]+/g, " ") + " ";
+  let best = null; const walk = f => f.kids.forEach(k => { const w = gsNorm(k.name).replace(/[^a-z0-9]+/g, " ").trim(); if (w.length >= 4 && t.includes(" " + w.slice(0, Math.max(4, w.length - 1)))) { if (!best || k.depth > best.depth) best = k; } walk(k); });
+  walk(bnkModel().root); return best?.id || "";
+}
+// Elegir del Banco: primero las fotos que más se parecen al producto (palabras del nombre) y las que en Drive no tienen código en el nombre.
+function comFotoPickList(i, q){
+  const ws = [...new Set(gsNorm([comName(i), i.dsis, i.desc].filter(Boolean).join(" ")).replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w.length >= 4 && !/^\d+$/.test(w) && !/^(kilo|gram|litro|unid|paquete|precio)/.test(w)))];
+  const qs = gsNorm(q || "").split(/\s+/).filter(Boolean), fid = comFotoFolder(i); // + las de la carpeta que se parece a la página del folleto (Carnes, Bebidas…)
+  return bnkModel().files.map(x => { const hay = bnkHay(x, bnkData(x)); return { x, hay, sc:ws.reduce((n, w) => n + (hay.includes(w) ? 1 : 0), 0) + (fid && x.chain.some(f => f.id === fid) ? .5 : 0) }; })
+    .filter(o => qs.every(w => o.hay.includes(w)))
+    .sort((a, b) => b.sc - a.sc || (a.x.codes.length ? 1 : 0) - (b.x.codes.length ? 1 : 0) || a.x.ord - b.x.ord).map(o => o.x);
+}
+function comFotoView(){
+  const F = comUI.foto; if (!F) return ""; const i = comItemById(F.id); if (!i){ comUI.foto = null; return ""; }
+  const h = comBnkHit(i), code = comCode(i), ed = comFotoEdit(), n = esc(comName(i)), cods = comCods(i);
+  const head = `<button type="button" class="btn ib bnkvx" data-comfotox aria-label="Cerrar">${icon("x")}</button>
+    <h2 class="cfh">${icon("image")} ${n}</h2><p class="note cfcod">${cods.length ? `Código ${cods.map(c => `<b>${esc(c)}</b>`).join(" · ")}` : "Este producto no tiene código en el Excel."}${i.mat ? ` · Material ${esc(String(i.mat))}` : ""}</p>`;
+  let body;
+  if (F.pick){
+    const all = comFotoPickList(i, F.q), shown = all.slice(0, F.lim || 48);
+    if (shown.some(x => x.app)) setTimeout(admHydrate, 0);
+    body = `<p class="note" style="margin:0 0 8px">Tocá la foto de este producto para conectarla. Primero salen las que más se parecen (por el nombre y la carpeta) y las que en Drive no tienen el código en el nombre.</p>
+      <label class="admq">${icon("search")}<input class="base" type="search" id="comFotoQ" value="${esc(F.q || "")}" placeholder="Buscar en el Banco por nombre, marca, código o carpeta" aria-label="Buscar en el Banco de Imágenes"></label>
+      <div class="cfgrid">${shown.map(x => { const d = bnkData(x); return `<button type="button" class="cftile" data-comfotopick="${esc(x.id)}" title="Conectar esta foto (${esc(x.fn)})"><span class="cfoto cfimg bnkbg">${comFotoImg(x, esc(bnkTitle(x)), 240)}</span><b>${esc(d.n || x.fn)}</b><small>${esc(x.codes.length ? x.sku : x.fn)} · ${esc(bnkCat(x))}</small></button>`; }).join("") || `<p class="note">No hay fotos en el Banco con «${esc(F.q || "")}».</p>`}</div>
+      ${all.length > shown.length ? `<div class="chips" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-comfotomore>Ver más (${all.length - shown.length})</button></div>` : ""}
+      <div class="chips" style="margin-top:12px"><button type="button" class="btn" data-comfotoback>${icon("arrow-left")} Volver</button></div>`;
+  } else if (h){
+    const by = h.conex ? BANCO_CONEX[h.code] : null;
+    body = `<div class="cfshow"><span class="cfoto cfbig bnkbg">${comFotoImg(h.x, "Foto: " + n, 640)}</span>
+      <div><p style="margin:0 0 6px">${h.conex ? `${icon("link")} Conectada a mano${by?.by ? ` por <b>${esc(by.by)}</b>` : ""}${by?.at ? ` el ${dm(by.at.slice(0, 10))}` : ""}.` : `${icon("circle-check")} Está en el Banco con el código como nombre del archivo.`}</p>
+        <p class="note" style="margin:0 0 12px">En Drive: <b>${esc(h.x.fn)}</b> · ${esc(bnkCat(h.x))}</p>
+        <div class="chips">${can("banco") ? `<button type="button" class="btn" data-comfotobanco="${esc(h.x.id)}">${icon("images")} Ver en el Banco</button>` : ""}${ed && code ? `<button type="button" class="btn" data-comfotopickon>${icon("refresh-cw")} Elegir otra del Banco</button>` : ""}${ed && h.conex ? `<button type="button" class="btn" data-comfotounlink="${esc(h.code)}">${icon("undo-2")} Desconectar</button>` : ""}</div></div></div>`;
+  } else {
+    body = !code ? `<p>Sin código no se puede subir ni conectar la foto: falta el código en el Excel de Comercial.</p>`
+      : `<p style="margin:0 0 12px">Este producto todavía no tiene foto en el Banco de Imágenes. ¿Cómo la querés agregar?</p>
+      <div class="cfopts"><button type="button" class="cfopt" data-comfotoup>${icon("upload")}<b>Subir la foto</b><small>Se abre «Subir producto» del Banco con el código y los datos ya completos. En Drive queda como <b>${esc(code)}.png</b> y se conecta sola.</small></button>
+        <button type="button" class="cfopt" data-comfotopickon>${icon("link")}<b>Elegir del Banco</b><small>Si la foto ya está en Drive (por ejemplo con otro nombre), buscala y conectala con este producto.</small></button></div>`;
+  }
+  return `<div class="bnkview cfview" role="dialog" aria-modal="true" aria-label="Foto del producto"><div class="cfbox">${head}${body}</div></div>`;
+}
+function comFotoUp(i){
+  const code = comCode(i); if (!code || !comFotoEdit()) return; const c = bnkComSku(code);
+  comUI.foto = null; page = "banco"; window.scrollTo(0, 0);
+  bnkUpOpen(comFotoFolder(i), { sku:code, n:c?.n || comName(i), mk:c?.mk || "", m:c?.m || "", back:"comercial" });
+}
+function comFotoLink(i, x){
+  const code = comCode(i); if (!code || !x || !comFotoEdit()) return;
+  if (window.RMH?.previewing) return toast("En la vista previa no se conectan fotos.");
+  BANCO_CONEX = { ...BANCO_CONEX, [code]:{ f:x.id, fn:x.fn, at:new Date().toISOString(), by:viewer.name } };
+  window.RMH?.flushNow?.(); comUI.foto = null; render(); toast(`Listo: la foto «${x.fn}» quedó conectada con ${comName(i)}.`);
+}
 const comFo = (i, html) => comF(comOfTxt(i), "el precio de oferta", html);
 const comFp = (i, html) => comF(comPvpTxt(i), "el precio de antes", html);
 const comFc = (i, html) => comF(comPcTxt(i) ? (comPctNum(comPcTxt(i)) ? "-" : "") + comPcTxt(i) : "", "el descuento", html);
@@ -27944,8 +28036,9 @@ async function comClip(txt, msg){
   toast(ok ? msg : "No se pudo copiar: seleccioná el texto y copialo.");
 }
 const comCard = (i, id) => { const pc = comPct(i), was = !!comPvpTxt(i) && i.of !== i.pvp;
-  return `<div class="ctc">${id ? comCopyBtn(id) : ""}<div class="ctnm">${comFoto(i)}${comFd(i)}</div><div class="ctp">${comFo(i, `<em>${esc(comOfTxt(i))}</em>`)}${pc ? comFc(i, comPctTag(pc)) : ""}</div>${was ? `<span class="cwas">Antes ${comFp(i, esc(comPvpTxt(i)))}</span>` : ""}${comTemTag(i)}<small>${esc(comSec(i.sec || i.sector))}</small></div>`; };
-function pComercial(){
+  return `<div class="ctc">${id ? comCopyBtn(id) : ""}<div class="ctnm">${comFoto(i, id)}${comFd(i)}</div><div class="ctp">${comFo(i, `<em>${esc(comOfTxt(i))}</em>`)}${pc ? comFc(i, comPctTag(pc)) : ""}</div>${was ? `<span class="cwas">Antes ${comFp(i, esc(comPvpTxt(i)))}</span>` : ""}${comTemTag(i)}<small>${esc(comSec(i.sec || i.sector))}</small></div>`; };
+function pComercial(){ return pComercial0() + comFotoView(); } // v519: + la ventana de la foto (subir, elegir del Banco, ver)
+function pComercial0(){
   const per = comPeriods();
   if (!comUI.auto && !window.RMH?.previewing){ comUI.auto = true; if (!COMERCIAL.syncedAt || Date.now() - Date.parse(COMERCIAL.syncedAt) > 3 * 3600e3) setTimeout(() => comSync(false), 0); }
   const f0 = per.find(x => x.id === comUI.id) || per[0];
@@ -27968,7 +28061,7 @@ function pComercial(){
   const ckOn = comChkOn(), ckMap = ckOn ? comChks(f.id) : {}, ckN = ckOn ? sh.items.filter(i => ckMap[comChkKey(sh, i)]).length : 0; // v304
   const row = (i, k) => { const id = f.id + ":" + sheets.indexOf(sh) + ":" + k, open = comUI.open === id, pc = comPct(i), ck = ckOn ? comChkKey(sh, i) : "", on = !!(ck && ckMap[ck]);
     return `<div class="cof${open ? " open" : ""}${on ? " ok" : ""}"><div class="cofr"><div class="cofb${nv ? " nv" : ""}" data-comopen="${esc(id)}" role="button" tabindex="0" aria-expanded="${open}">
-      <span class="cofpm">${comFoto(i)}<span class="cofm">${comFd(i)}${isNew(i) ? `<span class="cnew" title="Se sumó al Excel en la última actualización">Nuevo</span>` : ""}${i.flag ? comFlag(i) : ""}${comTemTag(i)}${i.vars?.length ? `<span class="cvars${comVarDif(i) ? " dif" : ""}">${icon("layers")}${i.vars.length + 1} variantes${comVarDif(i) ? " · con otro precio" : ""}</span>` : ""}</span></span>${nv ? `<span class="cofv" data-l="Novedad">${comNov(i)}</span>` : ""}
+      <span class="cofpm">${comFoto(i, id)}<span class="cofm">${comFd(i)}${isNew(i) ? `<span class="cnew" title="Se sumó al Excel en la última actualización">Nuevo</span>` : ""}${i.flag ? comFlag(i) : ""}${comTemTag(i)}${i.vars?.length ? `<span class="cvars${comVarDif(i) ? " dif" : ""}">${icon("layers")}${i.vars.length + 1} variantes${comVarDif(i) ? " · con otro precio" : ""}</span>` : ""}</span></span>${nv ? `<span class="cofv" data-l="Novedad">${comNov(i)}</span>` : ""}
       <span class="cofn" data-l="Antes">${comPvpTxt(i) ? comFp(i, esc(comPvpTxt(i))) : ""}</span>
       <span class="cofo" data-l="Oferta">${comFo(i, esc(comOfTxt(i)))}</span>
       <span class="cofd2" data-l="${pc ? "Descuento" : ""}">${pc ? comFc(i, comPctTag(pc, 1)) : ""}</span></div>${comCopyBtn(id)}${ck ? comChkBtn(f.id, ck, on) : ""}</div>
@@ -27996,6 +28089,19 @@ function pComercial(){
     </section>`;
 }
 document.addEventListener("click", e => {
+  if (page === "comercial"){ // v519 · la foto del producto: ver, subir, elegir del Banco, conectar o desconectar
+    const t = e.target, fb = t.closest("[data-comfoto]"); if (fb){ e.stopPropagation(); comUI.foto = { id:fb.dataset.comfoto, pick:false, q:"", lim:48 }; render(); return; }
+    if (comUI.foto){ const i = comItemById(comUI.foto.id);
+      if (t.closest("[data-comfotox]") || t.classList?.contains("cfview")){ comUI.foto = null; render(); return; }
+      if (!i) return;
+      if (t.closest("[data-comfotoup]")){ comFotoUp(i); return; }
+      if (t.closest("[data-comfotopickon]")){ Object.assign(comUI.foto, { pick:true, q:"", lim:48 }); render(); setTimeout(() => document.getElementById("comFotoQ")?.focus(), 0); return; }
+      if (t.closest("[data-comfotoback]")){ comUI.foto.pick = false; render(); return; }
+      if (t.closest("[data-comfotomore]")){ comUI.foto.lim = (comUI.foto.lim || 48) + 48; render(); return; }
+      const pk = t.closest("[data-comfotopick]"); if (pk){ comFotoLink(i, bnkById(pk.dataset.comfotopick)); return; }
+      const bb = t.closest("[data-comfotobanco]"); if (bb){ comUI.foto = null; page = "banco"; bnkOpen(bb.dataset.comfotobanco); render(); window.scrollTo(0, 0); return; }
+      const ul = t.closest("[data-comfotounlink]"); if (ul && comFotoEdit()){ const c = ul.dataset.comfotounlink, nx = { ...BANCO_CONEX }; delete nx[c]; BANCO_CONEX = nx; window.RMH?.flushNow?.(); comUI.foto = null; render(); toast("Se desconectó la foto de este producto."); return; }
+      return; } }
   if (e.target.closest("[data-comsync]")){ comSync(true); return; }
   const cc = e.target.closest("[data-comcat]"); if (cc){ comUI = { ...comUI, cat:cc.dataset.comcat, id:null, sheet:0, sec:"Todas", open:null, onlyNew:false, nov:"" }; render(); return; }
   const cur = () => comPeriods().find(x => x.id === comUI.id);
@@ -28024,6 +28130,9 @@ document.addEventListener("change", e => {
   if (e.target.matches?.("[data-comnov]")){ comUI.nov = e.target.value; comUI.open = null; render(); }
 });
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".comf[data-comcp]")){ e.preventDefault(); e.target.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && page === "comercial" && comUI.foto){ e.preventDefault(); comUI.foto = null; render(); } }); // v519
+document.addEventListener("input", e => { if (e.target.id !== "comFotoQ" || !comUI.foto) return; comUI.foto.q = e.target.value; comUI.foto.lim = 48; // v519: buscar en el Banco desde «Falta foto»
+  clearTimeout(comUI.fotoT); comUI.fotoT = setTimeout(() => { if (page !== "comercial" || !comUI.foto) return; const q = document.getElementById("comFotoQ"), pos = q?.selectionStart; render(); const q2 = document.getElementById("comFotoQ"); if (q2){ q2.focus(); try { q2.setSelectionRange(pos, pos); } catch {} } }, 250); });
 // Buscadores: se guarda lo escrito al instante y la lista se dibuja una sola vez cuando se deja de tipear (con 300 productos, en el celular, se nota).
 let comTyping = null;
 const comLater = fn => { clearTimeout(comTyping); comTyping = setTimeout(() => { if (page === "comercial") fn(); }, 160); };

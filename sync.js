@@ -103,6 +103,7 @@ const RMH = (() => {
     BANCO_DATOS:[() => BANCO_DATOS, v => { BANCO_DATOS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v511: Banco de Imágenes: nombre, marca, medida y observaciones de cada foto (por código); lo ve y lo carga todo el equipo
     BANCO_DRIVE:[() => BANCO_DRIVE, v => { BANCO_DRIVE = v && typeof v === "object" && Array.isArray(v.folders) && Array.isArray(v.files) ? v : null; }], // v511: las carpetas y fotos que leyó el servidor en Drive (solo lectura)
     BANCO_FOTOS:[() => BANCO_FOTOS, v => { BANCO_FOTOS = Array.isArray(v) ? v : []; }], // v511: fotos de productos subidas que quedaron en la app hasta pasarlas a Drive
+    BANCO_CONEX:[() => BANCO_CONEX, v => { BANCO_CONEX = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v519: fotos del Banco conectadas a mano con un producto de Comercial (código → foto), desde «Falta foto»; lo carga el equipo que edita el Banco
     ADM_FOTOS:[() => ADM_FOTOS, v => { ADM_FOTOS = Array.isArray(v) ? v : []; }], // v405: Fotos en los locales (lo mismo) // v242: pedidos de activaciones de Comercial (los compradores)
     CAMP_FOLDERS:[() => CAMP_FOLDERS, v => { CAMP_FOLDERS = Array.isArray(v) ? v : CF_DEF.map(c => ({ ...c, brands:[...c.brands] })); }], // v344: campañas (carpetas de la Planificación)
     APP_VIDEO:[() => APP_VIDEO, v => { APP_VIDEO = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v374: el video de la app (v394: lo ve todo el equipo; lo cambia Admin total)
