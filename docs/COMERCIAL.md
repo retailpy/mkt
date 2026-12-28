@@ -43,6 +43,20 @@ En cada categoría:
   código → foto armado una vez con `bnkModel()`: `s:BANCO_DRIVE` o la copia `BNK_SNAP`, más las subidas que quedaron en la app) y
   `comFoto(i)`; estilos `.cofpm`, `.cfoto`, `.ctnm` (bloque `/* v518 · Comercial: la foto del Banco…`). La foto viene de Drive
   (`driveSrc`, 120 px, `imgRetry`; si no carga: «Sin vista previa»). No cambia el Excel/PDF ni lo que se copia.
+- **«Falta foto» se toca: subir o conectar la foto (v519).** Quien edita el Banco de Imágenes (todos menos Admin, que solo mira)
+  toca «Falta foto» y elige:
+  1. **Subir la foto:** va al Banco con «Subir producto» ya completo (código del producto, nombre, marca y medida de Comercial, y la
+     carpeta que se parece a la página del folleto: Carnes, Bebidas…). En Drive queda `código.png` y se conecta sola por el nombre.
+     Al subir o cancelar **vuelve a Comercial** (`bnkUI.up.back = "comercial"` en `bnkUpOpen`/`bnkUpClose`/`bnkUpload`).
+  2. **Elegir del Banco:** para una foto que ya está en Drive con otro nombre. Muestra las fotos del Banco (primero las que se
+     parecen por el nombre y la carpeta, y las que no tienen código en el nombre), con buscador; al tocar una queda conectada.
+  La conexión a mano se guarda en **`s:BANCO_CONEX`** (`{ código: { f: id de la foto, fn, at, by } }`, para todo el equipo; si la
+  foto pasa de la app a Drive se sigue por su id nuevo) y **gana** sobre la del nombre del archivo. Tocar la foto la muestra grande
+  con «Ver en el Banco», «Elegir otra del Banco» y, si se conectó a mano, «Desconectar». En el Banco, la ficha de la foto dice
+  «Conectada en Comercial» (códigos), el buscador la encuentra por esos códigos y los datos de Comercial salen también por ellos
+  (`bnkConex`, `bnkCxOf`, `bnkCom`, `bnkHay`). Código en Comercial: `comBnkHit`, `comFoto(i, id)`, `comFotoView` (la ventana, se
+  dibuja con `pComercial()` = `pComercial0()` + la ventana), `comFotoUp`, `comFotoLink`, `comFotoPickList`, `comFotoFolder`;
+  estado `comUI.foto`; estilos `.cfbox`, `.cfopt`, `.cfgrid`, `.cftile`, `.cfshow`.
 - Arriba: **Excel** y **PDF** (descarga de lo que se ve), **Carpeta de Comercial (Drive)** (la carpeta general «OFERTAS DIVISION», `1Tlj4ITfLdxtKZ8CuciI0e7UDn_em6rek` = `COM_ROOT`, con todas las carpetas adentro; v195) y **Actualizar** (vuelve a leer todas las carpetas).
 - En cada quincena: **Ver Excel original**, **Abrir carpeta en Drive** (la carpeta de esa categoría), **Respaldo en Drive** y "Revisado hace…".
 - Alerta "**Se sumaron N productos más**" cuando al volver a leer un Excel aparecen productos nuevos (con "Ver solo los nuevos").
