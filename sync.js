@@ -146,12 +146,13 @@ const RMH = (() => {
   // v524: Spots y pantallas también lo guarda el equipo (Diseño, CM… suben el video o la imagen; las fechas y dónde sale los cargan los de medios).
   const TEAM_WRITE = new Set(["s:ADM_SPOTS"]), teamOk = () => !!member && !["Revisor", "Comercial", "TV", "Pasantía"].includes(member.role);
   // v475: Alyssa es «Admin digital»: Admin total en todo lo demás, pero no baja ni guarda nada de Administración de Marketing.
-  const ADM_DIGITAL = new Set(["alyssa"]), isDigital = () => member?.role === "Admin total" && ADM_DIGITAL.has(me);
+  // v531: es un perfil de la cuenta (members.perfil), no una persona fija: se elige en Usuarios y permisos.
+  const isDigital = () => member?.role === "Admin total" && member?.perfil === "Admin digital";
   const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role) && !isDigital();
   // v474: los precios de los proveedores los bajan y los guardan solo Admin total, Admin y Marlene (también en la base).
   const PRICE_ONLY = new Set(["s:ADM_PROV_PRE", "s:ADM_MED_PRE"]), // v486: + el costo de los avisos en medios
     // v504: entre los Admin, solo Patricia y Emanuel (Enrique Ortiz es Admin para hacer pedidos, pero el dinero no lo ve).
-    isPrice = () => (member?.role === "Admin total" && !isDigital()) || (member?.role === "Admin" && ["patricia", "emanuel"].includes(me)) || (member?.role === "Administración" && me === "marlene");
+    isPrice = () => (member?.role === "Admin total" && !isDigital()) || (member?.role === "Admin" && ["patricia", "emanuel"].includes(me)) || (member?.role === "Administración" && member?.perfil === "Admin administración"); // v531: la jefa del área (perfil Admin administración; hoy Marlene)
   // v476: la pauta de Meta Ads (campañas, anuncios, las pautas del mes, el plan y el presupuesto) la bajan y la guardan solo
   // Admin total (Fede y Alyssa, Admin digital) y Admin (también en la base).
   const PAUTA_ONLY = new Set(["s:CAMPAIGNS", "s:META_ADS", "s:META_CREATIVES", "s:PAUTA_PLAN", "s:PAUTA_LIMITS"]);
@@ -699,6 +700,7 @@ const RMH = (() => {
     const pp = PEOPLE.find(x => x.id === me);
     if (!pp){ await sb.auth.signOut({ scope:"local" }); showLogin(); msg("Tu usuario no está en la lista del equipo. Pedile a un Admin total que lo revise.", true); return; }
     viewer = pp; viewer.role = m.role; viewer.mustChange = false; viewer.active = true;
+    if (m.perfil) viewer.perfil = m.perfil; else delete viewer.perfil; // v531: Admin digital / Admin administración, como está en la cuenta
     const restored = restorePending(); // lo que no se llegó a guardar la vez anterior (sesión cortada o página cerrada)
     document.querySelectorAll('label[for="viewas"], #viewas').forEach(el => el.hidden = m.role !== "Admin total" || !(typeof VIEW_AS === "object" && me in VIEW_AS)); // “ver como”: Fede (a cualquiera) y Alyssa (solo a Gisella, v298)
     ready = true; subscribe(); presence(); enterApp(); setTimeout(saveCache, 3000);

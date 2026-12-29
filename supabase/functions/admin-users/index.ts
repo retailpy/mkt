@@ -12,6 +12,9 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const ROLES = ["Admin total", "Admin", "Diseñador", "CM", "Administración", "Revisor", "Comercial", "TV", "Pasantía"]; // v520: + Pasantía (Banco de Imágenes y Comercial) // Revisor: para la revisión de Meta (solo Mensajes de las cuentas) · Comercial: los compradores (v242) · TV: los televisores de la oficina (v266) · Administración: Administración de Marketing (v401)
+// v531 · Perfiles que se eligen como un rol más: por dentro tienen su rol de siempre (members.role) y el perfil en members.perfil.
+// Admin digital = Admin total sin Administración de Marketing · Admin administración = Administración con todo el área (y precios).
+const PERFILES: Record<string, string> = { "Admin digital": "Admin total", "Admin administración": "Administración" };
 const BAN_FOREVER = "876000h";
 // Usuario de ingreso: letras, números, punto o guion (sin espacios ni "_" / "%", que en ilike son comodines).
 const USER_RE = /^[A-Za-z][A-Za-z0-9.-]{1,29}$/; // v266: desde 2 letras (ej. “tv”, el usuario de los televisores)
@@ -27,9 +30,9 @@ async function member(personId: string) {
   const { data } = await db.from("members").select("*").eq("person_id", personId).maybeSingle();
   return data;
 }
-async function activeAdminTotals() {
+async function activeAdminTotals() { // v531: los Admin total sin perfil (un Admin digital no cuenta)
   const { count } = await db.from("members").select("*", { count: "exact", head: true })
-    .eq("role", "Admin total").eq("active", true);
+    .eq("role", "Admin total").eq("active", true).is("perfil", null);
   return count ?? 0;
 }
 
@@ -105,7 +108,10 @@ Deno.serve(async (req) => {
   const personId = String(body.person_id || "");
   if (!personId) return json({ error: "Falta la persona." }, 400);
   const target = await member(personId);
-  const isLastAdmin = target?.role === "Admin total" && target?.active && (await activeAdminTotals()) <= 1;
+  const isLastAdmin = target?.role === "Admin total" && !target?.perfil && target?.active && (await activeAdminTotals()) <= 1;
+  // v531: un Admin digital maneja al resto del equipo, pero no a los Admin total ni a la jefa de Administración, ni da esos roles.
+  const full = !me.perfil, top = (role: string, perfil: string | null) => role === "Admin total" || !!perfil;
+  if (!full && target && top(target.role, target.perfil) && target.person_id !== me.person_id) return json({ error: "Eso lo cambia solo un Admin total." }, 403);
 
   if (action === "create" || action === "set_password") {
     const password = String(body.password || "");
@@ -121,8 +127,10 @@ Deno.serve(async (req) => {
       if (!username) return json({ error: "Esta persona no tiene email ni usuario de ingreso." }, 400);
       email = noMailEmail(username);
     }
-    const role = String(body.role || target?.role || "");
+    const pick = String(body.role || (target?.perfil && PERFILES[target.perfil] === target.role ? target.perfil : target?.role) || "");
+    const role = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : (target?.role === role ? target?.perfil ?? null : null);
     if (!ROLES.includes(role)) return json({ error: "Rol inválido." }, 400);
+    if (!full && top(role, perfil) && !(target && target.role === role && (target.perfil ?? null) === perfil)) return json({ error: "Ese rol lo da solo un Admin total." }, 403);
     const meta = { person_id: personId, must_change: true };
     let userId = target?.user_id as string | null;
     if (userId) {
@@ -133,7 +141,7 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message.includes("already") ? "Ya existe una cuenta con ese email." : error.message }, 400);
       userId = data.user.id;
     }
-    const { error } = await db.from("members").upsert({ person_id: personId, email, role, active: true, user_id: userId, username: username || null });
+    const { error } = await db.from("members").upsert({ person_id: personId, email, role, perfil, active: true, user_id: userId, username: username || null });
     if (error) return json({ error: error.message }, 400);
     return json({ ok: true });
   }
@@ -159,10 +167,12 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
   if (action === "set_role") {
-    const role = String(body.role || "");
+    const pick = String(body.role || ""), role = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : null; // v531: o un perfil
     if (!ROLES.includes(role)) return json({ error: "Rol inválido." }, 400);
-    if (role !== "Admin total" && isLastAdmin) return json({ error: "Tiene que quedar al menos un Admin total activo." }, 400);
-    await db.from("members").update({ role }).eq("person_id", personId);
+    if ((role !== "Admin total" || perfil) && isLastAdmin) return json({ error: "Tiene que quedar al menos un Admin total activo." }, 400);
+    if (!full && top(role, perfil)) return json({ error: "Ese rol lo da solo un Admin total." }, 403);
+    const { error } = await db.from("members").update({ role, perfil }).eq("person_id", personId);
+    if (error) return json({ error: "No se pudo cambiar el rol." }, 400);
     return json({ ok: true });
   }
   if (action === "remove") {
