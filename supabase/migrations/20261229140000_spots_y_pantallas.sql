@@ -1,4 +1,4 @@
--- v522 · Spots y pantallas (Administración de Marketing): lo que sale ahora en TV, en las pantallas de los locales y en la
+-- v523 · Spots y pantallas (Administración de Marketing): lo que sale ahora en TV, en las pantallas de los locales y en la
 -- vía pública, con el contenido para verlo. Se guarda en s:ADM_SPOTS.
 -- Como los Locales (v490): lo lee todo el equipo (menos Revisor, Comercial, Pasantía y los televisores de la oficina), pero
 -- solo lo crean y lo cambian Admin total (no Alyssa, Admin digital), Admin y Administración.
