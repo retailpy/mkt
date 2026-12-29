@@ -198,6 +198,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v527 · Espacios publicitarios en un solo tono (29/12/2026):** pedido de Fede: «no muchos colores, más unificado». Los seis tipos usan el color de la app (`SP_C` = `#06b6d4`, el de los botones) y se distinguen por el ícono: portada, recuadros por tipo, tarjetas, ficha, «Del mes» y la lámina del Informe. La portada tiene un solo brillo celeste; los números y las etiquetas de las tarjetas van en gris oscuro. Quedan con color solo lo que significa algo: el punto verde de «al aire», el estado (al aire, por salir, faltan las fechas), las marcas y los logos de los medios. El Panel de Trabajo sigue con sus colores por grupo.
 - **v526 · Espacios publicitarios: un inicio más atractivo (29/12/2026):** pedido de Fede: «está bien la carga pero hace falta en el inicio que se vea más atractivo… íconos, partes».
   - **Portada** (`.sphero`): el ícono grande, el título, una línea de qué es, tres números (al aire hoy, empiezan esta semana, sin fechas o del mes) y los botones; a la derecha, hasta 4 imágenes de lo que está al aire (o lo último cargado), que se tocan para abrir su ficha. Sin contenido, los íconos de los seis tipos.
   - **Un recuadro por tipo** (`.spty`, reemplaza las pestañas de los tipos): su ícono y color, cuántos hay y cuántos al aire (TV: salidas por día; pantallas: en cuántos locales). Tocás uno y muestra ese tipo.
