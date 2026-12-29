@@ -198,6 +198,13 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v528 · Espacios publicitarios más ágil (29/12/2026):** pedido de Fede: «al apretar el botón de spot de TV ya debe salir para cargar, así menos procesos; agilizar y dinamizar visualmente».
+  - **Tocás el recuadro de un tipo y se abre la ficha para cargarlo** (`.spty-go[data-spnew=k]`, con un «+» en el ícono). El número de la derecha (`.spty-ver[data-sptab=k]`) muestra los que ya hay de ese tipo. Quien no puede subir (solo mira) sigue viendo la lista al tocarlo.
+  - **El círculo de un tipo en el Panel de Trabajo** también abre directo la ficha (para los que pueden subir).
+  - En la ficha abierta así, **el tipo ya está elegido** (`.sptyc`, con «Cambiar el tipo»); desde el botón general de la portada se eligen los seis (`data-sppick`). En la compu el cursor queda en el nombre (`spFocusName`).
+  - Al guardar, **la tarjeta recién cargada brilla** un momento y se lleva a la vista (`.spcard.just`, `spShowJust`).
+  - Funciones nuevas: `spNewForm(k, pick)` (una sola forma de abrir la ficha nueva).
+  - Prueba: `t2.js` (recuadro → ficha de cartel, foco en el nombre, círculo del Panel → ficha, tarjeta marcada) y la de v523: todo OK.
 - **v527 · Espacios publicitarios en un solo tono (29/12/2026):** pedido de Fede: «no muchos colores, más unificado». Los seis tipos usan el color de la app (`SP_C` = `#06b6d4`, el de los botones) y se distinguen por el ícono: portada, recuadros por tipo, tarjetas, ficha, «Del mes» y la lámina del Informe. La portada tiene un solo brillo celeste; los números y las etiquetas de las tarjetas van en gris oscuro. Quedan con color solo lo que significa algo: el punto verde de «al aire», el estado (al aire, por salir, faltan las fechas), las marcas y los logos de los medios. El Panel de Trabajo sigue con sus colores por grupo.
 - **v526 · Espacios publicitarios: un inicio más atractivo (29/12/2026):** pedido de Fede: «está bien la carga pero hace falta en el inicio que se vea más atractivo… íconos, partes».
   - **Portada** (`.sphero`): el ícono grande, el título, una línea de qué es, tres números (al aire hoy, empiezan esta semana, sin fechas o del mes) y los botones; a la derecha, hasta 4 imágenes de lo que está al aire (o lo último cargado), que se tocan para abrir su ficha. Sin contenido, los íconos de los seis tipos.
