@@ -158,13 +158,13 @@ const RMH = (() => {
   // v454 · Encuestas y Sugerencias (y v517, Publicado y alcance con sus ventas): solo Fede (ni los otros Admin total las bajan ni las guardan; también en la base).
   const FEDE_ONLY = new Set(["s:SUGGESTIONS", "s:SURVEYS", "s:PUB_VENTA", "s:VENTAS_PROD"]), isFede = () => isAT() && me === "fede";
   // v375: el Panel de Seguimiento (s:SEGUIMIENTO) lo bajan y lo guardan solo las personas de s:SEG_ACCESS y Admin total.
-  const segIn = () => !!member && !["Revisor", "Comercial", "TV"].includes(member.role) && (isAT() || (Array.isArray(SEG_ACCESS) ? SEG_ACCESS : []).includes(me));
+  const segIn = () => !!member && !["Revisor", "Comercial", "TV", "Pasantía"].includes(member.role) && (isAT() || (Array.isArray(SEG_ACCESS) ? SEG_ACCESS : []).includes(me));
 
   let me = null, member = null, previewing = false, ready = false;
   const base = new Map(); // clave → { v: versión en el servidor, json: lo último que coincidió con el servidor }
 
   function localKeys(){
-    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole())) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k) || (TEAM_READ.has(k) && !["Revisor", "Comercial", "TV"].includes(member?.role))) && (isPrice() || !PRICE_ONLY.has(k)) && (isAdm() || !PAUTA_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
+    return [...Object.keys(SHARED).map(k => "s:" + k).filter(k => (isAT() || !ADMIN_ONLY.has(k)) && (isFede() || !FEDE_ONLY.has(k)) && (isCMish() || !CM_ONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole())) && (isATCM() || !ATCM_ONLY.has(k)) && (isAdm() || !ADM_ONLY.has(k)) && (isAdmMkt() || !ADMMKT_ONLY.has(k) || (TEAM_READ.has(k) && !["Revisor", "Comercial", "TV", "Pasantía"].includes(member?.role))) && (isPrice() || !PRICE_ONLY.has(k)) && (isAdm() || !PAUTA_ONLY.has(k)) && (k !== "s:SEGUIMIENTO" || segIn())), "notes:" + me, "prompts:" + me, "comchk:" + me,
       ...THREADS.filter(t => t.a === me || t.b === me).map(t => "thread:" + t.id),
       ...CHAT_GROUPS.filter(g => chatMember(g, { id:me, role:member?.role })).map(g => "chat:" + g.id)]; // siempre con quien inició sesión
   }
@@ -252,7 +252,10 @@ const RMH = (() => {
   const COMERCIAL_SAVE = new Set(["s:PEDIDOS_COM", "s:PRESENCE", "s:PEOPLE"]);
   // TV (v266, los televisores de la oficina) solo guarda su presencia y su perfil: la base tampoco le deja otra cosa.
   const TV_SAVE = new Set(["s:PRESENCE", "s:PEOPLE"]);
-  const noSave = k => READONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole()) || (ADMIN_WRITE.has(k) && !isAT()) || (FEDE_ONLY.has(k) && !isFede()) || (PRICE_ONLY.has(k) && !isPrice()) || (ADMMKT_ONLY.has(k) && !isAdmMkt()) || (PAUTA_ONLY.has(k) && !isAdm()) || (member?.role === "Revisor" && !REVISOR_SAVE.has(k)) || (member?.role === "Comercial" && !COMERCIAL_SAVE.has(k)) || (member?.role === "TV" && !TV_SAVE.has(k));
+  // Pasantía (v520, usuario compartido para cargar las fotos que faltan) solo guarda lo del Banco de Imágenes (datos de cada foto,
+  // fotos guardadas en la app y fotos conectadas a un producto de Comercial) y su presencia: la base tampoco le deja otra cosa.
+  const PASANTIA_SAVE = new Set(["s:BANCO_DATOS", "s:BANCO_FOTOS", "s:BANCO_CONEX", "s:PRESENCE"]);
+  const noSave = k => READONLY.has(k) || (IFL_KEYS.has(k) && isAdmRole()) || (ADMIN_WRITE.has(k) && !isAT()) || (FEDE_ONLY.has(k) && !isFede()) || (PRICE_ONLY.has(k) && !isPrice()) || (ADMMKT_ONLY.has(k) && !isAdmMkt()) || (PAUTA_ONLY.has(k) && !isAdm()) || (member?.role === "Revisor" && !REVISOR_SAVE.has(k)) || (member?.role === "Comercial" && !COMERCIAL_SAVE.has(k)) || (member?.role === "TV" && !TV_SAVE.has(k)) || (member?.role === "Pasantía" && !PASANTIA_SAVE.has(k));
   function dirtyKeys(){ return localKeys().filter(k => { if (noSave(k) || getLocal(k) === undefined) return false; const b = base.get(k); return !b || b.v === 0 || C(enc(getLocal(k))) !== b.json; }); }
   async function saveKey(key){
     if (noSave(key)) return;
