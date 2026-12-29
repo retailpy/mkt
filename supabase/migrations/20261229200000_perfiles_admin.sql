@@ -1,4 +1,4 @@
--- v528 · Perfiles «Admin digital» y «Admin administración» en Usuarios (pedido de Fede: «en usuarios tiene que salir un usuario
+-- v531 · Perfiles «Admin digital» y «Admin administración» en Usuarios (pedido de Fede: «en usuarios tiene que salir un usuario
 -- que se llama Admin digital que será Alyssa… si se desea que otra persona tenga ese usuario pueda ser también» y «Marlene sería
 -- Admin administración, que tiene más datos completos que los de Administración nomás»).
 --

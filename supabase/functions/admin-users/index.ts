@@ -12,7 +12,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const ROLES = ["Admin total", "Admin", "Diseñador", "CM", "Administración", "Revisor", "Comercial", "TV", "Pasantía"]; // v520: + Pasantía (Banco de Imágenes y Comercial) // Revisor: para la revisión de Meta (solo Mensajes de las cuentas) · Comercial: los compradores (v242) · TV: los televisores de la oficina (v266) · Administración: Administración de Marketing (v401)
-// v528 · Perfiles que se eligen como un rol más: por dentro tienen su rol de siempre (members.role) y el perfil en members.perfil.
+// v531 · Perfiles que se eligen como un rol más: por dentro tienen su rol de siempre (members.role) y el perfil en members.perfil.
 // Admin digital = Admin total sin Administración de Marketing · Admin administración = Administración con todo el área (y precios).
 const PERFILES: Record<string, string> = { "Admin digital": "Admin total", "Admin administración": "Administración" };
 const BAN_FOREVER = "876000h";
@@ -30,7 +30,7 @@ async function member(personId: string) {
   const { data } = await db.from("members").select("*").eq("person_id", personId).maybeSingle();
   return data;
 }
-async function activeAdminTotals() { // v528: los Admin total sin perfil (un Admin digital no cuenta)
+async function activeAdminTotals() { // v531: los Admin total sin perfil (un Admin digital no cuenta)
   const { count } = await db.from("members").select("*", { count: "exact", head: true })
     .eq("role", "Admin total").eq("active", true).is("perfil", null);
   return count ?? 0;
@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
   if (!personId) return json({ error: "Falta la persona." }, 400);
   const target = await member(personId);
   const isLastAdmin = target?.role === "Admin total" && !target?.perfil && target?.active && (await activeAdminTotals()) <= 1;
-  // v528: un Admin digital maneja al resto del equipo, pero no a los Admin total ni a la jefa de Administración, ni da esos roles.
+  // v531: un Admin digital maneja al resto del equipo, pero no a los Admin total ni a la jefa de Administración, ni da esos roles.
   const full = !me.perfil, top = (role: string, perfil: string | null) => role === "Admin total" || !!perfil;
   if (!full && target && top(target.role, target.perfil) && target.person_id !== me.person_id) return json({ error: "Eso lo cambia solo un Admin total." }, 403);
 
@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
   if (action === "set_role") {
-    const pick = String(body.role || ""), role = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : null; // v528: o un perfil
+    const pick = String(body.role || ""), role = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : null; // v531: o un perfil
     if (!ROLES.includes(role)) return json({ error: "Rol inválido." }, 400);
     if ((role !== "Admin total" || perfil) && isLastAdmin) return json({ error: "Tiene que quedar al menos un Admin total activo." }, 400);
     if (!full && top(role, perfil)) return json({ error: "Ese rol lo da solo un Admin total." }, 403);

@@ -1,5 +1,5 @@
 // Retail MKT Hub · service worker: la app abre aunque no haya internet (muestra lo último que se cargó).
-const CACHE = "mkthub-v530";
+const CACHE = "mkthub-v531";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./logo.png", "./logo-wide.png", "./marcas2.png", "./marcas2-claro.png", "./config.js", "./sync.js", "./vendor/supabase.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -23,7 +23,7 @@ self.addEventListener("fetch", e => {
 });
 
 // Notificaciones push del Chat Retail MKT y de trabajos nuevos o correcciones (llegan aunque la app esté cerrada).
-// v528 · En iPhone, iPad y Mac (Safari), y en Firefox, cada aviso que llega se muestra siempre, aunque la app esté abierta:
+// v531 · En iPhone, iPad y Mac (Safari), y en Firefox, cada aviso que llega se muestra siempre, aunque la app esté abierta:
 // si uno no se muestra, Apple da por hecho que la app manda avisos “mudos” y le corta los avisos (a Alyssa le dejaban de
 // llegar los de CM y Diseño gráfico). En Chrome (Android y compu) se sigue callando solo con la app a la vista: avisa la app.
 const PUSH_ALWAYS = !/Chrome\/|Chromium\//.test((self.navigator && self.navigator.userAgent) || "");
