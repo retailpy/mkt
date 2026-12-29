@@ -7055,7 +7055,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v528";
+const APP_VER = "v529";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -8237,12 +8237,78 @@ let IMP_POSTS = false;
 // v465 · En las TV, el tiempo de cada pantalla (y su barrita) corre recién cuando cargaron todas sus imágenes, así se ve toda la
 // info. Si alguna tarda mucho o falla, a los 25 s arranca igual (para que el televisor no se quede trabado en una pantalla).
 const TV_IMG_MAX = 25000;
+// v529: a los TV_IMG_PX, la foto de Instagram que todavía no llegó se pide por la app (igSwap) y se la sigue esperando.
 function tvWhenImgs(root, cb){ const imgs = [...(root?.querySelectorAll("img") || [])].filter(i => !i.complete && i.getClientRects().length);
   if (!imgs.length){ cb(); return null; } // nada que esperar: corre enseguida (y no queda marcado como “esperando”)
-  let n = imgs.length, done = false, t = null; const fin = () => { if (done) return; done = true; clearTimeout(t); cb(); };
+  let n = imgs.length, done = false, t = null, t2 = null; const fin = () => { if (done) return; done = true; clearTimeout(t); clearTimeout(t2); cb(); };
   t = setTimeout(fin, TV_IMG_MAX);
-  imgs.forEach(i => { const f = () => { if (--n <= 0) fin(); }; i.addEventListener("load", f, { once:true }); i.addEventListener("error", f, { once:true }); });
-  return () => { done = true; clearTimeout(t); }; }
+  t2 = setTimeout(() => imgs.forEach(i => { if (!i.complete && !i.dataset.igpx && IG_CDN.test(i.src)) igSwap(i, i.src); }), TV_IMG_PX);
+  imgs.forEach(i => { let hit = false; const f = () => { if (hit) return; hit = true; if (--n <= 0) fin(); }; i.addEventListener("load", f, { once:true }); i.addEventListener("error", f, { once:true }); });
+  return () => { done = true; clearTimeout(t); clearTimeout(t2); }; }
+// v529 · Fotos de Instagram en las TV. Pedido del usuario: en los televisores salía todo menos las fotos de las publicaciones (el
+// cuadro vacío o «IG»). Los datos estaban bien: las fotos vienen directo del servidor de Instagram (cdninstagram.com) y en el
+// televisor no llegaban (la red no las deja pasar, fallan o tardan demasiado). Ahora:
+//   1) La foto de Instagram que falla se vuelve a pedir sola por la app (/api/preview?img=, igPx), que la trae desde Vercel; recién
+//      si así tampoco llega queda el cuadrito «IG». Vale en toda la app (igCatch), no solo en las TV.
+//   2) En las TV, la que tarda más de TV_IMG_PX también se pide por la app (tvWhenImgs).
+//   3) Si en ese aparato las fotos de Instagram solo llegan por la app, las siguientes ya se piden así de entrada (igViaApp, se
+//      recuerda 12 horas en ese aparato; después se vuelve a probar directo).
+//   4) Las fotos de la pantalla que viene se bajan mientras se ve esta (tvPre) y la TV no pasa a la siguiente hasta que estén
+//      (tvWait; a lo sumo TV_NEXT_MAX más, para no quedar trabada). Las TV muestran todas las fotos de una vez (sin «lazy»).
+const IG_CDN = /^https:\/\/[a-z0-9.-]+\.(?:cdninstagram\.com|fbcdn\.net)\//i;
+const TV_IMG_PX = 8000, TV_NEXT_MAX = 20000;
+const igPx = u => "/api/preview?img=" + encodeURIComponent(u);
+const igNet = { ok:0, bad:0, px:new Set() }; // en esta sesión: llegaron directo · llegaron solo por la app · cuáles llegaron por la app
+let igViaApp = (() => { try { return +localStorage.getItem("rmh-igapp") > Date.now(); } catch (e) { return false; } })();
+function igNote(direct, u){
+  if (direct){ igNet.ok++; return; }
+  if (u) igNet.px.add(u); igNet.bad++;
+  if (!igViaApp && igNet.bad >= 3 && igNet.bad > igNet.ok){ igViaApp = true; try { localStorage.setItem("rmh-igapp", String(Date.now() + 12 * 3600e3)); } catch (e) {}
+    console.info("[fotos] Instagram no carga directo en este aparato: las fotos van por la app (12 h)."); }
+}
+function igSwap(el, u){ el.dataset.igpx = u; el.src = igPx(u); }
+// La falla de una foto de Instagram no llega al onerror de la imagen (el que pone «IG»): antes se la pide por la app.
+// (Si el aviso de falla es de la carga directa que ya se cambió, se ignora: la imagen sigue esperando la de la app.)
+addEventListener("error", e => { const el = e.target; if (!(el instanceof HTMLImageElement)) return;
+  if (el.dataset.igpx){ if (!el.complete) e.stopImmediatePropagation(); return; }
+  if (!IG_CDN.test(el.src)) return;
+  e.stopImmediatePropagation(); igSwap(el, el.src); }, true);
+document.addEventListener("load", e => { const el = e.target; if (!(el instanceof HTMLImageElement)) return; // (el «load» de una imagen no llega a window)
+  if (el.dataset.igpx){ if (/\/api\/preview\?img=/.test(el.src) && !igNet.px.has(el.dataset.igpx)) igNote(false, el.dataset.igpx); }
+  else if (IG_CDN.test(el.src)) igNote(true); }, true);
+// El HTML de una pantalla de TV: sin «lazy» (se ven todas a la vez) y, las fotos de Instagram que solo llegan por la app, ya por la app.
+const unEsc = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp:"&", lt:"<", gt:">", quot:'"', "#39":"'" }[k]));
+function tvHtml(html){
+  html = String(html).replace(/(<img\b[^>]*?)\sloading="lazy"/g, "$1");
+  if (!igViaApp && !igNet.px.size) return html;
+  return html.replace(/(<img\b[^>]*?\ssrc=")([^"]*)"/g, (m, a, v) => { const u = unEsc(v); return IG_CDN.test(u) && (igViaApp || igNet.px.has(u)) ? `${a}${esc(igPx(u))}"` : m; });
+}
+// Baja sin mostrar las fotos de una pantalla que todavía no se ve. Da una promesa que se cumple cuando llegaron todas (o fallaron).
+// Las fotos adelantadas quedan guardadas hasta que se adelanta la pantalla siguiente (así el navegador no las suelta antes de mostrarlas).
+let tvPreKeep = [];
+function tvPre(html){
+  let urls = [];
+  try { const t = document.createElement("template"); t.innerHTML = html; urls = [...new Set([...t.content.querySelectorAll("img[src]")].map(i => i.getAttribute("src")))].filter(u => /^https:\/\//.test(u)); } catch (e) {}
+  const keep = []; tvPreKeep = keep;
+  return Promise.all(urls.map(u => igLoad(u, keep)));
+}
+function igLoad(u, keep){ return new Promise(res => {
+  const ig = IG_CDN.test(u); let app = ig && (igViaApp || igNet.px.has(u)), failed = false, t = null;
+  const im = new Image(); keep?.push(im);
+  const end = () => { clearTimeout(t); im.onload = im.onerror = null; res(); };
+  const toApp = () => { if (!ig || app) return end(); app = failed = true; clearTimeout(t); im.src = igPx(u); t = setTimeout(end, TV_NEXT_MAX); };
+  im.onload = () => { if (ig){ if (!app) igNote(true); else if (failed) igNote(false, u); } end(); };
+  im.onerror = toApp;
+  try { im.referrerPolicy = "no-referrer"; } catch (e) {}
+  im.src = app ? igPx(u) : u; t = setTimeout(ig && !app ? toApp : end, ig && !app ? TV_IMG_PX : TV_NEXT_MAX);
+}); }
+// Al terminar el tiempo de una pantalla: pasa (go) cuando las fotos de la siguiente ya bajaron, o a lo sumo en TV_NEXT_MAX.
+// Siempre después (nunca en el momento), así quien la llama guarda primero cómo cancelarla.
+function tvWait(p, go){ let done = false; const fin = () => { if (done) return; done = true; clearTimeout(t); go(); }, t = setTimeout(fin, TV_NEXT_MAX);
+  (p || Promise.resolve()).then(fin, fin); return () => { done = true; clearTimeout(t); }; }
+// La pantalla que viene en la misma vista (en «todo junto», al terminar una vista se pasa a otra: esa no se adelanta).
+const tvNextK = (i, len) => tvAllOn() && tvAllSeq().length > 1 && i + 1 >= len ? -1 : (i + 1) % len;
+const tvPreSafe = f => { try { return tvPre(f()); } catch (e) { return null; } };
 function tvBarSet(bar, secs, run){ if (!bar) return; bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = `tvt ${secs}s linear both`; bar.style.animationPlayState = run ? "running" : "paused"; }
 // v457 · TV Impacto (y “Todo junto”): solo las páginas “Resumen” e “Impacto” del Resumen ejecutivo, de la semana pasada y de esta
 // semana (las otras páginas no salen en la TV). Se arman con el mismo código del Resumen ejecutivo (pResumen({ t, pg })).
@@ -8542,11 +8608,13 @@ function pTVImpacto(){
     <div class="tvtimer"><i id="impBar"></i></div>
     <div class="tvstage" id="impStage"></div></div>`;
 }
+// v529: el HTML de la pantalla i de la TV 3 (aparte, para poder adelantar sus fotos antes de mostrarla)
+const impHtml = (sl, i) => { const x = sl[i]; return x.cover ? `<div class="tvslide">${tvCoverSlide("")}</div>` : x.full ? `<div class="tvslide">${tvInfoSlide("aviso", "", x.av)}</div>` : `<p class="tvtitle">${x.label} · ${i + 1} de ${sl.length}</p><div class="tvslide">${x.loc ? locSlide(x.loc, x.fmt) : x.of ? ofTvSlide() : x.tend ? tendTvSlide(x.tend) : x.re ? reTvSlide(x) : x.top ? topTvSlide(x) : x.info ? tvInfoSlide(x.info, "") : impSlide(x)}</div>`; };
 function impShow(n){
   const st = document.getElementById("impStage"); if (!st) return;
   const sl = impSlides(); imp.i = (n + sl.length) % sl.length;
   const wrap = document.querySelector("#content > div"); if (wrap) wrap.classList.remove("noanim");
-  st.innerHTML = sl[imp.i].cover ? `<div class="tvslide">${tvCoverSlide("")}</div>` : sl[imp.i].full ? `<div class="tvslide">${tvInfoSlide("aviso", "", sl[imp.i].av)}</div>` : `<p class="tvtitle">${sl[imp.i].label} · ${imp.i + 1} de ${sl.length}</p><div class="tvslide">${sl[imp.i].loc ? locSlide(sl[imp.i].loc, sl[imp.i].fmt) : sl[imp.i].of ? ofTvSlide() : sl[imp.i].tend ? tendTvSlide(sl[imp.i].tend) : sl[imp.i].re ? reTvSlide(sl[imp.i]) : sl[imp.i].top ? topTvSlide(sl[imp.i]) : sl[imp.i].info ? tvInfoSlide(sl[imp.i].info, "") : impSlide(sl[imp.i])}</div>`;
+  st.innerHTML = tvHtml(impHtml(sl, imp.i)); // v529
   st.closest(".tvredes")?.classList.toggle("cvon", !!(sl[imp.i].cover || sl[imp.i].full || sl[imp.i].of)); // v494: la Oficina de Agentes, también en la pantalla entera
   document.querySelectorAll("[data-impgo]").forEach((d, k) => d.classList.toggle("on", k === imp.i));
   impFit(); tviFit(); reTvFit(); setTimeout(reTvFit, 400); if (sl[imp.i].loc) locFit(); if (sl[imp.i].top) topTvFit(); if (sl[imp.i].of) setTimeout(ofSimStart, 0); // v457: las imágenes del resumen pueden tardar
@@ -8555,9 +8623,11 @@ function impShow(n){
 const impSecs = () => (s => s?.secs || (s?.re ? RE_TV_SECS : s?.loc ? LOC_TV_SECS : IMP_SECS))(impSlides()[imp.i]); // v492: los locales, 20 s · v493: cada pantalla puede traer su tiempo (secs)
 function impLoop(){ clearTimeout(imp.t); imp.t = null; imp.w?.(); // v457: cada pantalla con su tiempo · v465: desde que cargaron las imágenes
   imp.w = tvWhenImgs(document.getElementById("impStage"), () => { imp.w = null; tvBarSet(document.getElementById("impBar"), impSecs(), !imp.paused);
+    const sl = impSlides(), k = imp.paused || sl.length < 2 ? -1 : tvNextK(imp.i, sl.length), pre = k < 0 || sl[k].of || sl[k].loc ? null : tvPreSafe(() => impHtml(sl, k)); // v529
     imp.t = setTimeout(() => { imp.t = null;
-      if (!imp.paused && page === "tvimpacto" && impSlides().length > 1 && !tvAllEdge(1, imp.i, impSlides().length)) impShow(imp.i + 1);
-      if (page === "tvimpacto" && !imp.t && !imp.w) impLoop(); }, impSecs() * 1000); }); } // v298: con una sola pantalla (la portada) no se vuelve a armar cada 10 s
+      imp.w = tvWait(pre, () => { imp.w = null; // v529: se pasa cuando las fotos de la que viene ya están
+        if (!imp.paused && page === "tvimpacto" && impSlides().length > 1 && !tvAllEdge(1, imp.i, impSlides().length)) impShow(imp.i + 1);
+        if (page === "tvimpacto" && !imp.t && !imp.w) impLoop(); }); }, impSecs() * 1000); }); } // v298: con una sola pantalla (la portada) no se vuelve a armar cada 10 s
 const reTvCache = {};
 function reTvSlide(sl){ const k = sl.t + "|" + sl.pg + "|" + (sl.part || 0), c = reTvCache[k];
   if (c && Date.now() - c.at < 5 * 60e3) return c.html;
@@ -8722,7 +8792,7 @@ function tvShow(n){
   const slides = tvSlides(), st = document.getElementById("tvStage"); if (!st) return;
   tv.i = (n + slides.length) % slides.length;
   const wrap = document.querySelector("#content > div"); if (wrap) wrap.classList.remove("noanim");
-  st.innerHTML = `<div class="tvtimer"><i style="animation-duration:${tvSecs()}s;animation-play-state:paused"></i></div><p class="tvtitle">${slides[tv.i].title} · ${tv.i + 1} de ${slides.length}</p><div class="tvslide ${slides[tv.i].cls || ""}">${slides[tv.i].html()}</div>`;
+  st.innerHTML = tvHtml(`<div class="tvtimer"><i style="animation-duration:${tvSecs()}s;animation-play-state:paused"></i></div><p class="tvtitle">${slides[tv.i].title} · ${tv.i + 1} de ${slides.length}</p><div class="tvslide ${slides[tv.i].cls || ""}">${slides[tv.i].html()}</div>`); // v529
   document.querySelectorAll(".tvdot").forEach((d, k) => d.classList.toggle("on", k === tv.i));
   st.closest(".tvredes")?.classList.toggle("cvon", !!(slides[tv.i].cover || slides[tv.i].full));
   tvPostsFit(); tvLastFit(); tvStFit(); tviFit(); storiesAuto(); // v367: el televisor pide las historias solo
@@ -8731,9 +8801,11 @@ function tvShow(n){
 const tvSecs = () => tvSlides()[tv.i]?.re ? RE_TV_SECS : TV_SECS; // v462: las del resumen, más tiempo
 function tvStart(){ clearTimeout(tv.timer); tv.timer = null; tv.w?.(); // v465: el tiempo corre desde que cargaron las imágenes
   tv.w = tvWhenImgs(document.getElementById("tvStage"), () => { tv.w = null; tvBarSet(document.querySelector("#tvStage .tvtimer i"), tvSecs(), !tv.paused);
+    const sl = tvSlides(), k = tv.paused ? -1 : tvNextK(tv.i, sl.length), pre = k < 0 ? null : tvPreSafe(() => sl[k].html()); // v529: se adelantan las fotos de la que viene
     tv.timer = setTimeout(() => { tv.timer = null;
-      if (!tv.paused && page === "tvredes" && !tvAllEdge(1, tv.i, tvSlides().length)) tvShow(tv.i + 1);
-      if (page === "tvredes" && !tv.timer && !tv.w) tvStart(); }, tvSecs() * 1000); }); }
+      tv.w = tvWait(pre, () => { tv.w = null; // v529: y se pasa cuando ya están
+        if (!tv.paused && page === "tvredes" && !tvAllEdge(1, tv.i, tvSlides().length)) tvShow(tv.i + 1);
+        if (page === "tvredes" && !tv.timer && !tv.w) tvStart(); }); }, tvSecs() * 1000); }); }
 function tvStop(){ clearTimeout(tv.timer); tv.timer = null; tv.w?.(); tv.w = null; }
 function pTVRedes(){
   const n = tvSlides().length;
@@ -14011,7 +14083,7 @@ function tvTeamShow(n){
   const st = document.getElementById("ttStage"); if (!st) return;
   const sls = tvTeamSlides(); tvTeam.i = (n + sls.length) % sls.length;
   const wrap = document.querySelector("#content > div"); if (wrap) wrap.classList.remove("noanim"); // cada pantalla nueva se anima
-  st.innerHTML = tvTeamSlide(sls[tvTeam.i]);
+  st.innerHTML = tvHtml(tvTeamSlide(sls[tvTeam.i])); // v529
   document.querySelector(".tvpage")?.classList.toggle("twon", !!(sls[tvTeam.i].week || sls[tvTeam.i].months || sls[tvTeam.i].info === "camp")); // v272: en las semanas (y el calendario), títulos de arriba chicos
   document.querySelector(".tvpage")?.classList.toggle("cvon", !!(sls[tvTeam.i].cover || sls[tvTeam.i].full)); // v287: el aviso también, en la pantalla entera // v278: la portada trae su propia hora, clima y logos
   tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, false); // v465: la barrita espera a que carguen las imágenes (tvTeamLoop)
@@ -14023,7 +14095,7 @@ function tvTeamLoop(){ clearTimeout(tvTeam.slideT); tvTeam.slideT = null; tvTeam
   tvTeam.w = tvWhenImgs(document.getElementById("ttStage"), () => { tvTeam.w = null; tvBarSet(document.getElementById("ttBar"), TV_TEAM_SECS, !tvTeam.paused);
     tvTeam.slideT = setTimeout(() => { tvTeam.slideT = null;
       if (!tvTeam.paused && page === "tv" && !tvAllEdge(1, tvTeam.i, tvTeamSlides().length)) tvTeamShow(tvTeam.i + 1);
-      if (page === "tv" && !tvTeam.slideT && !tvTeam.w) tvTeamLoop(); }, TV_TEAM_SECS * 1000); }); }
+      if (page === "tv" && !tvTeam.slideT && !tvTeam.w) tvTeamLoop(); }, TV_TEAM_SECS * 1000); }); } // v529: la TV Team casi no tiene fotos: no se adelantan (sus pantallas cuestan armarlas)
 // Vista TV Team: nada se pisa. 1) Columnas según el ancho real (tarjetas de 210 px como mínimo, filas parejas; el texto se adapta al ancho de cada tarjeta).
 // 2) Muestra 3, 2 o 1 tarea por persona: la mayor cantidad que entra en la pantalla; si no entra ni con 1, la página baja con scroll.
 function tvFit(){
