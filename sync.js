@@ -98,6 +98,7 @@ const RMH = (() => {
     ADM_PROV_PRE:[() => ADM_PROV_PRE, v => { ADM_PROV_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v474: los precios de los proveedores (asientos de SAP con monto): solo Marlene, Admin y Admin total
     ADM_LOC:[() => ADM_LOC, v => { ADM_LOC = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v477: lo que se completa de cada local (ciudad, encargado, teléfono…): solo Admin total, Admin y Administración
     ADM_MEDIOS:[() => ADM_MEDIOS, v => { ADM_MEDIOS = Array.isArray(v) ? v : []; }], // v486: Publicidad en medios (TV, radio, prensa, vía pública, influencers): como todo lo del área
+    ADM_SPOTS:[() => ADM_SPOTS, v => { ADM_SPOTS = Array.isArray(v) ? v : []; }], // v523: Spots y pantallas (lo que sale ahora en TV, en las pantallas de los locales y en la vía pública): lo lee todo el equipo, lo guardan Admin total, Admin y Administración
     ADM_MED_PRE:[() => ADM_MED_PRE, v => { ADM_MED_PRE = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v486: el costo de cada aviso: solo Marlene, Admin y Admin total
     ADM_FACT:[() => ADM_FACT, v => { ADM_FACT = Array.isArray(v) ? v : []; }], // v460: Facturas del mes de Administración de Marketing (lo mismo: solo Admin total, Admin y Administración)
     BANCO_DATOS:[() => BANCO_DATOS, v => { BANCO_DATOS = v && typeof v === "object" && !Array.isArray(v) ? v : {}; }], // v511: Banco de Imágenes: nombre, marca, medida y observaciones de cada foto (por código); lo ve y lo carga todo el equipo
@@ -139,9 +140,9 @@ const RMH = (() => {
   const ADM_ONLY = new Set(["s:AGENTS", "s:AGENT_CHAT", "s:CRONOGRAMA", "s:RESUMEN_EJEC"]); // v400: + el Resumen ejecutivo // solo Admin total y Admin (también en la base) · v394: s:APP_VIDEO lo lee todo el equipo
   const isAdm = () => ["Admin total", "Admin"].includes(member?.role);
   // v401: Administración de Marketing: solo la bajan y la guardan Admin total, Admin y el rol Administración (también en la base).
-  const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC", "s:ADM_MEDIOS"]); // v486: + la publicidad en medios · v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
+  const ADMMKT_ONLY = new Set(["s:ADM_JOBS", "s:ADM_EVENTS", "s:ADM_FOTOS", "s:ADM_FACT", "s:ADM_PROV", "s:ADM_LOC", "s:ADM_MEDIOS", "s:ADM_SPOTS"]); // v523: + Spots y pantallas · v486: + la publicidad en medios · v477: + los locales // v472: + los proveedores // v460: + las facturas // v405: + las fotos de los locales
   // v490: los Locales los baja todo el equipo (solo para leer; los guardan solo Admin total, Admin y Administración, también en la base).
-  const TEAM_READ = new Set(["s:ADM_LOC"]);
+  const TEAM_READ = new Set(["s:ADM_LOC", "s:ADM_SPOTS"]); // v523: + Spots y pantallas (lo mismo: lo ve todo el equipo)
   // v475: Alyssa es «Admin digital»: Admin total en todo lo demás, pero no baja ni guarda nada de Administración de Marketing.
   const ADM_DIGITAL = new Set(["alyssa"]), isDigital = () => member?.role === "Admin total" && ADM_DIGITAL.has(me);
   const isAdmMkt = () => ["Admin total", "Admin", "Administración"].includes(member?.role) && !isDigital();
