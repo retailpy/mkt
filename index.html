@@ -4401,7 +4401,7 @@ button.cfoto{border:0;padding:0;font:inherit;cursor:pointer}button.cfoto.falta{b
 button.cfoto.falta:hover,button.cfoto.falta:focus-visible{border-color:var(--cyan);color:var(--cyan);background:rgba(34,211,238,.08)}button.cfoto:not(.falta):hover{outline:2px solid var(--cyan);outline-offset:1px}
 .cfbox{position:relative;width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-sizing:border-box}
 .cfh{margin:0 40px 2px 0;font-size:18px;display:flex;gap:8px;align-items:center}.cfh svg{width:20px;height:20px;flex:none;color:var(--cyan)}.cfcod{margin:0 0 14px}
-.cfopts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cfopt{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--inner);color:var(--ink);font:inherit;cursor:pointer}
+.cfopts{display:grid;grid-template-columns:1fr 1fr;gap:12px}a.cfopt{color:inherit;text-decoration:none}.cfopts>.cfopt:nth-child(3){grid-column:1/-1} /* v522: «Abrir en Drive», abajo a lo ancho */.cfopt{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--inner);color:var(--ink);font:inherit;cursor:pointer}
 .cfopt:hover,.cfopt:focus-visible{border-color:var(--cyan)}.cfopt svg{width:26px;height:26px;color:var(--cyan)}.cfopt b{font-size:15px}.cfopt small{color:var(--muted);font-size:12.5px;line-height:1.4}.cfopt small b{font-size:inherit;color:var(--ink)}
 .cfshow{display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start}.cfoto.cfbig{width:220px;height:220px;border-radius:14px}.cfoto.cfbig img{padding:8%}
 .cfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px}
@@ -6236,7 +6236,7 @@ const ROLE_DEFAULTS = {
   "Revisor": ["inbox"],
   "Comercial": ["dashboard","pedcom"], // v423
   "TV": ["tvpant"],
-  "Pasantía": ["banco","comercial","pedcom"], // v521: fijo (PASANTIA_SEE): no se cambia por persona
+  "Pasantía": ["banco","comercial"], // v522: sin Pedido Comercial · v521: fijo (PASANTIA_SEE): no se cambia por persona
   "Administración": ["dashboard","inicio","planmes","mensajes","comercial","notas","redes","reportes","staff"], // v498: + Team MKT, para que completen sus datos (pedido de Fede) // v464: + el Informe mensual, solo la parte de Redes sociales // v421: lo general, su área (siempre), la Solicitud de pedidos (siempre) e Informe Redes; sin Informe mensual, Pauta Meta Ads, Recursos ni Equipo
 };
 const PEOPLE = [
@@ -6294,11 +6294,11 @@ const COMERCIAL_SEE = ["dashboard","pedcom","videohub","bienvenida","perfil","co
 const isTV = () => viewer?.role === "TV";
 const TV_SEE = ["tvpant","tv","tvredes","tvimpacto"];
 // Pasantía (v521): un usuario compartido (pueden entrar dos personas a la vez) para que todos los productos de Comercial tengan
-// foto. Solo ve el Banco de Imágenes (ve, sube fotos y completa los datos) y el área Comercial (las ofertas de los Excel y los
-// Pedidos de Comercial, solo para ver; desde «Falta foto» sube o conecta la foto). Sin nombre ni perfil, sin chat, sin avisos,
+// foto. Solo ve el Banco de Imágenes (ve, sube fotos y completa los datos) y las ofertas de Comercial (los Excel, solo para ver;
+// desde «Falta foto» sube o conecta la foto). v522: sin Pedido Comercial. Sin nombre ni perfil, sin chat, sin avisos,
 // sin Inicio ni Team MKT, sin Configuración (no cambia la contraseña compartida). La base tampoco le deja leer ni guardar otra cosa.
 const isPasantia = () => viewer?.role === "Pasantía";
-const PASANTIA_SEE = ["banco","comercial","pedcom"];
+const PASANTIA_SEE = ["banco","comercial"]; // v522: sin Pedido Comercial (pedido: «pedido de comercial no ingresan los de pasantía»)
 const sinChat = pp => !!pp && (!!pp.noChat || pp.role === "Revisor" || pp.role === "Comercial" || pp.role === "TV" || pp.role === "Pasantía");
 const ROLE_INFO = {
   "Admin total":"Configura y controla todo: usuarios, permisos, marcas y cierres de mes.",
@@ -6310,7 +6310,7 @@ const ROLE_INFO = {
   "Comercial":"Compradores: Dashboard limitado (seguidores, publicaciones con su fecha y demográfico de Superseis, Stock y Delimarket), las ofertas de Comercial y la hoja para pedir activaciones (con su calendario). No ve el chat, el equipo ni el proceso de Diseño o CM: solo sus pedidos y cuándo se publicaron.",
   "Administración":"Administración de Marketing (Marlene y su equipo): lo general (Dashboard, Inicio, Planificación, Chat, Comercial, Bloc de notas), su área (Panel de Trabajo: Tablero de trabajos, Eventos, Implementación en locales, Facturas e Informe del mes), la Solicitud de pedidos, Informe Redes y Team MKT (para completar sus datos). No ve Diseño gráfico, CM, Informe mensual, Pauta Meta Ads, Recursos ni el resto de Equipo (Admin total le puede habilitar secciones).",
   "TV":"Para los televisores de la oficina: con el usuario tv1, tv2, tv3 o tv4 entra directo a esa TV; con “tv” elige con los botones TV 1, TV 2, TV 3 y TV 4. Cada TV muestra la pantalla que Admin total eligió en Vista TV → Pantallas TV. No ve el menú, el chat ni nada más.",
-  "Pasantía":"Usuario compartido de pasantía (pueden entrar dos personas a la vez): solo el Banco de Imágenes (ver, subir fotos y completar los datos) y el área Comercial (las ofertas y los Pedidos de Comercial, solo para ver; desde «Falta foto» sube o conecta la foto). Sin chat, sin avisos, sin perfil ni Configuración.",
+  "Pasantía":"Usuario compartido de pasantía (pueden entrar dos personas a la vez): solo el Banco de Imágenes (ver, subir fotos y completar los datos) y las ofertas de Comercial (los Excel, solo para ver; desde «Falta foto» sube o conecta la foto). Sin Pedido Comercial, chat, avisos, perfil ni Configuración.",
 };
 let resetRequests = [];
 let userUI = { newOpen:false, confirm:null, lastPass:null };
@@ -6926,7 +6926,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v521";
+const APP_VER = "v522";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -27478,7 +27478,7 @@ const tbIcon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 function renderTabbar(){
   const tb = document.getElementById("tabbar"); if (!tb) return;
   const work = isRevisor() ? ["inbox","Mensajes","messages-square"] : isDesigner() ? ["paneldg","Trabajo","layout-grid"] : viewer.role === "CM" ? ["panelcm","Trabajo","layout-grid"] : isAdmRole() ? ["admpanel","Trabajo","layout-grid"] : ["dashboard","Dashboard","layout-dashboard"];
-  const tabs = (isPasantia() ? [["banco","Banco","images"],["comercial","Comercial","tags"],["pedcom","Pedidos","shopping-bag"]] : isComercial() ? [["pedcom","Mis pedidos","list-checks"],["dashboard","Dashboard","layout-dashboard"]] : [["inicio","Inicio","house"],work,["mensajes","Chat","messages-square"]]).filter(([k]) => can(k));
+  const tabs = (isPasantia() ? [["banco","Banco","images"],["comercial","Comercial","tags"]] : isComercial() ? [["pedcom","Mis pedidos","list-checks"],["dashboard","Dashboard","layout-dashboard"]] : [["inicio","Inicio","house"],work,["mensajes","Chat","messages-square"]]).filter(([k]) => can(k));
   const cnt = k => { const w = k === "paneldg" || k === "panelcm", n = k === "inicio" ? alerts().length : k === "mensajes" ? chatUnreadTotal() : k === "pedcom" ? pcBadgeN() : workPend(k);
     return n ? `<span class="tbc"${w ? ` title="${k === "paneldg" ? `${n} pedido${n === 1 ? "" : "s"} sin terminar` : `${n} pedido${n === 1 ? "" : "s"} sin abrir`}"` : ""}>${w ? "+" : ""}${n > 99 ? "99+" : n}</span>` : ""; };
   const open = document.querySelector(".side")?.classList.contains("open");
@@ -28122,10 +28122,15 @@ function comFotoView(){
     body = !code ? `<p>Sin código no se puede subir ni conectar la foto: falta el código en el Excel de Comercial.</p>`
       : `<p style="margin:0 0 12px">Este producto todavía no tiene foto en el Banco de Imágenes. ¿Cómo la querés agregar?</p>
       <div class="cfopts"><button type="button" class="cfopt" data-comfotoup>${icon("upload")}<b>Subir la foto</b><small>Se abre «Subir producto» del Banco con el código y los datos ya completos. En Drive queda como <b>${esc(code)}.png</b> y se conecta sola.</small></button>
-        <button type="button" class="cfopt" data-comfotopickon>${icon("link")}<b>Elegir del Banco</b><small>Si la foto ya está en Drive (por ejemplo con otro nombre), buscala y conectala con este producto.</small></button></div>`;
+        <button type="button" class="cfopt" data-comfotopickon>${icon("link")}<b>Elegir del Banco</b><small>Si la foto ya está en Drive (por ejemplo con otro nombre), buscala y conectala con este producto.</small></button>
+        ${(() => { const fo = bnkFolder(comFotoFolder(i)); return `<a class="cfopt" href="https://drive.google.com/drive/folders/${esc(fo?.id || BNK_DRIVE)}" target="_blank" rel="noopener" data-comfotodrive="${esc(code)}">${icon("folder-open")}<b>Abrir en Drive</b><small>Se abre ${fo ? `la carpeta <b>${esc(bnkFPath(fo))}</b>` : "la carpeta del Banco"} en Drive para subirla ahí mismo. Ponele de nombre el código: <b>${esc(code)}.png</b>. Al volver a la app se lee Drive de nuevo y la foto aparece sola.</small></a>`; })()}</div>`; // v522: + Abrir en Drive
   }
   return `<div class="bnkview cfview" role="dialog" aria-modal="true" aria-label="Foto del producto"><div class="cfbox">${head}${body}</div></div>`;
 }
+// v522 · Al volver de Drive («Abrir en Drive» en «Falta foto») se vuelve a leer la lista de Drive: la foto subida ahí aparece sola en Comercial.
+document.addEventListener("visibilitychange", () => { const w = comUI.driveWait; if (document.visibilityState !== "visible" || !w || Date.now() - w.at < 2000) return;
+  comUI.driveWait = null; bnkAutoList(true); let n = 0;
+  const iv = setInterval(() => { if (bnkUI.listing && ++n < 120) return; clearInterval(iv); if (page === "comercial" && !comUI.foto) render(); }, 500); });
 function comFotoUp(i){
   const code = comCode(i); if (!code || !comFotoEdit()) return; const c = bnkComSku(code);
   comUI.foto = null; page = "banco"; window.scrollTo(0, 0);
@@ -28215,6 +28220,7 @@ document.addEventListener("click", e => {
       if (t.closest("[data-comfotox]") || t.classList?.contains("cfview")){ comUI.foto = null; render(); return; }
       if (!i) return;
       if (t.closest("[data-comfotoup]")){ comFotoUp(i); return; }
+      const dv = t.closest("[data-comfotodrive]"); if (dv){ comUI.driveWait = { code:dv.dataset.comfotodrive, at:Date.now() }; comUI.foto = null; setTimeout(render, 0); return; } // v522: el enlace abre Drive en otra pestaña
       if (t.closest("[data-comfotopickon]")){ Object.assign(comUI.foto, { pick:true, q:"", lim:48 }); render(); setTimeout(() => document.getElementById("comFotoQ")?.focus(), 0); return; }
       if (t.closest("[data-comfotoback]")){ comUI.foto.pick = false; render(); return; }
       if (t.closest("[data-comfotomore]")){ comUI.foto.lim = (comUI.foto.lim || 48) + 48; render(); return; }
