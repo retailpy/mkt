@@ -24,10 +24,11 @@ equipo. Es una **PWA** (se instala en celular, tablet y compu).
 - **General:** Dashboard, Inicio, Planificación del mes, Alertas, Avisos, Chat Retail MKT, Comercial, Bloc de notas.
 - **Diseño gráfico:** Panel de Trabajo, Planificación, Carga de trabajo, Tendencias, Diseño para Redes / Cartelería / Web / Pantallas, Historial.
 - **Recursos (v513: justo debajo de Diseño gráfico):** Prompts de imágenes (con eventos festivos), **Banco de Imágenes** (v511: fotos de productos de Drive con sus datos y subir producto), Archivos y enlaces.
-- **Community Manager:** Panel de Trabajo, Planificación, Carga de trabajo, Tendencias, Noticias, Plan de posteo,
+- **Community Manager:** Panel de Trabajo, Planificación, Carga de trabajo, Tendencias, Plan de posteo,
   Gestión Redes, Gestión Historia, Gestión Canal WhatsApp, Gestión de Video, **Gestión de Contenidos** (v200), Historial CM, Ideas Random,
   **Mensajes de las cuentas** (pestañas Mensajes y Menciones), **Búsqueda de Escraches** (v200), Reclamos del mes.
 - **Influencers (v428):** grupo común debajo de Community Manager (como Diseño gráfico; v430: sin color propio). Lo ven CM, Admin total y Admin. Tania: Delimarket; los demás: Superseis (v435).
+- **Noticias Retail (v532):** grupo propio debajo de Influencers (antes «Noticias» dentro de Community Manager): lo que sale en los medios de Paraguay sobre Retail S.A. y sus marcas. Lo ve quien ve el Panel de CM.
 - **Administración de Marketing (v401):** Panel de Trabajo, Tablero de trabajos, Eventos, Informe del mes. Solo rol Administración, Admin y Admin total.
 - **Informes:** Meta Ads, Informe Redes, Informe mensual. **Vista TV:** TV Team, TV Redes, TV Impacto.
 - **Admin:** Usuarios y permisos. **Equipo:** Team MKT (antes Staff), Turnos Sábados, Cumpleaños. **Ayuda:** Guía de uso.
@@ -198,6 +199,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v532 · «Noticias Retail» sale de Community Manager y queda como grupo propio en el menú, debajo de Influencers (29/12/2026):** pedido de Fede: «la parte de noticias que salga de los botones de CM, que salga afuera como está Influencers… que se llame Noticias Retail, abajo de Influencers, con ícono de noticias igual que Influencers». En `SECTIONS`, `noticias` pasa al grupo `g:"Noticias Retail"` (ícono `newspaper`), justo después de Influencers; la página se titula «Noticias Retail». Lo ve quien lo veía antes (`can("panelcm")`), y el contenido, las fuentes y el Resumen ejecutivo («En los medios») no cambian. Prueba: `t532.js` en el scratchpad. `APP_VER` y `CACHE` en v532.
 - **v531 · Avisos de CM y Diseño gráfico para Admin digital, y los perfiles «Admin digital» y «Admin administración» en Usuarios (29/12/2026):** pedidos de Fede: «las notificaciones de CM ya no le están saliendo a Admin digital Alyssa… todo debe llegar sí o sí», «en Usuarios tiene que salir un usuario Admin digital que será Alyssa… si se desea que otra persona tenga ese usuario, que pueda» y «Marlene sería Admin administración, que tiene más datos completos que los de Administración».
   1. **Lo que se revisó (29/12):** los avisos se crean (copys, diseños de la CM, bocetos de Contenidos y de Diseño) y `chat-push` los manda a los 4 dispositivos de Alyssa y a los 4 de Fede (`sent: 8` en `net._http_response`; algunos llamados pasan los 5 s de pg_net, pero la función termina igual con 200). Alyssa aprobó los copys del día en 0–4 min.
   2. **Celular (sw.js):** con la app abierta a la vista, el aviso no se mostraba (lo mostraba la app). En iPhone/iPad/Mac (Safari) eso está prohibido: si un aviso no se muestra, Apple corta los avisos de la app (por eso a Alyssa le dejaban de llegar y volvía a activarlos: tiene suscripciones del 5, 16 y 19/12). Ahora `PUSH_ALWAYS` (todo lo que no es Chrome/Chromium: Safari y Firefox) **siempre muestra el aviso**; en Chrome (Android, compu) sigue igual. Si a alguien ya se le cortaron, tiene que volver a activar los avisos en Configuración.
