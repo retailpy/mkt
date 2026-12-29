@@ -1,4 +1,4 @@
--- v520 · Rol «Pasantía»: un usuario compartido (pueden entrar dos personas a la vez) para que todos los productos de
+-- v521 · Rol «Pasantía»: un usuario compartido (pueden entrar dos personas a la vez) para que todos los productos de
 -- Comercial tengan foto. Solo el Banco de Imágenes (ver, subir fotos, completar los datos y conectar fotos desde «Falta foto»)
 -- y el área Comercial (las ofertas y los Pedidos de Comercial, solo para ver). Sin chat, sin el equipo, sin nada más.
 
@@ -16,6 +16,7 @@ as $function$
   select exists (select 1 from public.members where user_id = auth.uid() and active and role = 'Pasantía')
 $function$;
 
+-- (Con s:VENTAS_DIA de 20261228200000_ventas_por_marca_solo_fede: en la base se volvió a aplicar después.)
 -- 2) Qué lee: el equipo (para entrar), la presencia, Comercial, los Pedidos de Comercial y lo del Banco de Imágenes.
 create or replace function private.can_access_state(p_key text, p_data jsonb)
  returns boolean
@@ -42,7 +43,7 @@ as $function$
           or exists (select 1 from public.members m where m.user_id = auth.uid() and m.active and coalesce(e->'roles', '[]'::jsonb) ? m.role)
         )
     )
-    when p_key in ('s:SUGGESTIONS', 's:SURVEYS', 's:PUB_VENTA', 's:VENTAS_PROD') then private.is_admin_total() and private.my_person_id() = 'fede'
+    when p_key in ('s:SUGGESTIONS', 's:SURVEYS', 's:PUB_VENTA', 's:VENTAS_PROD', 's:VENTAS_DIA') then private.is_admin_total() and private.my_person_id() = 'fede'
     when p_key = 's:DRAFTS' then private.is_admin_total()
     when p_key = 's:INFLUENCERS' then exists (select 1 from public.members m where m.user_id = auth.uid() and m.active and m.role in ('Admin total', 'CM'))
     when p_key in ('s:META_INBOX', 's:RECLAMOS', 's:ESCRACHES', 's:META_DM', 's:META_DM_LOG', 's:META_IG_ACT') then exists (select 1 from public.members m where m.user_id = auth.uid() and m.active and m.role in ('Admin total', 'Admin', 'CM'))
