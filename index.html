@@ -6394,10 +6394,16 @@ const ROLES = ["Admin total","Admin","Diseñador","CM","Administración","Reviso
 // v475 · «Admin digital» (Alyssa): por dentro sigue siendo Admin total (autoriza y confirma todo lo de Diseño gráfico y CM, recibe
 // sus avisos, usuarios y permisos), pero sin nada de Administración de Marketing: ni el menú, ni los datos (tampoco en sync.js ni
 // en la base: can_access_state la deja afuera de s:ADM_*), ni el chat de Administración. Fede queda como el único Admin total.
-const ADM_DIGITAL = ["alyssa"];
-const isDigital = pp => !!pp && pp.role === "Admin total" && ADM_DIGITAL.includes(pp.id);
-const roleTxt = pp => isDigital(pp) ? "Admin digital" : pp?.role || "";
-const roleList = () => ROLES.flatMap(r => r === "Admin total" && PEOPLE.some(pp => pp.active && isDigital(pp)) ? [r, "Admin digital"] : [r]); // para contar por rol
+// v528 · Ya no es fijo por persona: «Admin digital» y «Admin administración» son perfiles que se eligen en Usuarios y permisos
+// (pedido de Fede: «si se desea que otra persona tenga ese usuario, que pueda ser»). Cada perfil va con su rol de siempre por dentro:
+// Admin digital = Admin total + perfil (hoy Alyssa) · Admin administración = Administración + perfil (hoy Marlene: la jefa del área,
+// ve y cambia todo, con los precios). Está en la cuenta (members.perfil: la base lo usa en can_access_state) y en la ficha (pp.perfil).
+const PERFILES = { "Admin digital":"Admin total", "Admin administración":"Administración" }; // perfil → el rol que tiene por dentro
+const ROLE_OPTS = ROLES.flatMap(r => [r, ...Object.keys(PERFILES).filter(k => PERFILES[k] === r)]); // para elegir el rol en Usuarios
+const isDigital = pp => !!pp && pp.role === "Admin total" && pp.perfil === "Admin digital";
+const isAdmJefa = pp => !!pp && pp.role === "Administración" && pp.perfil === "Admin administración";
+const roleTxt = pp => pp && PERFILES[pp.perfil] && PERFILES[pp.perfil] === pp.role ? pp.perfil : pp?.role || "";
+const roleList = () => ROLE_OPTS.filter(r => !PERFILES[r] || PEOPLE.some(pp => pp.active && roleTxt(pp) === r)); // para contar por rol
 // Revisor: el usuario de la revisión de Meta. Solo Mensajes de las cuentas (DM, comentarios y menciones, y contestar),
 // su cuenta y la guía. Sin chat, sin pedidos, sin datos del equipo: la base tampoco le deja leer otra cosa.
 const isRevisor = () => viewer?.role === "Revisor";
@@ -6420,13 +6426,14 @@ const PASANTIA_SEE = ["banco","comercial"]; // v522: sin Pedido Comercial (pedid
 const sinChat = pp => !!pp && (!!pp.noChat || pp.role === "Revisor" || pp.role === "Comercial" || pp.role === "TV" || pp.role === "Pasantía");
 const ROLE_INFO = {
   "Admin total":"Configura y controla todo: usuarios, permisos, marcas y cierres de mes.",
-  "Admin digital":"Todo lo de Admin total (autoriza y confirma Diseño gráfico y CM, recibe sus avisos, usuarios y permisos) menos Administración de Marketing.",
+  "Admin digital":"Todo lo de Admin total (autoriza y confirma Diseño gráfico y CM, recibe todos sus avisos, usuarios y permisos) menos Administración de Marketing.",
   "Admin":"Ve todo el sitio para control, descarga informes. No modifica ni configura.",
   "Diseñador":"Ve todo menos Vista TV, los historiales, Pauta Meta Ads, el Informe mensual y Usuarios (esas son solo para Admin). Admin total puede sacarle o darle secciones. No ve los mensajes de las cuentas ni los reclamos.",
   "CM":"Ve todo menos Vista TV, los historiales, Pauta Meta Ads, el Informe mensual y Usuarios (esas son solo para Admin). Admin total puede sacarle o darle secciones.",
   "Revisor":"Para la revisión de Meta: solo Mensajes de las cuentas (mensajes, comentarios y menciones de Instagram y Facebook) y contestarlos. No ve el chat, los pedidos ni los datos del equipo.",
   "Comercial":"Compradores: Dashboard limitado (seguidores, publicaciones con su fecha y demográfico de Superseis, Stock y Delimarket), las ofertas de Comercial y la hoja para pedir activaciones (con su calendario). No ve el chat, el equipo ni el proceso de Diseño o CM: solo sus pedidos y cuándo se publicaron.",
   "Administración":"Administración de Marketing (Marlene y su equipo): lo general (Dashboard, Inicio, Planificación, Chat, Comercial, Bloc de notas), su área (Panel de Trabajo: Tablero de trabajos, Eventos, Implementación en locales, Facturas, Publicidad en medios, Espacios publicitarios e Informe del mes), la Solicitud de pedidos, Informe Redes y Team MKT (para completar sus datos). No ve Diseño gráfico, CM, Informe mensual, Pauta Meta Ads, Recursos ni el resto de Equipo (Admin total le puede habilitar secciones).",
+  "Admin administración":"La jefa de Administración de Marketing (hoy Marlene): todo lo de Administración y además ve y cambia todo lo del área, con los precios de los proveedores y de los medios.",
   "TV":"Para los televisores de la oficina: con el usuario tv1, tv2, tv3 o tv4 entra directo a esa TV; con “tv” elige con los botones TV 1, TV 2, TV 3 y TV 4. Cada TV muestra la pantalla que Admin total eligió en Vista TV → Pantallas TV. No ve el menú, el chat ni nada más.",
   "Pasantía":"Usuario compartido de pasantía (pueden entrar dos personas a la vez): solo el Banco de Imágenes (ver, subir fotos y completar los datos) y las ofertas de Comercial (los Excel, solo para ver; desde «Falta foto» sube o conecta la foto). Sin Pedido Comercial, chat, avisos, perfil ni Configuración.",
 };
@@ -6448,7 +6455,13 @@ const avatarHTML = (pp, cls = "", style = "") => pp.photo ? `<img class="avatar 
 const initials = n => n.split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase();
 function genPass(){ const a = "abcdefghjkmnpqrstuvwxyz", A = "ABCDEFGHJKMNPQRSTUVWXYZ", r = n => { const u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] % n; };
   return A[r(A.length)] + a[r(a.length)] + a[r(a.length)] + "-" + String(1000 + r(9000)) + "-" + a[r(a.length)] + a[r(a.length)] + A[r(A.length)]; }
-const activeAdmins = () => PEOPLE.filter(p => p.active && p.role === "Admin total");
+const activeAdmins = () => PEOPLE.filter(p => p.active && p.role === "Admin total" && !isDigital(p)); // v528: Admin total sin perfil (Admin digital no cuenta)
+// v528 · Quién da los roles de arriba: Admin total, Admin digital y Admin administración los da (y los cambia) solo un Admin total sin
+// perfil (hoy Fede). Un Admin digital maneja al resto del equipo. La base (admin-users) controla lo mismo.
+const ROLE_TOP = ["Admin total", "Admin digital", "Admin administración"];
+const roleFull = () => viewer?.role === "Admin total" && !isDigital(viewer);
+const roleFix = pp => !roleFull() && (pp.role === "Admin total" || isAdmJefa(pp)); // ese rol no lo puede cambiar quien mira
+const roleOpts = sel => ROLE_OPTS.filter(r => roleFull() || !ROLE_TOP.includes(r) || r === sel).map(r => `<option value="${r}" ${r === sel ? "selected" : ""}>${r}</option>`).join("");
 // “Ver como” (vista previa de otra persona): Fede (Admin total), a cualquiera. v298: Alyssa (Admin total), solo a Gisella
 // (Comercial), para mostrar en una reunión cómo se carga un pedido de activación: el pedido de ejemplo no se guarda ni le llega a nadie.
 const VIEW_AS = { fede:null, alyssa:["gisella"] };
@@ -7044,7 +7057,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v527";
+const APP_VER = "v528";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -9388,15 +9401,20 @@ const copyWaits = n => (n.canal ? canalById(n.post) : postById(n.post))?.copySt 
 // Tus alertas duran poco: quedan las de hoy y las del día hábil anterior (el lunes, desde el viernes); las más viejas se borran solas.
 const alertCutoff = () => addDays(TODAY, new Date(TODAY + "T12:00").getDay() === 1 ? -3 : -1);
 const notifFresh = n => !n.date || n.date >= alertCutoff();
-const adminNotifs = () => NOTIFS.filter(n => n.to === "admin" && !n.read && notifFresh(n) && (n.type !== "review" || (n.dsg ? dsgWaits(n) : n.copy ? copyWaits(n) : REVIEW_WAIT.includes(jobById(n.job)?.status))));
+// v528 · Los avisos para Admin total (to:"admin": copys, diseños y trabajos para aprobar, comentarios, bocetos) se leen por persona:
+// que Fede abra uno no se lo borra a Alyssa (Admin digital), ni al revés. Quien lo abre queda en n.seen; lo que se resuelve
+// (aprobado, corregido, borrado) sí se cierra para todos (n.read). El aviso al celular sale igual a los dos.
+const nSeen = n => n.to === "admin" && !!viewer && (n.seen || []).includes(viewer.id);
+const nMarkRead = n => { if (n.to === "admin" && viewer){ if (!(n.seen || []).includes(viewer.id)) n.seen = [...(n.seen || []), viewer.id]; } else n.read = true; };
+const adminNotifs = () => NOTIFS.filter(n => n.to === "admin" && !n.read && !nSeen(n) && notifFresh(n) && (n.type !== "review" || (n.dsg ? dsgWaits(n) : n.copy ? copyWaits(n) : REVIEW_WAIT.includes(jobById(n.job)?.status))));
 const myNotifs = () => NOTIFS.filter(n => n.to === viewer.name && !n.read && notifFresh(n) && !(n.job && repLater(jobById(n.job)))); // un repetitivo avisa recién 7 días antes
 // Abrir el pedido o la publicación ya es atenderlo: se borran de Tus alertas (y de las ventanas emergentes) todas las alertas
 // que llevan a ese documento, vengan de donde vengan (la ventana, la lista, el calendario). Admin total: las que le llegaron a él.
 function clearDocAlerts(go, postId){
   if (!viewer || window.RMH?.previewing) return;
   const L = alerts().filter(a => (a.go === go || (postId && a.post === postId)) && !a.key.startsWith("hold:")), g = alertsGone(); let add = false; // v301: el recordatorio de “en pausa” no se apaga al abrirlo (se quita con la x: vuelve al otro día)
-  L.forEach(a => { if (a.key.startsWith("n:")){ const n = NOTIFS.find(x => x.id === +a.key.slice(2)); if (n) n.read = true; } else if (!a.key.startsWith("av:")){ g.add(a.key); add = true; } });
-  NOTIFS.forEach(n => { if (!n.read && (n.to === viewer.name || (n.to === "admin" && viewer.role === "Admin total")) && (go === "job:" + n.job && !n.post || go === "pub:" + (n.canal ? "canal:" : "post:") + n.post)) n.read = true; });
+  L.forEach(a => { if (a.key.startsWith("n:")){ const n = NOTIFS.find(x => x.id === +a.key.slice(2)); if (n) nMarkRead(n); } else if (!a.key.startsWith("av:")){ g.add(a.key); add = true; } });
+  NOTIFS.forEach(n => { if (!n.read && (n.to === viewer.name || (n.to === "admin" && viewer.role === "Admin total")) && (go === "job:" + n.job && !n.post || go === "pub:" + (n.canal ? "canal:" : "post:") + n.post)) nMarkRead(n); }); // v528: el de Admin total, solo para quien lo abrió
   if (add) try { localStorage.setItem("rmh-agone-" + viewer.id, JSON.stringify([...g].slice(-300))); } catch {}
   if (L.length) setTimeout(renderNav, 0);
 }
@@ -9459,7 +9477,7 @@ function alerts(){
 // Alertas quitadas por la persona (en este dispositivo); los avisos del equipo se marcan como leídos para todos.
 const alertsGone = () => { try { return new Set(JSON.parse(localStorage.getItem("rmh-agone-" + viewer.id) || "[]")); } catch { return new Set(); } };
 function dismissAlert(key){
-  if (key.startsWith("n:")){ const n = NOTIFS.find(x => x.id === +key.slice(2)); if (n) n.read = true; }
+  if (key.startsWith("n:")){ const n = NOTIFS.find(x => x.id === +key.slice(2)); if (n) nMarkRead(n); } // v528: el de Admin total, solo para quien lo cierra
   else if (key.startsWith("av:")){ const a = AVISOS.find(x => x.id == key.slice(3)); if (a && !a.seen.includes(viewer.id)) a.seen.push(viewer.id); }
   else { const g = alertsGone(); g.add(key); try { localStorage.setItem("rmh-agone-" + viewer.id, JSON.stringify([...g].slice(-300))); } catch {} }
   render();
@@ -15324,7 +15342,7 @@ function pUsuarios(){
       <label>Nombre y apellido<input class="base" id="pName" required placeholder="Ej.: Sofía Aquino"></label>
       <label>Usuario de ingreso<input class="base" id="pUser" required maxlength="30" placeholder="Ej.: Alesme (inicial + apellido)" autocapitalize="none" autocorrect="off" spellcheck="false"${fix ? ` value="${esc(fix.username || "")}" readonly` : ""}></label>
       <label>Email (opcional)<input class="base" id="pEmail" type="email" placeholder="nombre@aj.com.py o nombre@gmail.com"></label>
-      <label>Rol<select class="base" id="pRole">${ROLES.map(r => `<option>${r}</option>`).join("")}</select></label>
+      <label>Rol<select class="base" id="pRole">${roleOpts("")}</select></label>
       <label>Teléfono corporativo<input class="base" id="pWork" placeholder="+595 21 xxx xxxx"></label>
       <label>Celular personal<input class="base" id="pPhone" placeholder="+595 9xx xxx xxx"></label>
       <label>Celular personal adicional<input class="base" id="pPhone2" placeholder="Opcional"></label>
@@ -15355,7 +15373,7 @@ function pUsuarios(){
       : me ? `<span class="note">Sos vos · cambiá tu contraseña en “Mi perfil”</span>`
       : `${pp.active ? `<button class="btn" data-ureset="${pp.id}">${icon("key-round")} Restablecer contraseña</button>` : ""}<button class="btn" data-utoggle="${pp.id}">${pp.active ? "Desactivar" : "Reactivar"}</button><button class="btn danger" data-uconfirm="${pp.id}">Quitar</button>`;
     return `<tr class="${pp.active ? "" : "off"}"><td><div class="person">${avatarHTML(pp, pp.active ? "" : "off")}<div><b>${esc(pp.name)}${me ? " (vos)" : ""}</b><span>${pp.username ? `Usuario: ${esc(pp.username)}${mainEmail(pp) ? " · " : ""}` : ""}${esc(mainEmail(pp))}</span></div></div></td>
-      <td>${me ? `<b style="color:#fff">${roleTxt(pp)}</b>` : `<select class="base" data-urole="${pp.id}" aria-label="Rol de ${esc(pp.name)}">${ROLES.map(r => `<option value="${r}" ${r === pp.role ? "selected" : ""}>${r === "Admin total" && isDigital(pp) ? "Admin digital" : r}</option>`).join("")}</select>`}<div class="note" style="margin-top:4px">${esc(pp.cargo || "")}</div>${at && !me && pp.role !== "Revisor" ? `<label class="uchat" title="Si se apaga, no ve ni recibe nada del Chat Retail MKT (los demás tampoco lo ven en el chat)"><input type="checkbox" data-unochat="${pp.id}" ${pp.noChat ? "" : "checked"}> Chat Retail MKT</label>` : sinChat(pp) ? `<div class="note">Sin chat</div>` : ""}</td>
+      <td>${me ? `<b style="color:#fff">${roleTxt(pp)}</b>` : `${roleFix(pp) ? `<b style="color:#fff" title="El rol de un Admin total lo cambia solo otro Admin total">${roleTxt(pp)}</b>` : `<select class="base" data-urole="${pp.id}" aria-label="Rol de ${esc(pp.name)}">${roleOpts(roleTxt(pp))}</select>`}`}<div class="note" style="margin-top:4px">${esc(pp.cargo || "")}</div>${at && !me && pp.role !== "Revisor" ? `<label class="uchat" title="Si se apaga, no ve ni recibe nada del Chat Retail MKT (los demás tampoco lo ven en el chat)"><input type="checkbox" data-unochat="${pp.id}" ${pp.noChat ? "" : "checked"}> Chat Retail MKT</label>` : sinChat(pp) ? `<div class="note">Sin chat</div>` : ""}</td>
       <td>${estado}</td><td class="num note">${pp.active ? esc(pp.last || "nunca") : "—"}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
   const roleCards = `<div class="grid kpis">${roleList().map(r => `<div class="panel kpi"><div class="l">${r}</div><div class="n">${PEOPLE.filter(pp => pp.active && roleTxt(pp) === r).length}</div><div class="d">${ROLE_INFO[r]}</div></div>`).join("")}</div>`;
@@ -16361,7 +16379,7 @@ function grpForm(){
       <section class="jfs"><h3>Integrantes</h3>
         <label class="jcext"><input type="checkbox" id="gAll" ${g.all ? "checked" : ""}> Todo el equipo (incluye a quienes se sumen después)</label>
         <p class="note" style="margin:0">Elegí quiénes están en el grupo. ${f.mode === "new" ? "Vos quedás adentro." : ""}</p>
-        <div class="gmembers">${ppl.map(pp => `<label class="jcext"><input type="checkbox" name="gMem" value="${pp.id}" ${(g.members || []).includes(pp.id) || (g.roles || []).includes(pp.role) ? "checked" : ""}> ${esc(pp.name)} <span class="note">${esc(pp.role)}</span></label>`).join("")}</div></section>
+        <div class="gmembers">${ppl.map(pp => `<label class="jcext"><input type="checkbox" name="gMem" value="${pp.id}" ${(g.members || []).includes(pp.id) || (g.roles || []).includes(pp.role) ? "checked" : ""}> ${esc(pp.name)} <span class="note">${esc(roleTxt(pp))}</span></label>`).join("")}</div></section>
       <div class="chips" style="justify-content:flex-end">${f.mode === "edit" ? `<button class="btn" type="button" data-garch="${g.id}">${g.archived ? "Desarchivar" : "Archivar"}</button><button class="btn danger" type="button" data-gdel="${g.id}" style="margin-right:auto">Eliminar</button>` : ""}<button class="btn" type="button" data-gclose>Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>
     </form></aside>`;
 }
@@ -22941,13 +22959,13 @@ let ADM_EVENTS = JSON.parse(JSON.stringify(ADM_SEED_EVENTS));
 const ADM_KEYS = ["admpanel", "admcamp", "admflujo", "admtab", "admev", "admfotos", "admfact", "admprov", "admloc", "admmed", "adminf", "admvideo", "admspot"]; // v524: Espacios publicitarios (antes Spots y pantallas) · v523: + Spots y pantallas // v493: + Video Administración // v486: + Publicidad en medios // v479: + Cómo trabajamos; // v460: + Facturas · v472: + Proveedores · v477: + Locales
 const isAdmRole = () => viewer?.role === "Administración";
 // v433 · Alyssa no ve nada de Administración de Marketing (pedido de Admin total): ni el menú, ni las alertas, ni el cuadro en los pedidos.
-const ADM_HIDE = ADM_DIGITAL, admOff = () => ADM_HIDE.includes(viewer?.id); // v475: Alyssa es «Admin digital»
+const admOff = () => isDigital(viewer); // v475: Admin digital (Alyssa) no ve Administración de Marketing · v528: por el perfil, no por la persona
 const admSees = () => !!viewer && !admOff() && (isAdmRole() || isAdminAny());
 // v490 · Locales lo ve todo el equipo (pedido de Fede: «solo esa parte que vean todos»), solo para ver: lo cargan y lo cambian
 // Administración y los Admin, como siempre (admEdit("loc"); también en la base). No el Revisor, Comercial ni las TV.
 const locSees = () => !!viewer && !isTV() && !isRevisor() && !isComercial() && !isPasantia();
 // v486 · La jefa del área (Marlene: admFunc "lider", «Supervisora administrativa de marketing»): ve y cambia todo lo del área.
-const admBoss = pp => !!pp && pp.role === "Administración" && pp.admFunc === "lider";
+const admBoss = pp => isAdmJefa(pp) || (!!pp && pp.role === "Administración" && pp.admFunc === "lider"); // v528: o el perfil Admin administración
 // v504 · Entre los Admin, el dinero (Informe del mes, Presupuesto y precios) es solo de Patricia y Emanuel: Enrique Ortiz también es
 // Admin (para hacer pedidos como ellos) pero no lo ve (pedido de Fede: «solo lo ven Patricia, Emanuel, Fede y Marlene, nadie más»).
 const ADM_GER = ["patricia", "emanuel"];
@@ -23912,7 +23930,7 @@ let ADM_PROV = []; // { id, name, ruc, cta, otrasCtas:[], tipo:"fijo"|"variable"
 // v474 · Los precios (los asientos de SAP con su monto) van aparte, en s:ADM_PROV_PRE = { idProveedor: [{ a:asiento, m:monto, c:cuenta, t:texto }] }:
 // los bajan y los ven solo Marlene, Admin y Admin total (también en la base). Diamela, Joel y Vivian ven los proveedores sin montos.
 let ADM_PROV_PRE = {};
-const admPreCan = () => !!viewer && !admOff() && (admGer() || (isAdmRole() && viewer.id === "marlene")); // v504: Admin solo Patricia y Emanuel (ADM_GER)
+const admPreCan = () => !!viewer && !admOff() && (admGer() || isAdmJefa(viewer)); // v504: Admin solo Patricia y Emanuel (ADM_GER)
 const admProvRegs = p => (admPreCan() && p && Array.isArray(ADM_PROV_PRE[p.id]) && ADM_PROV_PRE[p.id]) || [];
 const ADM_CTAS = {"5133100001":"Otros gastos de marketing", "5133100003":"Publicidad radial / televisiva", "5133100005":"Publicidad escrita", "5133100006":"Cartelería y pasacalles", "5133100007":"ABC Color", "5133100008":"Canal 9", "5133100010":"Canal 4", "5133100011":"Canal HTV", "5133100012":"Última Hora", "5133100013":"Radios multimedia", "5133100014":"CIM - Centro Inf. Multimedios", "5133100016":"Música y animación", "5133100021":"Publicidad digital", "5133100022":"Última Hora impreso", "5133100024":"Insumos de cartelería", "5133100025":"Pasacalles", "5133100026":"Carteles", "5133100027":"Banner", "5133100028":"Alquileres de espacios MKT", "5133100029":"Volantes", "5133100030":"Courrier / fletes", "5133100031":"Honorarios de MKT", "5133100032":"Impresión de folletos / otros", "5133100033":"Servicios varios", "5133100034":"Eventos", "5133100035":"Spots publicitarios"};
 const admCtaName = c => ADM_CTAS[c] || "";
@@ -25164,7 +25182,7 @@ function admCampPick(id, x, kind, dis = ""){
 const admFlowPpl = () => { const act = pp => pp && pp.active !== false;
   return { lead:admLeads()[0] || null, med:admByFunc("medios") || null, lg:admByFunc("logistica") || null, fac:admByFunc("factura") || null,
     adm:PEOPLE.filter(pp => act(pp) && pp.role === "Admin"), coord:pcCoord() || null,
-    at:PEOPLE.filter(pp => act(pp) && pp.role === "Admin total" && !ADM_DIGITAL.includes(pp.id)) }; };
+    at:PEOPLE.filter(pp => act(pp) && pp.role === "Admin total" && !isDigital(pp)) }; };
 const admFlowFirst = l => l.filter(Boolean).map(pp => pp.name.split(" ")[0]);
 const admFlowList = l => { const n = admFlowFirst(l); return n.length > 1 ? n.slice(0, -1).join(", ") + " o " + n[n.length - 1] : n[0] || ""; };
 // En qué paso está cada trabajo abierto del Tablero (los dos últimos van a la par).
@@ -29723,7 +29741,7 @@ function render(){
 }
 
 refreshPeople();
-$("#viewas").addEventListener("change", e => { if (!viewAsOk(e.target.value)){ e.target.value = viewer.id; return; } const id = e.target.value; RMH.viewAs(id, () => { viewer = PEOPLE.find(p => p.id === id); loadPrefs(viewer); applyPrefs(); brandFilter = "Todas"; render(); const na = (viewer.role === "Admin total" ? adminNotifs().length : myNotifs().length) + msgAlerts().length; toast(RMH.previewing ? `Vista previa como ${viewer.name} (${viewer.role}): lo que cambies no se guarda.` : `Volviste a tu usuario.${na ? ` 🔔 Tenés ${na} ${na === 1 ? "aviso nuevo" : "avisos nuevos"} en Alertas.` : ""}`); }); });
+$("#viewas").addEventListener("change", e => { if (!viewAsOk(e.target.value)){ e.target.value = viewer.id; return; } const id = e.target.value; RMH.viewAs(id, () => { viewer = PEOPLE.find(p => p.id === id); loadPrefs(viewer); applyPrefs(); brandFilter = "Todas"; render(); const na = (viewer.role === "Admin total" ? adminNotifs().length : myNotifs().length) + msgAlerts().length; toast(RMH.previewing ? `Vista previa como ${viewer.name} (${roleTxt(viewer)}): lo que cambies no se guarda.` : `Volviste a tu usuario.${na ? ` 🔔 Tenés ${na} ${na === 1 ? "aviso nuevo" : "avisos nuevos"} en Alertas.` : ""}`); }); });
 
 // Menú del celular / iPad: se abre con el botón y se cierra al elegir una sección.
 document.addEventListener("click", e => {
@@ -29814,11 +29832,13 @@ document.addEventListener("change", e => {
   if (e.target.id === "jPiece" && jobUI.form && jobUI.form.job.area !== "CM"){ readJobForm(jobUI.form.job); render(); if (e.target.value === OTRO) document.getElementById("jOtro")?.focus(); return; } // muestra en qué sección se ve (y Actividades, si es “Otro”)
   if (e.target.id === "jArea" && jobUI.form){ const a = e.target.value; Object.assign(jobUI.form.job, { area:a, id:nextJobId(a), piece:(a === "CM" ? CM_TYPES : DESIGN_TYPES)[0], owner:"Sin asignar", title:$("#jTitle").value }); render(); return; }
   const s2 = e.target.closest("[data-urole]"); if (!s2) return;
-  const pp = PEOPLE.find(x => x.id === s2.dataset.urole), nr = s2.value;
-  if (pp.role === "Admin total" && nr !== "Admin total" && pp.active && activeAdmins().length <= 1){ toast("Tiene que quedar al menos un Admin total activo."); render(); return; }
-  RMH.admin({ action:"set_role", person_id:pp.id, role:nr }).then(ok => { if (!ok){ render(); return; }
-    pp.role = nr; pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total" || nr === "Admin") pp.brands = null; refreshPeople(); render();
-    toast(`${pp.name} ahora es ${nr}. Sus permisos pasaron a los de ese rol.`); });
+  const pp = PEOPLE.find(x => x.id === s2.dataset.urole), pick = s2.value, nr = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : null; // v528: o un perfil (Admin digital, Admin administración)
+  if (pp.role === "Admin total" && !isDigital(pp) && pick !== "Admin total" && pp.active && activeAdmins().length <= 1){ toast("Tiene que quedar al menos un Admin total activo."); render(); return; }
+  RMH.admin({ action:"set_role", person_id:pp.id, role:pick }).then(ok => { if (!ok){ render(); return; }
+    if (isAdmJefa(pp) && !perfil && pp.admFunc === "lider") delete pp.admFunc; // deja de ser la jefa del área
+    pp.role = nr; if (perfil) pp.perfil = perfil; else delete pp.perfil;
+    pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total" || nr === "Admin") pp.brands = null; refreshPeople(); render(); window.RMH?.flushNow?.();
+    toast(`${pp.name} ahora es ${pick}. Sus permisos pasaron a los de ese rol.`); });
 });
 // v294 · En tablet, iPad o celular: tocar el costado derecho de una Vista TV pasa a la pantalla siguiente y el izquierdo vuelve a la
 // anterior (como las historias de Instagram); también deslizando el dedo hacia un costado. El tiempo de la pantalla vuelve a empezar.
@@ -29953,7 +29973,7 @@ document.addEventListener("submit", e => {
     toast(`${f.mode === "edit" ? "Guardado" : "Creado"}: “${j.title}” en ${to === "gestioncm" ? "Gestión de Video" : to === "contenidos" ? "Gestión de Contenidos" : (DESIGN_SECS.find(x => x[0] === to) || DESIGN_SECS[0])[1]} · ${j.brand} · fecha límite ${dm(due)}.`); return; }
   if (e.target.id === "personForm"){ e.preventDefault();
     const fixId = e.target.dataset.fix || "";
-    const name = $("#pName").value.trim(), user = $("#pUser").value.trim(), email = $("#pEmail").value.trim(), role = $("#pRole").value, pass = fixId ? "" : $("#pPass").value;
+    const name = $("#pName").value.trim(), user = $("#pUser").value.trim(), email = $("#pEmail").value.trim(), pick = $("#pRole").value, role = PERFILES[pick] || pick, pass = fixId ? "" : $("#pPass").value; // v528: pick puede ser un perfil
     if (!name || !USER_RE.test(user)){ toast("Completá nombre y un usuario de ingreso (de 2 a 30 letras o números, sin espacios ni tildes)."); return; }
     if (userTaken(user)){ toast(`El usuario “${user}” ya lo tiene otra persona.`); return; }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Revisá el email (o dejalo vacío)."); return; }
@@ -29962,12 +29982,13 @@ document.addEventListener("submit", e => {
     const id = fixId || "u" + Date.now();
     const bd = $("#pBday").value, second = [...document.querySelectorAll('input[name="pSecond"]:checked')].map(x => x.value).filter(b => b !== $("#pMain").value);
     const person = { id, username:user, workPhone:$("#pWork").value.trim(), phone:$("#pPhone").value.trim(), phone2:$("#pPhone2").value.trim() || null, mainBrand:$("#pMain").value, birthday: bd ? bd.slice(5) : null, ...(bd && +bd.slice(0, 4) > 1900 ? { birthYear:+bd.slice(0, 4) } : {}), ...(second.length ? { secondBrands:second } : {}), skills:$("#pSkills").value.split(",").map(x => x.trim()).filter(Boolean), ...(pass ? { tempPass:pass } : {}), name, email, cargo:role === "Diseñador" ? "Diseñador" : role === "CM" ? "Community Manager" : role === "Admin" ? "Gerencia" : role === "Comercial" ? "Comercial" : role === "TV" ? "Televisores de la oficina" : role === "Administración" ? "Administración de Marketing" : "Administración", role, brands:role === "Comercial" ? [...PC_BRANDS] : null, perms:new Set(ROLE_DEFAULTS[role]), active:true, mustChange:fixId ? !userUI.accts?.[fixId]?.signedIn : true, last:null };
+    if (PERFILES[pick]) person.perfil = pick; // v528
     const btn = e.target.querySelector('[type="submit"]'); btn.disabled = true;
     if (fixId){ PEOPLE.push(person); userUI.fixId = null; refreshPeople(); render(); window.RMH?.flushNow?.(); // v360: la cuenta ya existe: solo la ficha
       toast(`Listo: la ficha de ${name} quedó guardada${person.mustChange ? `. Si no tenés su contraseña provisoria, tocá “Restablecer contraseña”.` : "."}`); return; }
-    RMH.admin({ action:"create", person_id:id, email, role, password:pass, username:user }).then(ok => { btn.disabled = false; if (!ok) return;
+    RMH.admin({ action:"create", person_id:id, email, role:pick, password:pass, username:user }).then(ok => { btn.disabled = false; if (!ok) return;
       PEOPLE.push(person); window.RMH?.flushNow?.(); // v360: la ficha se guarda enseguida (antes, si se cerraba o se recargaba al toque, la cuenta quedaba sin ficha)
-      userUI.newOpen = false; userUI.lastPass = { name, pass, user }; refreshPeople(); render(); toast(`${name} fue creado como ${role}. Ya puede entrar con su usuario (${user}) y la contraseña provisoria.`); }); }
+      userUI.newOpen = false; userUI.lastPass = { name, pass, user }; refreshPeople(); render(); toast(`${name} fue creado como ${pick}. Ya puede entrar con su usuario (${user}) y la contraseña provisoria.`); }); }
   else if (e.target.id === "bdForm"){ e.preventDefault();
     const d = +$("#bdDay").value, m = +$("#bdMonth").value;
     if (!d || !m){ toast("Elegí día y mes."); return; }
