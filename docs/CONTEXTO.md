@@ -198,6 +198,11 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v526 · Espacios publicitarios: un inicio más atractivo (29/12/2026):** pedido de Fede: «está bien la carga pero hace falta en el inicio que se vea más atractivo… íconos, partes».
+  - **Portada** (`.sphero`): el ícono grande, el título, una línea de qué es, tres números (al aire hoy, empiezan esta semana, sin fechas o del mes) y los botones; a la derecha, hasta 4 imágenes de lo que está al aire (o lo último cargado), que se tocan para abrir su ficha. Sin contenido, los íconos de los seis tipos.
+  - **Un recuadro por tipo** (`.spty`, reemplaza las pestañas de los tipos): su ícono y color, cuántos hay y cuántos al aire (TV: salidas por día; pantallas: en cuántos locales). Tocás uno y muestra ese tipo.
+  - **Al aire hoy / Del mes / Todo** como un selector (`.spseg`); las 4 cajas de números de antes quedaron en la portada y en los recuadros.
+  - Prueba: `t2.js` (portada, imágenes, recuadros, celular) y la de v523: todo OK.
 - **v525 · Espacios publicitarios: la ficha de carga, más simple y visual (29/12/2026):** pedido de Fede: «que la parte de carga sea no tan confusa, más agradable para la vista, que se vea la imagen miniatura… más minimalista y fácil de verificar los contenidos».
   - **Arriba, lo que tiene y lo que falta** (`spChkH`): cuatro casillas (Contenido, Qué es, Cuándo, Dónde) en verde si está, en naranja si falta, o «Lo completa Diamela y Marlene» para los del equipo. Se actualiza mientras se escribe (`spChkUpd`).
   - **Primero el contenido, en miniaturas** (`.sptiles`): cada imagen o video es una tarjetita con su miniatura (el video se mueve sin sonido), nombre, «original en Drive» y quién lo subió; se toca para verlo en grande (con flechas si hay varios). Encima, el botón al original en Drive y la X para quitarlo. El recuadro para subir se toca **o se le arrastra el archivo** (`spUpFiles`, `data-spdrop`); mientras sube, el avance es una miniatura más con la tapa del video. El link de YouTube o Drive quedó escondido en «¿Está en YouTube o en Drive? Pegá el link».
