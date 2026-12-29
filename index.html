@@ -6236,6 +6236,7 @@ const ROLE_DEFAULTS = {
   "Revisor": ["inbox"],
   "Comercial": ["dashboard","pedcom"], // v423
   "TV": ["tvpant"],
+  "Pasantía": ["banco","comercial","pedcom"], // v521: fijo (PASANTIA_SEE): no se cambia por persona
   "Administración": ["dashboard","inicio","planmes","mensajes","comercial","notas","redes","reportes","staff"], // v498: + Team MKT, para que completen sus datos (pedido de Fede) // v464: + el Informe mensual, solo la parte de Redes sociales // v421: lo general, su área (siempre), la Solicitud de pedidos (siempre) e Informe Redes; sin Informe mensual, Pauta Meta Ads, Recursos ni Equipo
 };
 const PEOPLE = [
@@ -6271,7 +6272,7 @@ function upgradePerms12(p){ const v = p.permsV || 1; if (v >= 12) return;
   if (p.role === "Administración") p.perms = new Set(ROLE_DEFAULTS["Administración"]);
   p.permsV = 12; }
 let DESIGNERS = [];
-const ROLES = ["Admin total","Admin","Diseñador","CM","Administración","Revisor","Comercial","TV"]; // v401: Administración (Administración de Marketing)
+const ROLES = ["Admin total","Admin","Diseñador","CM","Administración","Revisor","Comercial","TV","Pasantía"]; // v521: + Pasantía · v401: Administración (Administración de Marketing)
 // v475 · «Admin digital» (Alyssa): por dentro sigue siendo Admin total (autoriza y confirma todo lo de Diseño gráfico y CM, recibe
 // sus avisos, usuarios y permisos), pero sin nada de Administración de Marketing: ni el menú, ni los datos (tampoco en sync.js ni
 // en la base: can_access_state la deja afuera de s:ADM_*), ni el chat de Administración. Fede queda como el único Admin total.
@@ -6292,7 +6293,13 @@ const COMERCIAL_SEE = ["dashboard","pedcom","videohub","bienvenida","perfil","co
 // para cada uno (Vista TV → Pantallas TV). Sin menú, sin chat y sin avisos emergentes; la base no le deja guardar nada más que su presencia.
 const isTV = () => viewer?.role === "TV";
 const TV_SEE = ["tvpant","tv","tvredes","tvimpacto"];
-const sinChat = pp => !!pp && (!!pp.noChat || pp.role === "Revisor" || pp.role === "Comercial" || pp.role === "TV");
+// Pasantía (v521): un usuario compartido (pueden entrar dos personas a la vez) para que todos los productos de Comercial tengan
+// foto. Solo ve el Banco de Imágenes (ve, sube fotos y completa los datos) y el área Comercial (las ofertas de los Excel y los
+// Pedidos de Comercial, solo para ver; desde «Falta foto» sube o conecta la foto). Sin nombre ni perfil, sin chat, sin avisos,
+// sin Inicio ni Team MKT, sin Configuración (no cambia la contraseña compartida). La base tampoco le deja leer ni guardar otra cosa.
+const isPasantia = () => viewer?.role === "Pasantía";
+const PASANTIA_SEE = ["banco","comercial","pedcom"];
+const sinChat = pp => !!pp && (!!pp.noChat || pp.role === "Revisor" || pp.role === "Comercial" || pp.role === "TV" || pp.role === "Pasantía");
 const ROLE_INFO = {
   "Admin total":"Configura y controla todo: usuarios, permisos, marcas y cierres de mes.",
   "Admin digital":"Todo lo de Admin total (autoriza y confirma Diseño gráfico y CM, recibe sus avisos, usuarios y permisos) menos Administración de Marketing.",
@@ -6303,6 +6310,7 @@ const ROLE_INFO = {
   "Comercial":"Compradores: Dashboard limitado (seguidores, publicaciones con su fecha y demográfico de Superseis, Stock y Delimarket), las ofertas de Comercial y la hoja para pedir activaciones (con su calendario). No ve el chat, el equipo ni el proceso de Diseño o CM: solo sus pedidos y cuándo se publicaron.",
   "Administración":"Administración de Marketing (Marlene y su equipo): lo general (Dashboard, Inicio, Planificación, Chat, Comercial, Bloc de notas), su área (Panel de Trabajo: Tablero de trabajos, Eventos, Implementación en locales, Facturas e Informe del mes), la Solicitud de pedidos, Informe Redes y Team MKT (para completar sus datos). No ve Diseño gráfico, CM, Informe mensual, Pauta Meta Ads, Recursos ni el resto de Equipo (Admin total le puede habilitar secciones).",
   "TV":"Para los televisores de la oficina: con el usuario tv1, tv2, tv3 o tv4 entra directo a esa TV; con “tv” elige con los botones TV 1, TV 2, TV 3 y TV 4. Cada TV muestra la pantalla que Admin total eligió en Vista TV → Pantallas TV. No ve el menú, el chat ni nada más.",
+  "Pasantía":"Usuario compartido de pasantía (pueden entrar dos personas a la vez): solo el Banco de Imágenes (ver, subir fotos y completar los datos) y el área Comercial (las ofertas y los Pedidos de Comercial, solo para ver; desde «Falta foto» sube o conecta la foto). Sin chat, sin avisos, sin perfil ni Configuración.",
 };
 let resetRequests = [];
 let userUI = { newOpen:false, confirm:null, lastPass:null };
@@ -6918,7 +6926,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v520";
+const APP_VER = "v521";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -9188,7 +9196,7 @@ const canMember = key => ONLY_AT.includes(key) || ONLY_ADMINS.includes(key) ? fa
   : key === "tendg" ? can("paneldg") : key === "tencm" || key === "noticias" ? can("panelcm") : key === "caldg" ? ["pedidos","cartel","web","pantallas"].some(k => can(k)) : key === "calcm" ? can("plan") : key === "gcm" || key === "calact" ? CM_GEST.some(k => can(k))
   : key === "paneldg" ? PANEL_DG_KEYS.some(k => can(k)) : key === "panelcm" ? PANEL_CM_KEYS.some(k => can(k)) : viewer.perms.has(key);
 const GONE_KEYS = ["planmes","copys"]; // v424: Planificación del mes y Generador de copy se sacaron de la app (pedido de Admin total; lo guardado en la base queda)
-const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : key === "adminf" ? admInfCan() /* v468: el Informe de Administración, solo Marlene, Admin y Admin total */ : key === "admloc" ? locSees() /* v490: Locales, todo el equipo */ : key === "admvideo" ? locSees() /* v493: el Video Administración, todo el equipo */ : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "pubventa" ? pvCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
+const can = key => GONE_KEYS.includes(key) ? false : isTV() ? TV_SEE.includes(key) : isPasantia() ? PASANTIA_SEE.includes(key) /* v521 */ : key === "postext" ? ["Admin total","CM"].includes(viewer?.role) : isRevisor() ? REVISOR_SEE.includes(key) : isComercial() ? COMERCIAL_SEE.includes(key) : key === "adminf" ? admInfCan() /* v468: el Informe de Administración, solo Marlene, Admin y Admin total */ : key === "admloc" ? locSees() /* v490: Locales, todo el equipo */ : key === "admvideo" ? locSees() /* v493: el Video Administración, todo el equipo */ : ADM_KEYS.includes(key) ? admSees() : key === "seguimiento" ? segCan() : key === "resumen" ? reCan() : key === "pubventa" ? pvCan() : key === "compnac" ? cnCan() : key === "influencers" ? iflCan() : key === "pedcom" ? isAdminAny() : key === "solped" ? isAdminAny() || isAdmRole() : key === "reportes" && isAdmRole() ? !!viewer?.perms?.has?.("reportes") : /* v464: Administración, el Informe mensual (solo Redes sociales) */ key === "copys" ? ["Admin total","Admin","CM"].includes(viewer?.role) : key === "mensajes" && viewer?.noChat ? false : isAdminAny() ? canAdmin(key) : canMember(key); // noChat: sin Chat Retail MKT (Usuarios y permisos)
 const myGroups = () => viewer.brands || GROUPS;
 const seesBrand = b => myGroups().includes(groupOf(b));
 const myBrands = () => Object.keys(BRANDS).filter(seesBrand);
@@ -9347,7 +9355,7 @@ document.addEventListener("click", e => {
 let gsUI = { open:false, q:"", st:"Todos", area:"Todas", list:null };
 const GS_ST = [["Todos", ""], ["En proceso", "#f59e0b"], ["Pendiente", "#ef4444"], ["En pausa", "#94a3b8"], ["Cancelado", "#64748b"], ["Terminado", "#16a34a"]];
 const GS_AREAS = ["Todas", "Diseño gráfico", "CM", "Contenidos", "Publicaciones", "Canal de WhatsApp", "Actividades", "Solicitud de pedidos"];
-const gsCan = () => !!viewer && viewer.role !== "TV" && !isComercial();
+const gsCan = () => !!viewer && viewer.role !== "TV" && !isComercial() && !isPasantia();
 const gsNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const gsTxt = h => String(h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&[a-z]+;/g, " ");
 const gsGroup = (st, done) => st === CANCEL || st === "No ejecutable" ? "Cancelado" : st === PAUSE ? "En pausa" : done ? "Terminado" : st === "Pendiente" || st === "Enviado" ? "Pendiente" : "En proceso";
@@ -15172,7 +15180,7 @@ const PERM_EXTRA = ["comercial","inbox","reclamos","escraches","ideas"]; // secc
 const permSections = () => SECTIONS.filter(sc => !GONE_KEYS.includes(sc.k) && (!sc.virtual || PERM_EXTRA.includes(sc.k)) && !ONLY_AT.includes(sc.k) && !ONLY_ADMINS.includes(sc.k));
 function permSheet(){
   const secs = permSections(), groups = [...new Set(secs.map(sc => sc.g))];
-  const members = PEOPLE.filter(pp => pp.active && !["Admin total","Admin","Revisor","Comercial","TV"].includes(pp.role)), admins = PEOPLE.filter(pp => pp.active && (pp.role === "Admin total" || pp.role === "Admin"));
+  const members = PEOPLE.filter(pp => pp.active && !["Admin total","Admin","Revisor","Comercial","TV","Pasantía"].includes(pp.role)), admins = PEOPLE.filter(pp => pp.active && (pp.role === "Admin total" || pp.role === "Admin"));
   const card = pp => { const on = secs.filter(sc => pp.perms.has(sc.k)).length, basic = ROLE_BASIC.length === on && ROLE_BASIC.every(k => pp.perms.has(k));
     return `<section class="pxcard"><header><div class="person">${avatarHTML(pp)}<div><b>${esc(pp.name)}</b><span>${esc(roleTxt(pp))}${pp.cargo ? " · " + esc(pp.cargo) : ""}</span></div></div>
       <div class="pxhead"><span class="pxsum${basic ? " basic" : ""}">${basic ? "Ve solo lo básico" : `Ve ${on} de ${secs.length}`}</span><button type="button" class="btn sm" data-pxpreset="${pp.id}|basic">Dejar solo lo básico</button><button type="button" class="btn sm" data-pxpreset="${pp.id}|all">Activar todo</button></div></header>
@@ -15451,7 +15459,7 @@ function statusMenu(){
     <p class="note" style="margin:0">“Fuera de línea” se pone solo cuando cerrás la app.</p></div>`;
 }
 // Selector de estado en el área del usuario (barra lateral) y en el Chat.
-function statusChip(at = "chat"){ if (!viewer) return ""; const p = presenceOf(viewer.id); return `<button type="button" class="stchip" data-stopen="${at}" aria-haspopup="dialog" aria-expanded="${chatUI.status === at}" style="--c:${p.c}"><i class="stdot"></i>${p.l}</button>`; }
+function statusChip(at = "chat"){ if (!viewer || isPasantia()) return ""; /* v521: Pasantía no tiene chat ni estado */ const p = presenceOf(viewer.id); return `<button type="button" class="stchip" data-stopen="${at}" aria-haspopup="dialog" aria-expanded="${chatUI.status === at}" style="--c:${p.c}"><i class="stdot"></i>${p.l}</button>`; }
 document.addEventListener("click", e => {
   const o = e.target.closest("[data-stopen]"); if (o){ e.preventDefault(); chatUI.status = chatUI.status === o.dataset.stopen ? false : o.dataset.stopen; render(); return; }
   const s = e.target.closest("[data-stset]"); if (s) return setMyStatus(s.dataset.stset);
@@ -16093,7 +16101,7 @@ const chatConvUnread = () => { const o = {}; // conversación → mensajes sin l
   return o; };
 // v233: el rol Admin (control) no tiene ventanas emergentes, sonidos ni avisos del sistema: solo el +N en los botones del
 // chat (que vuelve a 0 al abrir la conversación). Las ventanas son para Diseño gráfico, CM y Admin total.
-const noPops = () => viewer?.role === "Admin" || viewer?.role === "TV"; // TV (v266): sin ventanas ni sonidos en los televisores
+const noPops = () => viewer?.role === "Admin" || viewer?.role === "TV" || viewer?.role === "Pasantía"; // v521: Pasantía tampoco // TV (v266): sin ventanas ni sonidos en los televisores
 function chatNotify(){
   if (!viewer || sinChat(viewer)) return; markDelivered(); const n = chatUnreadTotal(), loud = chatUnreadLoud();
   if (chatLastTotal !== null && n > chatLastTotal) setTimeout(bumpChatBadges, 0);
@@ -18615,7 +18623,7 @@ let AVISOS = [
   { id:3, title:"Entrega de material para el nuevo local", text:"Todo el material de cartelería del nuevo local de Stock tiene que estar aprobado antes del 10/10.", to:["Diseñador"], level:"Urgente", from:"2026-09-28", until:"2026-10-10", by:"alyssa", date:"2026-09-23", seen:[] },
 ];
 let avUI = { form:false, imgs:[] };
-const avFor = (a, pp) => pp.role !== "TV" && (a.to.includes("todos") || a.to.includes(pp.role) || a.to.includes("p:" + pp.id) || (a.to.includes("admins") && ["Admin total","Admin"].includes(pp.role))); // TV (v266): los avisos no salen en los televisores
+const avFor = (a, pp) => pp.role !== "TV" && pp.role !== "Pasantía" && (a.to.includes("todos") || a.to.includes(pp.role) || a.to.includes("p:" + pp.id) || (a.to.includes("admins") && ["Admin total","Admin"].includes(pp.role))); // TV (v266): los avisos no salen en los televisores
 const avState = a => TODAY < a.from ? "Programado" : TODAY > a.until ? "Vencido" : "Activo";
 const avActiveFor = pp => AVISOS.filter(a => avState(a) === "Activo" && avFor(a, pp));
 const avRange = a => a.from === a.until ? `el ${dm(a.from)}` : `del ${dm(a.from)} al ${dm(a.until)}`;
@@ -20150,9 +20158,9 @@ function pcDetail(p){
   ${derive ? `<section class="panel pcderive"><h2 class="pmh">${pmIco("route")}Pasar el pedido</h2><p class="note" style="margin:0 0 10px">Se abre el pedido con todo lo que cargó ${esc(other)} (nombre, supermercados, la hoja, los archivos y la fecha de publicación). Completá lo que falte y guardalo: queda en su sección, le llega a quien lo tenga que hacer y el pedido pasa a <b style="color:#a855f7">En curso</b>. Cuando el CM lo aprueba para publicar, pasa solo a <b style="color:#22c55e">Finalizado</b>.</p>
     ${pcFaltan(p) ? `<p class="note pcwarn" style="margin:0 0 8px">${icon("file-pen")} Primero cargá los datos del pedido (arriba): con eso se arma el trabajo de Diseño.</p>` : ""}<div class="chips">${pcFaltan(p) ? "" : `<button type="button" class="btn primary" data-pcderive="Diseño">${icon("palette")} Pasar a Diseño gráfico</button><button type="button" class="btn primary" data-pcderive="Contenidos">${icon("shapes")} Pasar a CM (contenidos gráficos)</button>`}${dsgOff ? `<button type="button" class="btn" data-pcdsg="off" title="Lo trabaja solo Administración de Marketing">${icon("ban")} No necesita Diseño gráfico</button>` : ""}</div></section>` : ""}
   ${nd && !fin ? `<section class="panel pcnodsg"><h2 class="pmh">${pmIco("palette")}Sin Diseño gráfico</h2><p class="note" style="margin:0${at ? " 0 10px" : ""}">Este pedido no pasa por Diseño gráfico: lo trabaja solo Administración de Marketing (${esc(pcAdmLeadN())}). Pasa a <b style="color:#a855f7">En curso</b> cuando lo pasan al Tablero de trabajos y a <b style="color:#22c55e">Finalizado</b> cuando está en los locales.</p>${at ? `<div class="chips"><button type="button" class="btn" data-pcdsg="on">${icon("palette")} Sí necesita Diseño gráfico</button></div>` : ""}</section>` : ""}
-  ${!isComercial() && j && !pcEq(p) ? `<section class="panel"><h2 class="pmh">${pmIco("route")}Dónde está</h2><p style="margin:0 0 8px">${j.area === "Contenidos" ? "Gestión de Contenidos (CM)" : "Diseño gráfico"} · <b>${esc(j.title)}</b> · ${esc(j.owner || "Sin asignar")} · ${esc(j.status)}${jobPubsOf(j).length ? " · publicación: " + jobPubsOf(j).map(x => `${esc(x.cm || "")} ${dm(x.date)} (${esc(x.status)})`).join(", ") : ""}</p>
+  ${!isComercial() && !isPasantia() && j && !pcEq(p) ? `<section class="panel"><h2 class="pmh">${pmIco("route")}Dónde está</h2><p style="margin:0 0 8px">${j.area === "Contenidos" ? "Gestión de Contenidos (CM)" : "Diseño gráfico"} · <b>${esc(j.title)}</b> · ${esc(j.owner || "Sin asignar")} · ${esc(j.status)}${jobPubsOf(j).length ? " · publicación: " + jobPubsOf(j).map(x => `${esc(x.cm || "")} ${dm(x.date)} (${esc(x.status)})`).join(", ") : ""}</p>
     <div class="chips"><button type="button" class="btn" data-pcjob="${esc(j.id)}">${icon("eye")} Ver el trabajo</button></div><p class="note" style="margin:8px 0 0">Pasa solo a Finalizado cuando el CM deja la publicación Programada, Publicada o Pautada.</p></section>` : ""}
-  ${!isComercial() && p.job && !j ? `<p class="note">${icon("triangle-alert")} El trabajo que salió de este pedido ya no está (lo borraron).${at ? ` Podés volver a pasarlo:` : ""}</p>${at ? `<div class="chips"><button type="button" class="btn" data-pcderive="Diseño">${icon("palette")} Pasar a Diseño gráfico</button><button type="button" class="btn" data-pcderive="Contenidos">${icon("shapes")} Pasar a CM</button></div>` : ""}` : ""}
+  ${!isComercial() && !isPasantia() && p.job && !j ? `<p class="note">${icon("triangle-alert")} El trabajo que salió de este pedido ya no está (lo borraron).${at ? ` Podés volver a pasarlo:` : ""}</p>${at ? `<div class="chips"><button type="button" class="btn" data-pcderive="Diseño">${icon("palette")} Pasar a Diseño gráfico</button><button type="button" class="btn" data-pcderive="Contenidos">${icon("shapes")} Pasar a CM</button></div>` : ""}` : ""}
   ${pcSt(p) === "No ejecutable" || pcEq(p) ? "" : pcTeam(p)}
   <section class="panel"><h2 class="pmh">${pmIco("clipboard-list")}El pedido</h2><dl class="pcdl">
     ${row(pcEq(p) ? "Para" : "Supermercados", (p.brands || []).map(brandTag).join(" "))}${pcEq(p) ? row("Locales", pcLocTxt(p.locs).map(x => `<span class="pcfl">${esc(x)}</span>`).join("")) : ""}${row(pcEq(p) ? "Marcas o proveedores" : "Marcas", esc(p.marcas || ""))}${row("Qué necesita", esc(p.pedido === "Otro" ? p.pedOtro || "Otro" : p.pedido || ""))}${pcEq(p) ? row("Quién lo trabaja", nd ? "Solo Administración de Marketing (sin Diseño gráfico)" : `Diseño gráfico${admOff() ? "" : p.admReq !== false ? " + Administración de Marketing (presupuesto e impresión)" : " (sin Administración)"}`) : ""}
@@ -22813,7 +22821,7 @@ const ADM_HIDE = ADM_DIGITAL, admOff = () => ADM_HIDE.includes(viewer?.id); // v
 const admSees = () => !!viewer && !admOff() && (isAdmRole() || isAdminAny());
 // v490 · Locales lo ve todo el equipo (pedido de Fede: «solo esa parte que vean todos»), solo para ver: lo cargan y lo cambian
 // Administración y los Admin, como siempre (admEdit("loc"); también en la base). No el Revisor, Comercial ni las TV.
-const locSees = () => !!viewer && !isTV() && !isRevisor() && !isComercial();
+const locSees = () => !!viewer && !isTV() && !isRevisor() && !isComercial() && !isPasantia();
 // v486 · La jefa del área (Marlene: admFunc "lider", «Supervisora administrativa de marketing»): ve y cambia todo lo del área.
 const admBoss = pp => !!pp && pp.role === "Administración" && pp.admFunc === "lider";
 // v504 · Entre los Admin, el dinero (Informe del mes, Presupuesto y precios) es solo de Patricia y Emanuel: Enrique Ortiz también es
@@ -27466,11 +27474,11 @@ const TB_ICO = { "messages-square":'<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 
   "list-checks":'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   palette:'<circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
 };
-const tbIcon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TB_ICO[n]}</svg>`;
+const tbIcon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TB_ICO[n] || ICONS[n] || ""}</svg>`; // v521: si la barra no tiene el ícono propio, el de la app (Banco, Comercial, Pedidos)
 function renderTabbar(){
   const tb = document.getElementById("tabbar"); if (!tb) return;
   const work = isRevisor() ? ["inbox","Mensajes","messages-square"] : isDesigner() ? ["paneldg","Trabajo","layout-grid"] : viewer.role === "CM" ? ["panelcm","Trabajo","layout-grid"] : isAdmRole() ? ["admpanel","Trabajo","layout-grid"] : ["dashboard","Dashboard","layout-dashboard"];
-  const tabs = (isComercial() ? [["pedcom","Mis pedidos","list-checks"],["dashboard","Dashboard","layout-dashboard"]] : [["inicio","Inicio","house"],work,["mensajes","Chat","messages-square"]]).filter(([k]) => can(k));
+  const tabs = (isPasantia() ? [["banco","Banco","images"],["comercial","Comercial","tags"],["pedcom","Pedidos","shopping-bag"]] : isComercial() ? [["pedcom","Mis pedidos","list-checks"],["dashboard","Dashboard","layout-dashboard"]] : [["inicio","Inicio","house"],work,["mensajes","Chat","messages-square"]]).filter(([k]) => can(k));
   const cnt = k => { const w = k === "paneldg" || k === "panelcm", n = k === "inicio" ? alerts().length : k === "mensajes" ? chatUnreadTotal() : k === "pedcom" ? pcBadgeN() : workPend(k);
     return n ? `<span class="tbc"${w ? ` title="${k === "paneldg" ? `${n} pedido${n === 1 ? "" : "s"} sin terminar` : `${n} pedido${n === 1 ? "" : "s"} sin abrir`}"` : ""}>${w ? "+" : ""}${n > 99 ? "99+" : n}</span>` : ""; };
   const open = document.querySelector(".side")?.classList.contains("open");
@@ -27512,7 +27520,7 @@ function renderNav(){
   const mt = document.querySelector(".menubtn .mb-t"), cur = SECTIONS.find(x => x.k === page); if (mt) mt.textContent = cur ? cur.l : ({ perfil:"Mi perfil", config:"Configuración", sugerencias:"Sugerencias" }[page] || "Menú");
   const sc = document.getElementById("sugCount"), nNew = viewer.role === "Admin total" ? SUGGESTIONS.filter(x => x.status === "Recibida").length : unseenReplies();
   if (sc){ sc.hidden = !nNew; sc.textContent = nNew; sc.title = viewer.role === "Admin total" ? "Sugerencias sin responder" : "Respuestas nuevas"; }
-  document.querySelectorAll(".side-foot [data-page]").forEach(el => { if (["sugerencias","encuestas"].includes(el.dataset.page)) el.hidden = !can(el.dataset.page); });
+  document.querySelectorAll(".side-foot [data-page]").forEach(el => { if (["sugerencias","encuestas"].includes(el.dataset.page)) el.hidden = !can(el.dataset.page); else if (el.dataset.page === "config") el.hidden = isPasantia(); }); // v521: Pasantía sin Configuración (la contraseña es compartida)
   document.querySelector(".sugbtn:not(.msgbtn):not(.svbtn)")?.classList.toggle("on", page === "sugerencias");
   document.querySelector(".svbtn")?.classList.toggle("on", page === "encuestas");
   const svc = document.getElementById("svCount"), nsv = pendingSurveys().length; if (svc){ svc.hidden = !nsv; svc.textContent = nsv; }
@@ -27524,12 +27532,12 @@ function renderNav(){
   const segBtn = can("seguimiento") ? `<a href="#seguimiento" data-page="seguimiento" class="segnav${page === "seguimiento" ? " on" : ""}" title="Panel Interactivo de Seguimiento de Marketing">${icon("chart-gantt")}<span><b>Panel de Seguimiento</b><small>Reuniones y seguimiento de procesos</small></span>${(() => { const u = segUrgMine().length; return u ? `<em class="segnavb" title="${u} tarea${u === 1 ? "" : "s"} tuya${u === 1 ? "" : "s"} atrasada${u === 1 ? "" : "s"} o para entregar en 3 días o menos">${u}</em>` : ""; })()}</a>` : ""; // v375: sección destacada, arriba de todo
   const reBtn = can("resumen") ? `<a href="#resumen" data-page="resumen" class="segnav renav${page === "resumen" ? " on" : ""}" title="Resumen ejecutivo de las redes de Superseis, Stock y Delimarket">${icon("presentation")}<span><b>Resumen ejecutivo</b><small>Superseis, Stock y Delimarket</small></span></a>` : ""; // v400
   const pvBtn = can("pubventa") ? `<a href="#pubventa" data-page="pubventa" class="segnav pvnav${page === "pubventa" ? " on" : ""}" title="Productos que publicamos y cuánto se vendieron">${icon("chart-column")}<span><b>Publicado y alcance</b><small>Productos publicados y sus ventas</small></span></a>` : ""; // v516
-  const navG = groups.filter(g => SECTIONS.some(s => s.g === g && can(s.k) && (!s.hide || (isRevisor() && s.k === "inbox")))), anyOpen = !isRevisor() && !isComercial() && navG.some(g => g !== "Solicitud de pedidos" && !navClosed.has(g)); // Solicitud de pedidos es un solo botón (no se despliega)
+  const navG = groups.filter(g => SECTIONS.some(s => s.g === g && can(s.k) && (!s.hide || (isRevisor() && s.k === "inbox")))), anyOpen = !isRevisor() && !isComercial() && !isPasantia() && navG.some(g => g !== "Solicitud de pedidos" && !navClosed.has(g)); // Solicitud de pedidos es un solo botón (no se despliega)
   const closeAll = anyOpen ? `<button type="button" class="navcloseall" data-navcloseall title="Cerrar todos los grupos del menú">${icon("chevron-up")}<span>Cerrar todo</span></button>` : ""; // v433
   $("#nav").innerHTML = segBtn + reBtn + pvBtn + closeAll + groups.map(g => {
     const items = SECTIONS.filter(s => s.g === g && can(s.k) && (!s.hide || (isRevisor() && s.k === "inbox")));
     if (!items.length) return "";
-    const shut = !isRevisor() && !isComercial() && navClosed.has(g); // el Revisor tiene una sola sección: siempre a la vista
+    const shut = !isRevisor() && !isComercial() && !isPasantia() && navClosed.has(g); // el Revisor tiene una sola sección: siempre a la vista
     if (g === "Solicitud de pedidos" || (g === "Comercial" && isComercial())) return pcNavGroup(items, shut); // v421 · v491: el comprador (rol Comercial) sigue viendo «Pedidos → Mis pedidos de activaciones»
     return `<div class="nav-group${shut ? " closed" : ""}"><button type="button" class="nav-label navtog" data-navtog="${esc(g)}" aria-expanded="${!shut}">${g}${shut ? items.map(x => navBadge(x.k)).join("") : ""}${icon("chevron-down")}</button>${items.map(s => `<a href="#${s.k}" data-page="${s.k}" title="${esc(s.n || s.l)}" class="${page===s.k || (s.k === "paneldg" && PANEL_DG_KEYS.includes(page)) || (s.k === "panelcm" && PANEL_CM_KEYS.includes(page)) ?"on":""}${s.k === "solped" ? " pcnav" : ""}">${icon(s.i)}<span>${s.n || s.l}</span>${s.k==="mensajes" && chatUnreadTotal() ? `<span class="count msgc">${chatUnreadTotal()}</span>` : ""}${s.k==="alertas" && alerts().length ? `<span class="count">${alerts().length}</span>` : ""}${navBadge(s.k)}</a>`).join("")}</div>`;
   }).join("");
@@ -28030,7 +28038,7 @@ const comPcTxt = i => comPct(i);
 const comCopyTxt = i => [comName(i), comPvpTxt(i) && i.of !== i.pvp ? `Antes: ${comPvpTxt(i)}` : "", `Oferta: ${comOfTxt(i)}`, comPcTxt(i) ? `Descuento: ${comPcTxt(i)}` : ""].filter(Boolean).join("\n");
 // v304 · Check en cada fila: cada uno marca a mano la línea que ya cargó y la fila queda en verde. Es personal: se guarda en
 // comchk:<persona> y lo ve solo quien lo marcó (en cualquier dispositivo). Los compradores (rol Comercial) no lo tienen.
-const comChkOn = () => !!viewer && !isComercial() && !isTV() && !isRevisor();
+const comChkOn = () => !!viewer && !isComercial() && !isTV() && !isRevisor() && !isPasantia(); // v521: Pasantía solo mira
 const comChkKey = (sh, i) => (sh?.name || "") + "|" + comKey(i);
 const comChks = fid => (COM_CHECKS[viewer.id] || {})[fid] || {};
 const comChkBtn = (fid, k, on) => `<button type="button" class="cofck${on ? " on" : ""}" role="checkbox" aria-checked="${on}" data-comck="${esc(fid)}" data-ck="${esc(k)}" title="${on ? "Ya la cargaste · tocá para desmarcar" : "Marcala cuando ya cargaste esta línea"}" aria-label="${on ? "Línea ya cargada" : "Marcar la línea como cargada"}">${on ? icon("check") : ""}</button>`;
@@ -28888,7 +28896,7 @@ let navHist = [];
 const pageName = k => k === "inicio" ? "Inicio" : k === "config" ? "Configuración" : k === "mensajes" ? "Chat" : (SECTIONS.find(s => s.k === k) || {}).l || k;
 function backTo(){
   if (isRevisor()) return null; // el Revisor solo tiene Mensajes de las cuentas
-  const home = can("inicio") ? "inicio" : isComercial() ? "pedcom" : "dashboard", pk = panelOf(page);
+  const home = can("inicio") ? "inicio" : isComercial() ? "pedcom" : isPasantia() ? "banco" : "dashboard", pk = panelOf(page);
   if (page === home) return null;
   if (page === "banco"){ const s = bnkBackStep(); if (s) return { k:"banco", t:s.t, bnk:true }; } // v512: dentro del Banco, un paso para atrás (ver bnkBackStep)
   // v373: con un informe abierto, Volver lleva a las tarjetas del Informe mensual (antes iba a Inicio).
@@ -28950,7 +28958,7 @@ function render(){
   if (page === "seguimiento" && render.prevPage !== "seguimiento"){ segUI.acc = false; segUI.fx = "open"; } // v375: al entrar al panel, “Quién lo ve” cerrado (lo demás queda donde estaba) · v380: con animación de entrada
   render.goingBack = false; render.prevPage = page; render.prevFicha = jobUI.ficha; render.prevForm = jobUI.form;
   if (page === "perfil"){ page = "config"; cfgTab = "perfil"; } // Mi Perfil se edita solo en Configuración // y el de redes, dentro de Diseño para Redes
-  if (!can(page)) page = isTV() ? "tvpant" : can("dashboard") ? "dashboard" : can("inicio") ? "inicio" : isComercial() ? "pedcom" : can("inbox") ? "inbox" : "perfil";
+  if (!can(page)) page = isTV() ? "tvpant" : isPasantia() ? "banco" : can("dashboard") ? "dashboard" : can("inicio") ? "inicio" : isComercial() ? "pedcom" : can("inbox") ? "inbox" : "perfil";
   { const fx = tvFixN(); if (fx && tvKiosk !== fx && !window.RMH?.previewing){ tvKiosk = fx; tvSolo = ""; tvAll = { cur:"" }; try { localStorage.setItem("rmh-tvkiosk", fx); } catch {} } } // v500: tv1…tv4 van directo a su TV
   if (tvOn()){ const v = tvCurView(); if (page !== v) page = v; } // v266: un televisor muestra siempre lo que eligió Admin total (si lo cambia, se cambia solo)
   document.documentElement.classList.toggle("tvrole", isTV()); document.documentElement.classList.toggle("tvkiosk", tvOn());
@@ -28966,7 +28974,7 @@ function render(){
   renderNav();
   if ($("#login").hidden && location.hash.slice(1) !== page) history.replaceState(null, "", "#" + page); // al actualizar, vuelve a esta misma sección
   const ib = document.querySelector(".instbtn"); if (ib) ib.hidden = isInstalledApp();
-  $("#whoami").textContent = nickOf(viewer) + " · " + viewer.role + (viewer.brands ? " · " + viewer.brands.join(", ") : "");
+  $("#whoami").textContent = isPasantia() ? "Pasantía" : nickOf(viewer) + " · " + viewer.role + (viewer.brands ? " · " + viewer.brands.join(", ") : "");
   const vas = $("#viewas"); if (vas.dataset.me !== rmhMe()) refreshPeople(); // v298: Alyssa ve solo a Gisella
   vas.value = viewer.id;
   const ro = isViewOnly() && ["calendario","calhistoria","calcanales","caldiseno","caldg","calcm","plan","pedidos","gestioncm","inicio"].includes(page) ? `<div class="ro">👁 Perfil Admin (control): ves todo el sitio y descargás informes, pero no modificás contenidos, usuarios ni configuración.</div>` : "";
@@ -29044,7 +29052,7 @@ document.addEventListener("click", e => {
 });
 function enterApp(){ setTimeout(() => { if (draftsMerge()) render(); }, 1200); // v369: borradores que quedaron solo en el dispositivo
   try { if (localStorage.getItem("rmh-navreset") || !localStorage.getItem("rmh-navclosed2")) navResetFor(viewer.role); } catch {} setTimeout(seedExamples, 0); setTimeout(tvSeedUsers, 0); setTimeout(() => { const a = spawnRepeats(), b = spawnPostRepeats(); if (a || b) render(); }, 1500); loadPrefs(viewer); applyPrefs(); loadWeather(); presenceOnEnter(); viewer.last = "hoy " + new Date().toTimeString().slice(0,5);
-  const want = enterApp.done ? "" : START_PAGE; enterApp.done = true; page = PAGES[want] && can(want) ? want : isTV() ? "tvpant" : isComercial() ? "pedcom" : "dashboard"; render.lastKey = null; brandFilter = "Todas"; $("#login").hidden = true; $("#changeForm").hidden = true; $("#loginForm").hidden = false; $("#loginMsg").hidden = true; render(); toast(`${hello()}. Entraste como ${viewer.role}.`);
+  const want = enterApp.done ? "" : START_PAGE; enterApp.done = true; page = PAGES[want] && can(want) ? want : isTV() ? "tvpant" : isComercial() ? "pedcom" : isPasantia() ? "banco" : "dashboard"; render.lastKey = null; brandFilter = "Todas"; $("#login").hidden = true; $("#changeForm").hidden = true; $("#loginForm").hidden = false; $("#loginMsg").hidden = true; render(); toast(`${hello()}. Entraste como ${viewer.role}.`);
   if (notifOn() && notifSupported() && Notification.permission === "granted") pushSubscribe().then(ok => { if (ok && page === "config") render(); });
   const oc = new URLSearchParams(location.search).get("chat"); if (oc){ history.replaceState(null, "", location.pathname + "#mensajes"); openChatFrom(oc); }
   const og = new URLSearchParams(location.search).get("go"); if (og){ history.replaceState(null, "", location.pathname); goAlert(og); } }

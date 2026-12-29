@@ -700,6 +700,8 @@ Deno.serve(async (req) => {
   if (!u?.user) return json({ ok: false, error: "Iniciá sesión en la app" }, 401);
   if (!m || !m.active) return json({ ok: false, error: "Sin acceso" }, 403);
   if (m.role === "Revisor") return json({ ok: false, error: "El usuario de revisión no tiene acceso a esto." }, 403); // solo Mensajes de las cuentas
+  // v520 · Pasantía (usuario compartido para cargar las fotos que faltan): solo el Banco de Imágenes y actualizar las ofertas de Comercial.
+  if (m.role === "Pasantía" && !["diag", "comercial_sync", "banco_list", "banco_session", "banco_done"].includes(String(b?.action || ""))) return json({ ok: false, error: "Tu usuario es solo para el Banco de Imágenes y Comercial." }, 403);
   const admin = m.role === "Admin total";
   const c = await cfg();
   try {
