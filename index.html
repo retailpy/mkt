@@ -4940,7 +4940,7 @@ html.light .nav a.pcnav{color:#92400e;background:linear-gradient(90deg,rgba(245,
 .nav a.segnav:hover,.nav a.segnav.on{border-color:#22d3ee;background:rgba(34,211,238,.16);color:#fff}
 @media (max-width:767px){.side.open .nav a.segnav{grid-column:1/-1}}
 /* v516 · Publicado y alcance */
-.pvmore{align-self:center}
+.pvmore{align-self:center}.pvmb{color:var(--muted)}.pvmb i{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;margin-right:7px;flex:none}.pvmb i.ok{background:#4ade80}.pvmb i.w{background:#facc15}.pvmbx{position:relative;padding-right:60px}.pvmbx>.ib{position:absolute;top:14px;right:14px}
 .vd{display:flex;flex-direction:column;gap:18px;min-width:0}.vd h2{margin:0}.vd .panel{margin:0;min-width:0}.vd .panel h2{margin:0 0 12px}.vdh{margin:0}.vd h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--muted)}.vd .note{margin:12px 0 0;max-width:85ch}.vd > .note{margin:0}
 .vdc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:16px}.vdc header{display:flex;align-items:center;gap:8px}.vdc header small{color:var(--faint);font-size:12.5px}.vdv{display:flex;align-items:baseline;gap:10px;margin:10px 0 12px}.vdv > b{font-size:30px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
 .vdp{font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}.vdp.up{color:#4ade80}.vdp.dn{color:#f87171}
@@ -7271,7 +7271,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v544";
+const APP_VER = "v545";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -28226,7 +28226,7 @@ function pPubVenta(){
   const TV = new Set(), tv = { u:0, n:0 }; inM.filter(r => r.k === "ok" && r.now).forEach(r => r.now.d.forEach(d => r.mats.forEach(m => { const k = `${r.p.brand}|${m}|${d}`; if (TV.has(k)) return; TV.add(k); tv.u += pvVal("u", r.p.brand, m, d) || 0; tv.n += pvVal("n", r.p.brand, m, d) || 0; })));
   const kpi = (n, l, d) => `<div class="panel kpi"><div class="l">${l}</div><div class="n">${n}</div><div class="d">${d}</div></div>`, per = pvUI.all ? "desde octubre" : `en ${monthName(MONTH)}`;
   return `<div class="pv"><div class="head"><div><h1>Publicado y alcance</h1><p class="sub">Cómo van las ventas y las redes, y si lo que publicamos se vende más. Solo lo ves vos.</p></div>
-      <div class="chips"><button type="button" class="btn" data-pvtpl>${icon("download")} Excel modelo</button><button type="button" class="btn" data-pvxls>${icon("download")} Descargar lista</button><label class="btn primary pvup${pvUI.busy ? " off" : ""}">${icon("upload")} ${pvUI.busy ? esc(pvUI.busy) : "Cargar ventas por producto"}<input type="file" accept=".xlsx,.csv,.txt,.tsv" multiple data-pvfile ${pvUI.busy ? "disabled" : ""}></label></div></div>
+      <div class="chips">${pvMBtn()}<button type="button" class="btn" data-pvtpl>${icon("download")} Excel modelo</button><button type="button" class="btn" data-pvxls>${icon("download")} Descargar lista</button><label class="btn primary pvup${pvUI.busy ? " off" : ""}">${icon("upload")} ${pvUI.busy ? esc(pvUI.busy) : "Cargar ventas por producto"}<input type="file" accept=".xlsx,.csv,.txt,.tsv" multiple data-pvfile ${pvUI.busy ? "disabled" : ""}></label></div></div>
     ${pvUI.msg ? `<div class="pvmsg${pvUI.msg.bad ? " bad" : ""}" role="status">${icon(pvUI.msg.bad ? "triangle-alert" : "circle-check")}<span>${esc(pvUI.msg.t)}</span><button type="button" class="btn ib" data-pvmsgx aria-label="Cerrar">${icon("x")}</button></div>` : ""}
     ${pvMBox()}
     ${pvCuBox()}
@@ -28427,17 +28427,24 @@ async function pvMAuto(again){
 async function pvMAsk(){
   const M = pvMail, C = window.RMH.correo; if (M.wait || M.run) return;
   M.wait = Date.now(); pvMDraw(); await pvMAuto(); await pvMSt();
-  if (!M.st?.seen){ M.wait = 0; pvMDraw(); return toast("Todavía no se conectó el correo: seguí los pasos de abajo."); }
+  if (!M.st?.seen){ M.wait = 0; pvMDraw(); return toast("Todavía no se conectó el correo: tocá Conectar correo y seguí los pasos."); }
   const seen0 = M.st.seen, j = await C.call("pedir"); if (!j.ok){ M.wait = 0; pvMDraw(); return toast(j.error || "No se pudo pedir la revisión."); }
   while (Date.now() - M.wait < 12 * 6e4){ await new Promise(r => setTimeout(r, pvMAsk.ms || 15e3)); await pvMSt();
     if (M.st.seen !== seen0){ M.wait = 0; const n = pvUI.msg; await pvMAuto(); if (pvUI.msg === n) toast(M.st.error ? "Se revisó el correo, pero hubo un problema: miralo en Publicado y alcance." : "Correo revisado: no hay archivos nuevos."); return pvMDraw(); } }
   M.wait = 0; pvMDraw(); toast("El correo no respondió. Fijate si el script sigue conectado en Google.");
 }
 setTimeout(() => pvMAuto(), 12e3); setInterval(() => { if (!document.hidden) pvMAuto(); }, 15 * 60e3);
+// v545 · el correo ocupa solo un botón chico arriba (el punto: verde al día, amarillo falta algo, gris sin conectar); al tocarlo se abre el cuadro.
+const pvMLate = s => !!s?.seen && Date.now() - Date.parse(s.vivo || s.seen) > 36e5;
+function pvMBtn(){
+  const M = pvMail, s = M.st; if (!s) return ""; const on = !!s.seen, f = on ? pvFalta(pvLoaded()).length : 0, bad = on && (pvMLate(s) || s.error || M.bad.length);
+  return `<button type="button" class="btn pvmb" data-pvmbox aria-expanded="${!!M.show}"><i class="${!on ? "" : bad || f ? "w" : "ok"}"></i>${!on ? "Conectar correo" : M.wait || M.run ? "Revisando…" : bad ? "Correo: revisar" : f ? `Correo: ${f === 1 ? "falta 1 día" : `faltan ${f} días`}` : "Correo al día"}</button>`;
+}
 function pvMBox(){
-  const M = pvMail, s = M.st, falta = pvFalta(pvLoaded()); if (!s) return ""; const on = !!s.seen, late = on && Date.now() - Date.parse(s.vivo || s.seen) > 36e5;
+  if (!pvMail.show) return "";
+  const M = pvMail, s = M.st, falta = pvFalta(pvLoaded()); if (!s) return ""; const on = !!s.seen, late = pvMLate(s);
   const pasos = `<ol><li>Tocá <b>Copiar el script</b>. Tiene una clave adentro: no lo pegues en ningún chat.</li><li>Abrí <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Nuevo proyecto</a> con la cuenta de Gmail donde llegan los correos de ventas.</li><li>Borrá lo que aparece escrito, pegá el script y tocá el disquete (Guardar).</li><li>Arriba, al lado de <b>Depurar</b>, elegí <b>conectar</b> y tocá <b>Ejecutar</b>.</li><li>Google pide permiso: <b>Revisar permisos</b> → tu cuenta → <b>Configuración avanzada</b> → <b>Ir al proyecto (no seguro)</b> → marcá todo → <b>Continuar</b>. Dice “no seguro” porque es un script propio, no una app publicada.</li><li>Cuando abajo diga <b>Listo</b>, volvé acá y tocá <b>Ya lo conecté</b>.</li></ol>`;
-  return `<div class="panel pvstart"><h2>Carga automática desde el correo</h2>
+  return `<div class="panel pvstart pvmbx"><button type="button" class="btn ib" data-pvmbox aria-label="Cerrar">${icon("x")}</button><h2>Carga automática desde el correo</h2>
     <p>${!on ? "Todavía no está conectada. Se hace una sola vez, desde una compu, y después los Excel de Roberto y los PDF de Emanuel entran solos." : late ? `<b>El script de Google no responde desde ${esc(metaWhen(s.vivo || s.seen))}.</b> Abrí el script en Google y tocá Ejecutar en “conectar”.` : `Conectada. El correo se revisa todos los días a las 10:30; si el Excel todavía no llegó, de nuevo cada hora hasta las 18. Última revisión: ${esc(metaWhen(s.seen))}.${s.sentAt ? ` Último archivo: ${esc(s.sent[s.sent.length - 1] || "")}, ${esc(metaWhen(s.sentAt))}.` : ""}`}</p>
     ${on && s.error ? `<p class="note">En la última revisión hubo un problema: ${esc(s.error)}</p>` : ""}
     ${falta.length ? `<p class="note"><b>Faltan las ventas de:</b> ${falta.map(d => `${WEEKDAYS[wdOf(d)].toLowerCase()} ${dm(d)}`).join(", ")}.</p>` : ""}
@@ -28450,6 +28457,7 @@ document.addEventListener("click", async e => {
   if (page !== "pubventa" || !pvCan()) return; const t = s => e.target.closest(s), C = window.RMH?.correo;
   if (t("[data-pvmrun]")){ await pvMAuto(true); return; }
   if (t("[data-pvmask]")) return pvMail.st?.seen ? pvMAsk() : (await pvMSt(), pvMail.st?.seen ? (render(), toast("Correo conectado."), pvMAuto()) : toast("Todavía no se conectó: fijate que en Google diga Listo."));
+  if (t("[data-pvmbox]")){ pvMail.show = !pvMail.show; return render(); }
   if (t("[data-pvmhow]")){ pvMail.open = !pvMail.open; return render(); }
   if (t("[data-pvmcopy]")){ const j = await C.call("script"); if (!j.ok) return toast(j.error || "No se pudo."); try { await navigator.clipboard.writeText(j.script); toast("Script copiado: pegalo en script.google.com."); } catch { toast("El navegador no dejó copiar. Tocá de nuevo Copiar el script."); } return; }
   if (t("[data-pvmdrop]")){ if (!confirm("¿Descartar estos archivos? Los originales quedan en tu correo.")) return; if (await C.del(pvMail.bad)){ pvMail.bad = []; pvMBad.set({}); render(); } else toast("No se pudo. Probá de nuevo."); return; }
