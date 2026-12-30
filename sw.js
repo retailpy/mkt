@@ -1,5 +1,5 @@
 // Retail MKT Hub · service worker: la app abre aunque no haya internet (muestra lo último que se cargó).
-const CACHE = "mkthub-v524";
+const CACHE = "mkthub-v535";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./logo.png", "./logo-wide.png", "./marcas2.png", "./marcas2-claro.png", "./config.js", "./sync.js", "./vendor/supabase.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -23,10 +23,14 @@ self.addEventListener("fetch", e => {
 });
 
 // Notificaciones push del Chat Retail MKT y de trabajos nuevos o correcciones (llegan aunque la app esté cerrada).
+// v531 · En iPhone, iPad y Mac (Safari), y en Firefox, cada aviso que llega se muestra siempre, aunque la app esté abierta:
+// si uno no se muestra, Apple da por hecho que la app manda avisos “mudos” y le corta los avisos (a Alyssa le dejaban de
+// llegar los de CM y Diseño gráfico). En Chrome (Android y compu) se sigue callando solo con la app a la vista: avisa la app.
+const PUSH_ALWAYS = !/Chrome\/|Chromium\//.test((self.navigator && self.navigator.userAgent) || "");
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
-    if (cs.some(c => c.focused && c.visibilityState === "visible")) return; // si la app está a la vista, avisa la propia app
+    if (!PUSH_ALWAYS && cs.some(c => c.focused && c.visibilityState === "visible")) return; // si la app está a la vista, avisa la propia app
     return self.registration.showNotification(d.title || "Chat Retail MKT", { body: d.body || "", tag: d.tag || "rmh-chat", renotify: true, icon: "./icon-192.png", badge: "./icon-192.png", ...(d.vibrate ? { vibrate: d.vibrate, requireInteraction: true } : {}), data: { open: d.open || "", go: d.go || "" } });
   }));
 });
