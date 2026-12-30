@@ -2,6 +2,7 @@
 //   /api/preview?url=https://www.instagram.com/p/...   (con la sesión de la persona: cualquiera del equipo)
 // Solo redes sociales conocidas (Instagram, Facebook, TikTok, YouTube); el resto se muestra como link simple en la app.
 //   /api/preview?img=https://scontent-….cdninstagram.com/…[&w=640]  (v529: una foto de Instagram por la app, para las TV; v543: achicada; ver igImage)
+//   /api/preview?tvlog=…  (v547: el aviso de un televisor, ver tvLog)
 const { memberUser } = require("./_lib/meta");
 
 const NETS = [
@@ -57,7 +58,15 @@ async function igImage(req, res){
 
 async function getJson(u){ const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(6000) }); return r.ok ? r.json() : null; }
 
+// v547 · Aviso de un televisor (por unos días, para ver por qué el de la oficina se reinicia): una línea de texto que queda en
+// los registros de Vercel (qué pantalla, cuánta memoria, cuántas fotos). No guarda nada ni contesta nada.
+function tvLog(req, res){
+  const s = String(req.query.tvlog || "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 900);
+  if (s) console.log("[tv] " + s);
+  res.setHeader("Cache-Control", "no-store"); return res.status(204).end();
+}
 module.exports = async (req, res) => {
+  if (req.query.tvlog !== undefined) return tvLog(req, res); // v547
   if (req.query.img) return igImage(req, res); // v529: la foto de Instagram por la app (ver arriba)
   if (!(await memberUser(req))) return res.status(401).json({ ok: false, error: "No autorizado" });
   let u; try { u = new URL(String(req.query.url || "")); } catch { return res.status(400).json({ ok: false, error: "Link inválido" }); }
