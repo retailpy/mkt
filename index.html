@@ -6593,11 +6593,11 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-jdel
   const j = jobById(b.dataset.jdeliver); if (!j || !hasJob(j, viewer.name) || (j.area !== "CM" && j.status !== "Aprobado")) return; if (j.area === "CM") moveJob(j, j.status === "Publicado" ? "Pautado" : "Publicado"); });
 // Admin total: aprobar o pedir correcciones desde el aviso
 document.addEventListener("click", e => { const b = e.target.closest("[data-nact]"); if (!b) return;
-  const n = NOTIFS.find(x => x.id === +b.dataset.nid);
+  const n = notifById(b.dataset.nid);
   if (n?.dsg){ const p = postById(n.post); if (!p) return; if (b.dataset.nact === "approve") dsgApprove(p); else openDsgFixModal(p); return; }
   if (n?.copy){ const p = n.canal ? canalById(n.post) : postById(n.post); if (!p) return; if (b.dataset.nact === "approve") copyApprove(p); else openCopyFixModal(p); return; }
   const j = n && jobById(n.job); if (!j) return;
-  if (b.dataset.nact === "approve"){ n.read = true; openApproveModal(j); } else openFixModal(j, n); });
+  if (b.dataset.nact === "approve") openApproveModal(j); /* v550: el aviso se cierra al aprobar, no al abrir la ventana (si se cancelaba, desaparecía para todos) */ else openFixModal(j, n); });
 // Revisión de Admin total: aprobar, o pedir cambios con un mensaje que le llega a la persona.
 const reviewStage = j => j.area === "CM" ? "Revisión" : j.status === "En corrección" || j.status === "Corrección realizada" ? "Corrección realizada" : "Boceto finalizado"; // después de una corrección, el diseñador entrega como “Corrección realizada”
 const fixStage = j => j.area === "CM" ? "Corrección" : "En corrección"; // cuando Admin total pide cambios
@@ -7282,7 +7282,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v549";
+const APP_VER = "v550";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -9760,7 +9760,13 @@ function advanceJob(jobId){
 // Avisos: llegan a Admin total cuando entra una sugerencia o cuando un diseñador termina su etapa;
 // y al diseñador cuando Admin total aprueba o pide correcciones.
 let NOTIFS = [], notifSeq = 0;
-function notify(n){ const x = { id:++notifSeq, date:TODAY, time:new Date().toTimeString().slice(0,5), read:false, ...n }; NOTIFS.push(x); notify.here.add(x); }
+// v550 · Cada aviso lleva un número propio (la hora más un número al azar), no uno correlativo: con el correlativo, dos personas (o un
+// dispositivo atrasado) usaban el mismo número y, al combinar lo guardado, un aviso tapaba al otro y no le llegaba a Admin total.
+// Además se guarda enseguida, sin esperar: si se cerraba la app justo después de mandar algo a revisar, el aviso se perdía.
+const newNotifId = () => newNotifId.last = Math.max((newNotifId.last || 0) + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000));
+// El aviso de un número, primero el que es para quien mira (los de antes pueden tener el número repetido).
+const notifById = id => { const L = NOTIFS.filter(n => n.id === +id); return L.find(n => n.to === viewer?.name || (n.to === "admin" && viewer?.role === "Admin total")) || L[0]; };
+function notify(n){ clearTimeout(notify.t); notify.t = setTimeout(() => window.RMH?.flushNow?.(), 0); const x = { id:newNotifId(), date:TODAY, time:new Date().toTimeString().slice(0,5), read:false, ...n }; NOTIFS.push(x); notify.here.add(x); }
 notify.here = new WeakSet(); // avisos creados en este dispositivo (no le saltan a quien los mandó)
 const jobById = id => jobs.find(j => j.id === id);
 // Un aviso de revisión sigue activo mientras el trabajo esté “En revisión”.
@@ -9780,7 +9786,7 @@ const myNotifs = () => NOTIFS.filter(n => n.to === viewer.name && !n.read && not
 function clearDocAlerts(go, postId){
   if (!viewer || window.RMH?.previewing) return;
   const L = alerts().filter(a => (a.go === go || (postId && a.post === postId)) && !a.key.startsWith("hold:")), g = alertsGone(); let add = false; // v301: el recordatorio de “en pausa” no se apaga al abrirlo (se quita con la x: vuelve al otro día)
-  L.forEach(a => { if (a.key.startsWith("n:")){ const n = NOTIFS.find(x => x.id === +a.key.slice(2)); if (n) nMarkRead(n); } else if (!a.key.startsWith("av:")){ g.add(a.key); add = true; } });
+  L.forEach(a => { if (a.key.startsWith("n:")){ const n = notifById(a.key.slice(2)); if (n) nMarkRead(n); } else if (!a.key.startsWith("av:")){ g.add(a.key); add = true; } });
   NOTIFS.forEach(n => { if (!n.read && (n.to === viewer.name || (n.to === "admin" && viewer.role === "Admin total")) && (go === "job:" + n.job && !n.post || go === "pub:" + (n.canal ? "canal:" : "post:") + n.post)) nMarkRead(n); }); // v531: el de Admin total, solo para quien lo abrió
   if (add) try { localStorage.setItem("rmh-agone-" + viewer.id, JSON.stringify([...g].slice(-300))); } catch {}
   if (L.length) setTimeout(renderNav, 0);
@@ -9844,7 +9850,7 @@ function alerts(){
 // Alertas quitadas por la persona (en este dispositivo); los avisos del equipo se marcan como leídos para todos.
 const alertsGone = () => { try { return new Set(JSON.parse(localStorage.getItem("rmh-agone-" + viewer.id) || "[]")); } catch { return new Set(); } };
 function dismissAlert(key){
-  if (key.startsWith("n:")){ const n = NOTIFS.find(x => x.id === +key.slice(2)); if (n) nMarkRead(n); } // v531: el de Admin total, solo para quien lo cierra
+  if (key.startsWith("n:")){ const n = notifById(key.slice(2)); if (n) nMarkRead(n); } // v531: el de Admin total, solo para quien lo cierra
   else if (key.startsWith("av:")){ const a = AVISOS.find(x => x.id == key.slice(3)); if (a && !a.seen.includes(viewer.id)) a.seen.push(viewer.id); }
   else { const g = alertsGone(); g.add(key); try { localStorage.setItem("rmh-agone-" + viewer.id, JSON.stringify([...g].slice(-300))); } catch {} }
   render();

@@ -201,6 +201,9 @@ const RMH = (() => {
   // nueva desde dos dispositivos— se juntan los dos como si hubieran partido de algo vacío (antes ganaba lo de este
   // lado y se perdían los mensajes del otro).
   const CONVO = k => /^(thread|chat):/.test(k);
+  // v550 · Los avisos (s:NOTIFS) de antes pueden tener el mismo número siendo avisos distintos: se reconocen por número,
+  // destinatario, tipo y trabajo. Antes, por el número solo, uno pisaba al otro y el aviso a Admin total desaparecía.
+  const ident = x => typeof x.to === "string" && typeof x.type === "string" ? [x.id, x.to, x.type, x.job || "", x.post || ""].join("|") : x.id;
   function merge(b, l, r, union){
     if (C(l) === C(r)) return l;
     if (b === undefined){
@@ -214,21 +217,22 @@ const RMH = (() => {
     if (C(r) === C(b)) return l;
     if (typeof l === "number" && typeof r === "number") return Math.max(l, r);
     if (hasIds(b) && hasIds(l) && hasIds(r)){
-      const bm = new Map(b.map(x => [x.id, x])), lm = new Map(l.map(x => [x.id, x])), rm = new Map(r.map(x => [x.id, x])), out = [];
+      const bm = new Map(b.map(x => [ident(x), x])), lm = new Map(l.map(x => [ident(x), x])), rm = new Map(r.map(x => [ident(x), x])), out = [];
       r.forEach(x => {
-        const bx = bm.get(x.id), lx = lm.get(x.id);
+        const bx = bm.get(ident(x)), lx = lm.get(ident(x));
         if (!bx || !lx){ if (bx && C(x) === C(bx)) return; out.push(x); return; } // nuevo en el servidor, o borrado acá pero cambiado allá
         out.push(merge(bx, lx, x, union));
       });
       const ids = new Set(out.map(x => x.id));
       l.forEach(x => {
-        if (rm.has(x.id) && bm.has(x.id)) return;
-        if (bm.has(x.id)){ if (C(x) !== C(bm.get(x.id))) out.push(x); return; } // borrado allá pero cambiado acá
-        if (!rm.has(x.id)){ out.push(x); ids.add(x.id); return; } // nuevo acá
-        if (C(x) === C(rm.get(x.id))) return;
+        const k = ident(x);
+        if (rm.has(k) && bm.has(k)) return;
+        if (bm.has(k)){ if (C(x) !== C(bm.get(k))) out.push(x); return; } // borrado allá pero cambiado acá
+        if (!ids.has(x.id)){ out.push(x); ids.add(x.id); return; } // nuevo acá
+        if (rm.has(k) && C(x) === C(rm.get(k))) return;
         if (union){ const i = out.findIndex(y => y.id === x.id); if (i >= 0){ out[i] = merge(undefined, x, out[i], true); return; } } // el mismo mensaje en los dos lados
         // Las dos personas crearon algo con el mismo número: el de acá recibe otro.
-        const nums = [...ids].filter(i => typeof i === "number");
+        const nums = [...ids, ...l.map(y => y.id)].filter(i => typeof i === "number"); // también los de acá, para no repetir el del que sigue
         const id = typeof x.id === "number" ? Math.max(0, ...nums) + 1 : x.id + "-" + Math.random().toString(36).slice(2, 5);
         ids.add(id); out.push({ ...x, id });
       });
@@ -354,7 +358,10 @@ const RMH = (() => {
     const keys = dirtyKeys();
     if (!keys.length){ setStatus(""); return Promise.resolve(); }
     const run = (async () => {
-      try { for (const k of keys) await withTimeout(saveKey(k)); setStatus(""); saveErrShown = false; stashPending(); }
+      // v550: si una colección falla (por ejemplo, la base tardó de más), se guardan igual las otras: antes se cortaba ahí y los
+      // avisos, que van después de los pedidos, no salían hasta el próximo intento (o nunca, si se cerraba la app).
+      let bad = null;
+      try { for (const k of keys) try { await withTimeout(saveKey(k)); } catch (e){ bad = bad || e; if (isAuthErr(e)) break; } if (bad) throw bad; setStatus(""); saveErrShown = false; stashPending(); }
       catch (err){ console.error(err); stashPending(); setStatus("sin guardar"); retryAt = Date.now() + 5000;
         if (isAuthErr(err)) lostSession(); else if (!saveErrShown){ saveErrShown = true; toast("No se pudo guardar: revisá la conexión. Se vuelve a intentar solo."); } }
       finally { if (flushing === run) flushing = null; }
