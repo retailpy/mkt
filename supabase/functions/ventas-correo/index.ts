@@ -1,7 +1,7 @@
 // Retail MKT Hub · ventas que llegan por correo (Publicado y alcance).
-// Un script de Google, en el Gmail del equipo, revisa cada hora los correos de ventas y deja los archivos en el lugar privado «ventas».
-//   Con la clave del script:  url {mid,i,ts,name,type} → permiso para subir ese archivo · fin {sent,error} → deja anotada la revisión
-//   Con la sesión de Fede:    estado · script · desconectar (cambia la clave: el script viejo deja de servir)
+// Un script de Google, en el Gmail del equipo, revisa una vez por día (o cuando se pide desde la app) los correos de ventas y deja los archivos en el lugar privado «ventas».
+//   Con la clave del script:  hay → ¿toca revisar ahora? (lo pregunta cada 5 minutos) · url {mid,i,ts,name,type} → permiso para subir ese archivo · fin {sent,error} → deja anotada la revisión
+//   Con la sesión de Fede:    estado · pedir (revisar ahora) · script · desconectar (cambia la clave: el script viejo deja de servir)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -14,9 +14,15 @@ const json = (body: unknown, status = 200) =>
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 const now = () => new Date().toISOString();
+// La revisión del día: 15:00 de Paraguay (18:00 UTC), cuando ya suelen haber llegado los correos. Si algo falló, se reintenta a la hora.
+const HORA_UTC = 18, ms = (t: string | null) => t ? Date.parse(t) : 0;
+const toca = (c: any) => {
+  const n = Date.now(), d = new Date(n); d.setUTCHours(HORA_UTC, 0, 0, 0); if (+d > n) d.setUTCDate(d.getUTCDate() - 1);
+  return ms(c.seen_at) < +d || ms(c.pedido_at) > ms(c.seen_at) || (!!c.error && n - ms(c.seen_at) > 36e5);
+};
 
 const scriptText = (secret: string, de: unknown) => `// Retail MKT Hub · ventas por correo.
-// Revisa cada hora los correos de ventas de las personas de la lista DE y manda sus archivos (Excel o PDF) a la app.
+// Una vez por día, o cuando se toca «Revisar ahora» en la app, revisa los correos de ventas de las personas de la lista DE y manda sus archivos (Excel o PDF) a la app.
 // Solo lee: no borra, no responde y no cambia ningún correo. Tiene una clave secreta adentro: no lo compartas.
 // Para ponerlo a andar: elegí «conectar» arriba y tocá Ejecutar (una sola vez).
 const APP = "${URL_}/functions/v1/ventas-correo";
@@ -28,8 +34,13 @@ const SIRVE = { xlsx: /sku|venta/, pdf: /venta|dia.*mes.*ano/ };
 
 function conectar() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger("revisar").timeBased().everyHours(1).create();
+  ScriptApp.newTrigger("atender").timeBased().everyMinutes(5).create();
   revisar();
+}
+
+// Cada 5 minutos le pregunta a la app si toca revisar. Si no toca, no abre el correo.
+function atender() {
+  if (pedir({ action: "hay" }).revisar) revisar();
 }
 
 function revisar() {
@@ -46,7 +57,7 @@ function revisar() {
     for (const m of msgs) {
       const id = m.getId();
       if (hechos.indexOf(id) >= 0) continue;
-      if (Date.now() - t0 > 240000) break; // lo que falta va en la próxima revisión
+      if (Date.now() - t0 > 240000) { error = "Quedaron correos por leer: siguen en la próxima revisión."; break; }
       const from = m.getFrom().toLowerCase(), d = DE.filter(function (x) { return from.indexOf(x.de.toLowerCase()) >= 0; })[0];
       if (!d) continue;
       try {
@@ -85,11 +96,15 @@ Deno.serve(async (req) => {
   let b: any; try { b = await req.json(); } catch { return json({ ok: false, error: "Pedido inválido" }, 400); }
   const { data: c } = await db.from("ventas_correo").select("*").eq("id", 1).single();
   if (!c) return json({ ok: false, error: "Falta la configuración" }, 500);
-  if (b?.action === "url" || b?.action === "fin") {
+  if (["hay", "url", "fin"].includes(b?.action)) {
     if (typeof b.secret !== "string" || b.secret !== c.secret) return json({ ok: false, error: "La clave cambió: copiá de nuevo el script desde la app" }, 401);
+    if (b.action === "hay") {
+      await db.from("ventas_correo").update({ vivo_at: now() }).eq("id", 1);
+      return json({ ok: true, revisar: toca(c) });
+    }
     if (b.action === "fin") {
       const sent = (Array.isArray(b.sent) ? b.sent : []).slice(0, 20).map((x: unknown) => String(x).slice(0, 120));
-      const { error } = await db.from("ventas_correo").update({ seen_at: now(), error: b.error ? String(b.error).slice(0, 300) : null, ...(sent.length ? { sent, sent_at: now() } : {}) }).eq("id", 1);
+      const { error } = await db.from("ventas_correo").update({ seen_at: now(), vivo_at: now(), error: b.error ? String(b.error).slice(0, 300) : null, ...(sent.length ? { sent, sent_at: now() } : {}) }).eq("id", 1);
       return json({ ok: !error });
     }
     const ts = new Date(Number(b.ts)), type = String(b.type);
@@ -104,11 +119,15 @@ Deno.serve(async (req) => {
   if (!u?.user) return json({ ok: false, error: "Iniciá sesión en la app" }, 401);
   const { data: m } = await db.from("members").select("person_id, role, active").eq("user_id", u.user.id).maybeSingle();
   if (!m?.active || m.role !== "Admin total" || m.person_id !== "fede") return json({ ok: false, error: "Sin acceso" }, 403);
-  if (b?.action === "estado") return json({ ok: true, seen: c.seen_at, sentAt: c.sent_at, sent: c.sent || [], error: c.error });
+  if (b?.action === "estado") return json({ ok: true, seen: c.seen_at, vivo: c.vivo_at, pedido: c.pedido_at, sentAt: c.sent_at, sent: c.sent || [], error: c.error });
+  if (b?.action === "pedir") {
+    const { error } = await db.from("ventas_correo").update({ pedido_at: now() }).eq("id", 1);
+    return json({ ok: !error });
+  }
   if (b?.action === "script") return json({ ok: true, script: scriptText(c.secret, c.remitentes) });
   if (b?.action === "desconectar") {
     const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
-    const { error } = await db.from("ventas_correo").update({ secret, seen_at: null, error: null }).eq("id", 1);
+    const { error } = await db.from("ventas_correo").update({ secret, seen_at: null, vivo_at: null, pedido_at: null, error: null }).eq("id", 1);
     return json({ ok: !error });
   }
   return json({ ok: false, error: "Acción desconocida" }, 400);
