@@ -1,7 +1,7 @@
 // Vista previa de los links de redes que se pegan en el Chat: imagen chica, título y texto.
 //   /api/preview?url=https://www.instagram.com/p/...   (con la sesión de la persona: cualquiera del equipo)
 // Solo redes sociales conocidas (Instagram, Facebook, TikTok, YouTube); el resto se muestra como link simple en la app.
-//   /api/preview?img=https://scontent-….cdninstagram.com/…  (v529: una foto de Instagram por la app, para las TV; ver igImage)
+//   /api/preview?img=https://scontent-….cdninstagram.com/…[&w=640]  (v529: una foto de Instagram por la app, para las TV; v543: achicada; ver igImage)
 const { memberUser } = require("./_lib/meta");
 
 const NETS = [
@@ -22,6 +22,17 @@ const meta = (html, prop) => { const m = html.match(new RegExp(`<meta[^>]+(?:pro
 const IMG_HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(cdninstagram\.com|fbcdn\.net)$/i;
 const IMG_TYPE = /^image\/(jpeg|png|webp|gif|avif)$/i;
 const IMG_MAX = 4e6; // Vercel no devuelve respuestas de más de 4,5 MB
+// v543 · &w=320|480|640|800: la foto achicada a ese ancho (JPEG). Para los televisores: Instagram la da en 1080×1350 y cada una ocupa
+// ~6 MB de memoria al mostrarse; con muchas pantallas seguidas el navegador del televisor se quedaba sin memoria y se cerraba.
+// Achicada a 640 ocupa ~2 MB (y pesa ~4 veces menos). Si no se puede achicar, va la original.
+const IMG_W = [320, 480, 640, 800];
+let sharpLib;
+const sharpOf = () => { if (sharpLib === undefined){ try { sharpLib = require("sharp"); } catch (e) { sharpLib = null; console.error("[preview] sin sharp: " + e.message); } } return sharpLib; };
+async function shrink(buf, w){
+  const sharp = sharpOf(); if (!sharp) return null;
+  try { return await sharp(buf, { failOn: "none", limitInputPixels: 40e6, animated: false }).rotate().resize({ width: w, withoutEnlargement: true }).flatten({ background: "#000000" }).jpeg({ quality: 74, mozjpeg: true }).toBuffer(); }
+  catch (e){ console.error("[preview] no se pudo achicar: " + e.message); return null; }
+}
 async function igImage(req, res){
   let u; try { u = new URL(String(req.query.img || "")); } catch { return res.status(400).end(); }
   if (u.protocol !== "https:" || u.port || u.username || u.password || !IMG_HOST.test(u.hostname)) return res.status(400).end();
@@ -29,10 +40,13 @@ async function igImage(req, res){
     const r = await fetch(u.href, { redirect: "error", headers: { "User-Agent": "Mozilla/5.0", "Accept": "image/jpeg,image/png,image/webp,image/*;q=0.8" }, signal: AbortSignal.timeout(8000) });
     const ct = String(r.headers.get("content-type") || "").split(";")[0].trim();
     if (!r.ok || !IMG_TYPE.test(ct)) return res.status(r.status === 403 || r.status === 404 || r.status === 410 ? 404 : 502).setHeader("Cache-Control", "no-store").end();
-    if (+r.headers.get("content-length") > IMG_MAX) return res.status(413).setHeader("Cache-Control", "no-store").end();
-    const buf = Buffer.from(await r.arrayBuffer());
+    const w = IMG_W.includes(+req.query.w) ? +req.query.w : 0, inMax = w ? 3 * IMG_MAX : IMG_MAX; // la que se achica puede ser más grande
+    if (+r.headers.get("content-length") > inMax) return res.status(413).setHeader("Cache-Control", "no-store").end();
+    let buf = Buffer.from(await r.arrayBuffer()), type = ct.toLowerCase();
+    if (buf.length > inMax) return res.status(413).setHeader("Cache-Control", "no-store").end();
+    if (w){ const small = await shrink(buf, w); if (small){ buf = small; type = "image/jpeg"; } }
     if (buf.length > IMG_MAX) return res.status(413).setHeader("Cache-Control", "no-store").end();
-    res.setHeader("Content-Type", ct.toLowerCase());
+    res.setHeader("Content-Type", type);
     res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
     res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
     return res.status(200).send(buf);
