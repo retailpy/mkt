@@ -803,6 +803,11 @@ const RMH = (() => {
       async call(action){ const { data, error } = await sb.functions.invoke("ventas-correo", { body:{ action } }); if (error){ let t = "No se pudo conectar. Probá de nuevo."; try { t = (await error.context.json()).error || t; } catch (e) {} return { ok:false, error:t }; } return data || { ok:false, error:"Sin respuesta" }; },
       async list(){ const { data, error } = await sb.storage.from("ventas").list("", { limit:200, sortBy:{ column:"name", order:"asc" } }); if (error) throw error; return data.map(x => x.name).filter(n => /\.(xlsx|pdf)$/i.test(n)); },
       async get(n){ const { data, error } = await sb.storage.from("ventas").download(n); if (error) throw error; return data; },
+      // La venta completa de cada día (dias/AAAA-MM-DD.json.gz) y el maestro de productos, comprimidos.
+      async days(){ const { data, error } = await sb.storage.from("ventas").list("dias", { limit:1000, sortBy:{ column:"name", order:"desc" } }); if (error) throw error; return data.map(x => x.name.slice(0, 10)).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)); },
+      async read(n){ const f = n + ".json.gz", L = await sb.storage.from("ventas").list("dias", { limit:5, search:f }); if (L.error) throw L.error; if (!L.data.some(x => x.name === f)) return null; // solo null si de verdad no está
+        const { data, error } = await sb.storage.from("ventas").download("dias/" + f); if (error) throw error; return JSON.parse(await new Response(data.stream().pipeThrough(new DecompressionStream("gzip"))).text()); },
+      async write(n, o){ const z = await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("gzip"))).blob(); const { error } = await sb.storage.from("ventas").upload(`dias/${n}.json.gz`, new Blob([z], { type:"application/gzip" }), { upsert:true, contentType:"application/gzip", cacheControl:"0" }); if (error) throw error; },
       async del(L){ const { error } = await sb.storage.from("ventas").remove(L); return !error; },
       // ¿Ya quedó guardado en la base? Recién ahí se borra el archivo.
       async saved(key, at){ for (let i = 0; i < 10; i++){ await flush(); const { data } = await sb.from("app_state").select("at:data->>at").eq("key", key).maybeSingle(); if (data?.at === at) return true; await new Promise(r => setTimeout(r, 1500)); } return false; },
