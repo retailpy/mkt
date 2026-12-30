@@ -49,8 +49,17 @@ async function send(cfg: any, to: string[], payloadFor: (id: string) => string) 
   webpush.setVapidDetails("https://idcdfmeeggmtkudkkzmu.supabase.co", cfg.vapid_public, cfg.vapid_private);
   let sent = 0;
   await Promise.all((subs || []).map(async (s) => {
-    try { await webpush.sendNotification(s.sub, payloadFor(s.person_id), { TTL: 3600 }); sent++; }
-    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("push_subs").delete().eq("endpoint", s.endpoint); }
+    // v551: urgencia alta (llega aunque el celular esté en reposo), 24 h para entregarlo (antes 1 h: con el celular apagado o
+    // sin señal se perdía) y hasta 3 intentos si el servicio falla. Lo que no sale queda anotado en los registros.
+    for (let i = 1; i <= 3; i++) {
+      try { await webpush.sendNotification(s.sub, payloadFor(s.person_id), { TTL: 86400, urgency: "high", timeout: 8000 }); sent++; return; }
+      catch (e: any) {
+        const st = e?.statusCode;
+        if (st === 404 || st === 410) { await db.from("push_subs").delete().eq("endpoint", s.endpoint); return; }
+        if (i === 3 || (st >= 400 && st < 500 && st !== 429)) { console.error("push sin entregar", s.person_id, new URL(s.endpoint).host, st || e?.message); return; }
+        await new Promise((r) => setTimeout(r, 700 * i));
+      }
+    }
   }));
   return sent;
 }
@@ -72,7 +81,7 @@ async function jobPush(cfg: any, items: any[]) {
   const people: any[] = (await state("s:PEOPLE")) || [];
   const presence: Record<string, any> = (await state("s:PRESENCE")) || {};
   const jobs: any[] = await stateItems("s:jobs", list.map((n) => n.job));
-  const needPosts = list.filter((n) => (n.type === "pub" || n.type === "listo" || n.copy) && n.post);
+  const needPosts = list.filter((n) => (n.type === "pub" || n.type === "listo" || n.copy || n.dsg) && n.post);
   const posts: any[] = await stateItems("s:posts", needPosts.filter((n) => !n.canal).map((n) => n.post));
   const canal: any[] = await stateItems("s:CHANNEL_POSTS", needPosts.filter((n) => n.canal).map((n) => n.post));
   const now = Date.now();
@@ -107,6 +116,13 @@ async function jobPush(cfg: any, items: any[]) {
       head = n.type === "review" ? (n.fix ? "Copy corregido para aprobar" : "Copy listo para aprobar") : n.type === "fix" ? "Te pidieron corregir el copy" : n.conf ? "Copy confirmado por Admin total" : "Copy aprobado: listo para publicar";
       body = n.type === "review" ? [`${w?.nick || String(n.who || "").split(" ")[0]} escribió el copy`, x.brand, "publicar el " + when, x.copy ? `“${short(plain(String(x.copy)), 100)}”` : ""].filter(Boolean).join(" · ")
         : n.type === "fix" ? (n.text ? `“${short(String(n.text), 140)}”` : x.brand || "") : [x.brand, "publicalo el " + when, n.conf ? "no lo tenés que escribir" : ""].filter(Boolean).join(" · ");
+    } else if (n.dsg && n.post && (n.type === "review" || n.type === "fix")) { // v551: diseño que arma la CM (v340): antes salía sin el título y al tocarlo no abría nada
+      const x = posts.find((y) => y.id === n.post);
+      if (!x) continue;
+      const w = people.find((y) => y.name === n.who), wn = w?.nick || String(n.who || "").split(" ")[0];
+      title = x.title || ""; go = `pub:post:${x.id}`;
+      head = n.type === "fix" ? "Te pidieron cambios en el diseño" : n.fix ? "Corrección realizada: diseño para revisar" : "Boceto finalizado: diseño para revisar";
+      body = n.type === "fix" && n.text ? `“${short(String(n.text), 140)}”` : [n.type === "review" ? `${wn} armó el diseño` : "", x.brand, `publicar el ${dm(x.date)}${x.time ? " a las " + x.time : ""}`].filter(Boolean).join(" · ");
     } else if ((n.type === "pub" || n.type === "listo") && n.post) {
       const x = (n.canal ? canal : posts).find((y) => y.id === n.post);
       if (x) { title = x.title || title; body = `${x.brand || ""} · ${x.channel ? "Canal de WhatsApp" : `${x.net || ""} ${x.format || ""}`} · publicar el ${dm(x.date)}${x.time ? " a las " + x.time : ""}${n.type === "listo" ? " · ya tenés la ruta de la compartida" : ""}${x.copyConf && x.copySt === "ok" ? " · con el copy confirmado" : ""}`; go = `pub:${n.canal ? "canal" : "post"}:${x.id}`; }
@@ -304,18 +320,12 @@ Deno.serve(async (req) => {
     .filter((id) => !people.find((p) => p.id === id)?.noChat); // sin Chat Retail MKT (Usuarios y permisos): sin avisos
   if (!to.length) return json({ ok: true, sent: 0 });
 
-  const { data: subs } = await db.from("push_subs").select("endpoint, sub, person_id").in("person_id", to);
-  webpush.setVapidDetails("https://idcdfmeeggmtkudkkzmu.supabase.co", cfg.vapid_public, cfg.vapid_private);
   const text = m.text ? String(m.text) : m.img ? "📷 Foto" : m.doc ? "📎 " + String(m.doc.n || "Documento").slice(0, 80) : m.gif ? "GIF" : m.stk ? "Sticker" : "";
   const payload = JSON.stringify({
     title: fresh.length > 1 ? `${title} · ${fresh.length} mensajes nuevos` : title,
     body: short(key.startsWith("chat:") ? `${nameOf(m.from)}: ${text}` : text),
     tag: key, open,
   });
-  let sent = 0;
-  await Promise.all((subs || []).map(async (s) => {
-    try { await webpush.sendNotification(s.sub, payload, { TTL: 3600 }); sent++; }
-    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("push_subs").delete().eq("endpoint", s.endpoint); }
-  }));
+  const sent = await send(cfg, to, () => payload);
   return json({ ok: true, sent });
 });
