@@ -571,6 +571,14 @@ html.nomotion .picon{animation:none}
 .okbox{max-height:calc(100dvh - 32px);overflow:auto}.okbox .okcopy{display:flex;flex-direction:column;gap:8px}.okbox .okcpsheet[hidden]{display:none}
 .fixbox.okbox label.okpubon{flex-direction:row;align-items:flex-start;flex-wrap:wrap;gap:4px 8px;padding:10px 12px;border:1px solid var(--line-3);border-radius:12px;color:var(--ink)}.okbox label.okpubon input{width:auto;margin:2px 0 0}.okbox label.okpubon .note{flex-basis:100%;padding-left:24px}
 .fixbox.okbox label.okcpon{flex-direction:row;align-items:flex-start;flex-wrap:wrap;gap:4px 8px;padding:10px 12px;border:1px solid var(--line-3);border-radius:12px;color:var(--ink)}.okbox label.okcpon input{width:auto;margin:2px 0 0}.okbox label.okcpon .note{flex-basis:100%;padding-left:24px}.okbox .okcpsheet .rtedit{min-height:140px}
+/* v552 · Doble función: «Estás como…» arriba (y en el menú del celular) */
+.topst{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.funcsw{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border-radius:999px;border:1px solid rgba(34,211,238,.45);background:rgba(34,211,238,.10);color:var(--text);font:inherit;cursor:pointer;white-space:nowrap;flex:none}
+.funcsw svg{width:14px;height:14px;color:#22d3ee;flex:none}.funcsw span{display:inline-flex;align-items:baseline;gap:5px}.funcsw small{font-size:11px;color:var(--muted)}.funcsw b{font-size:13px}
+.funcsw em{font-style:normal;font-size:11px;color:#a5f3fc;padding-left:7px;border-left:1px solid rgba(34,211,238,.3)}.funcsw em::before{content:"⇄ "}.funcsw:hover{background:rgba(34,211,238,.18)}
+.topst .funcsw small{display:none}@media (max-width:1560px){.topst .funcsw em{display:none}}
+.sidest .funcsw{margin:0 0 8px;width:100%;justify-content:flex-start}.sidest .funcsw em{margin-left:auto}
+.ufunc2{margin-top:6px;display:flex;flex-direction:column;gap:3px}.ufunc2 span{font-size:11px;color:var(--muted)}.ufunc2 select{max-width:190px}
 /* v539 · Cambiar dónde va: Quitar de redes y Agregar en redes (en la ficha) */
 .jredes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.jredes .note{flex:1;min-width:220px;display:flex;gap:6px;align-items:center}.okbox .okfmt0{margin:2px 0 0;display:flex;gap:6px;align-items:center}.okbox .okfmt0[hidden]{display:none}.jpub .btn[data-pubdel].sure{border-color:#ef4444;color:#fca5a5}
 /* v533 · Pantallas (Romis y Retail Media): en el pedido, al aprobar y en la ficha */
@@ -6505,6 +6513,48 @@ const ROLE_OPTS = ROLES.flatMap(r => [r, ...Object.keys(PERFILES).filter(k => PE
 const isDigital = pp => !!pp && pp.role === "Admin total" && pp.perfil === "Admin digital";
 const isAdmJefa = pp => !!pp && pp.role === "Administración" && pp.perfil === "Admin administración";
 const roleTxt = pp => pp && PERFILES[pp.perfil] && PERFILES[pp.perfil] === pp.role ? pp.perfil : pp?.role || "";
+// v552 · Doble función (pedido de Fede: «los usuarios pueden tener doble función… Iván que tenga la función de Alyssa, Admin digital,
+// y que funcionen ambos cargos sin problemas, pero que diga que es Iván el que lo hizo, como CM o como Admin digital»).
+// La principal es la de la cuenta (members.role/perfil: la que manda en la base, la de más permisos). La segunda (CM o Diseño gráfico)
+// la pone Fede en Usuarios (pp.func2, en la ficha). Arriba, «Estás como…» cambia de una a otra: la app funciona entera como esa
+// función (pp.funcMain guarda la principal mientras tanto; sync.js no la guarda en la base). Le llegan los avisos de las dos, sigue
+// en las listas de CM / Diseño, y lo que hace queda «como CM» o «como Admin digital» (campo «como» en el historial y los avisos).
+const FUNC2_OPTS = ["CM", "Diseñador"];
+const funcLbl = f => f === "Diseñador" ? "Diseño gráfico" : f || "";
+const mainOf = pp => pp?.funcMain || pp;
+const func2Fits = (role, f) => FUNC2_OPTS.includes(f) && f !== role && (role === "Admin total" || (role === "CM" && f === "Diseñador")); // la segunda no puede tener más permisos en la base que la principal
+const func2Ok = pp => !!pp?.func2 && func2Fits(mainOf(pp).role, pp.func2);
+const hasFunc = (pp, r) => !!pp && (pp.role === r || mainOf(pp).role === r || (func2Ok(pp) && pp.func2 === r));
+const isCMp = pp => hasFunc(pp, "CM");
+const isDGp = pp => hasFunc(pp, "Diseñador");
+const dualMe = () => func2Ok(viewer);
+const funcNow = () => !viewer ? "" : viewer.funcMain ? funcLbl(viewer.role) : roleTxt(viewer);
+const funcOther = () => !dualMe() ? "" : viewer.funcMain ? roleTxt(viewer.funcMain) : funcLbl(viewer.func2);
+const meAs = () => dualMe() ? { como:funcNow() } : {};
+const comoTxt = c => c ? ` (como ${c})` : "";
+const roleTxt2 = pp => func2Ok(pp) ? funcLbl(pp.func2) + " + " + roleTxt(mainOf(pp)) : roleTxt(mainOf(pp));
+const FUNC_LS = id => "rmh-func:" + id;
+function funcMainBack(pp){ const m = pp.funcMain; if (!m) return; pp.role = m.role; if (m.perfil) pp.perfil = m.perfil; else delete pp.perfil; pp.perms = m.perms; pp.brands = m.brands ?? null; delete pp.funcMain; }
+function funcApply(want){ const pp = viewer; if (!pp) return;
+  if (!func2Ok(pp) || want !== pp.func2) return funcMainBack(pp);
+  if (!pp.funcMain) pp.funcMain = { role:pp.role, perfil:pp.perfil || null, perms:pp.perms, brands:pp.brands ?? null };
+  pp.role = pp.func2; delete pp.perfil; pp.brands = Array.isArray(pp.brands2) ? pp.brands2 : null; pp.perms = new Set([...(ROLE_DEFAULTS[pp.func2] || []), ...(Array.isArray(pp.perms2) ? pp.perms2 : [])]); }
+window.funcInit = () => { if (!viewer) return; PEOPLE.forEach(pp => { if (pp !== viewer && pp.funcMain) funcMainBack(pp); }); let w = ""; try { w = localStorage.getItem(FUNC_LS(viewer.id)) || ""; } catch {} funcApply(w || viewer.func2 || "main"); }; // sin elegir: su rol de siempre
+function funcSwitch(to, why){ if (!dualMe()) return; const want = to || (viewer.funcMain ? "main" : viewer.func2); if ((want === "main") === !viewer.funcMain) return;
+  funcApply(want); try { localStorage.setItem(FUNC_LS(viewer.id), want); } catch {}
+  refreshPeople(); try { navResetFor(viewer.role); } catch {}
+  if (!why && page !== "dashboard" && !can(page)) page = "dashboard"; render();
+  toast(`${why ? why + ": " : ""}ahora estás como ${funcNow()}. Lo que hagas queda como ${funcNow()}.`); }
+// El aviso es de la otra función: pasa a esa antes de abrirlo (a Admin digital para aprobar; a CM para publicar o corregir).
+function funcFor(n){ if (!n || !dualMe()) return;
+  if (n.to === "admin"){ if (viewer.funcMain && hasFunc(viewer.funcMain, "Admin total")) funcSwitch("main", "Es para Admin total"); return; }
+  if (n.to === viewer.name && viewer.func2 === "CM" && !viewer.funcMain && (["pub", "listo"].includes(n.type) || (n.type === "fix" && (n.copy || n.dsg)))) funcSwitch("CM", "Es de CM"); }
+document.addEventListener("click", e => { if (!dualMe()) return;
+  const sw = e.target.closest("[data-funcsw]"); if (sw){ e.preventDefault(); e.stopPropagation(); funcSwitch(); return; }
+  const a = e.target.closest(".arow[data-akey], [data-jpid], [data-nact][data-nid]"); if (!a || e.target.closest("[data-adis]")) return;
+  const id = a.dataset.akey ? (a.dataset.akey.startsWith("n:") ? +a.dataset.akey.slice(2) : 0) : +(a.dataset.jpid || a.dataset.nid || 0);
+  if (id) funcFor(notifById(id)); }, true);
+const funcChip = () => !dualMe() ? "" : `<button type="button" class="funcsw" data-funcsw title="Estás como ${esc(funcNow())}. Tocá para pasar a ${esc(funcOther())}" aria-label="Estás como ${esc(funcNow())}. Tocá para pasar a ${esc(funcOther())}">${icon("repeat")}<span><small>Estás como</small><b>${esc(funcNow())}</b></span><em>${esc(funcOther())}</em></button>`;
 const roleList = () => ROLE_OPTS.filter(r => !PERFILES[r] || PEOPLE.some(pp => pp.active && roleTxt(pp) === r)); // para contar por rol
 // Revisor: el usuario de la revisión de Meta. Solo Mensajes de las cuentas (DM, comentarios y menciones, y contestar),
 // su cuenta y la guía. Sin chat, sin pedidos, sin datos del equipo: la base tampoco le deja leer otra cosa.
@@ -6552,7 +6602,7 @@ const ROLE_SVG = {
   "TV":'<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
   "Administración":'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
   "CMmsg":'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.8A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 13.5h4"/>' }; // v280: Community manager (mensajes y redes)
-const roleIcoKey = pp => pp.role === "CM" && cmKind(pp) === "cm" ? "CMmsg" : pp.role;
+const roleIcoKey = pp => { const r = func2Ok(pp) ? pp.func2 : pp.role; return r === "CM" && cmKind(pp) === "cm" ? "CMmsg" : r; }; // v552: con rol secundario, el ícono de su rol de siempre
 const avatarHTML = (pp, cls = "", style = "") => pp.photo ? `<img class="avatar ${cls}" src="${pp.photo}" alt="Foto de ${esc(pp.name)}" style="object-fit:cover;padding:0;${style}">` : ROLE_SVG[pp.role] ? `<div class="avatar roleav${roleIcoKey(pp) === "CMmsg" ? " cmmsg" : ""} ${cls}" style="${style}" title="${esc(pp.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ROLE_SVG[roleIcoKey(pp)]}</svg></div>` : `<div class="avatar ${cls}" style="${style}">${initials(pp.name)}</div>`;
 const initials = n => n.split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase();
 function genPass(){ const a = "abcdefghjkmnpqrstuvwxyz", A = "ABCDEFGHJKMNPQRSTUVWXYZ", r = n => { const u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] % n; };
@@ -6563,6 +6613,33 @@ const activeAdmins = () => PEOPLE.filter(p => p.active && p.role === "Admin tota
 const ROLE_TOP = ["Admin total", "Admin digital", "Admin administración"];
 const roleFull = () => viewer?.role === "Admin total" && !isDigital(viewer);
 const roleFix = pp => !roleFull() && (pp.role === "Admin total" || isAdmJefa(pp)); // ese rol no lo puede cambiar quien mira
+// v552 · Rol secundario en Usuarios (pedido de Fede: «que tenga su usuario y luego otra opción de agregar otro rol, como secundario,
+// con las opciones de ver esas áreas: Iván sería CM y, en un determinado momento, CM y Admin digital, con lo mismo de Aly»).
+// El rol que se ve primero es el de todos los días (CM o Diseño gráfico, pp.func2); el secundario (Admin digital, Admin total o CM)
+// es el que queda en la cuenta (members.role/perfil), porque es el que la base deja entrar a más cosas. Lo da y lo saca solo Fede.
+const ROLE2_FOR = { "CM":["Admin digital", "Admin total"], "Diseñador":["Admin digital", "Admin total", "CM"] };
+const role2Of = pp => func2Ok(pp) ? roleTxt(mainOf(pp)) : "";
+const role1Of = pp => func2Ok(pp) ? pp.func2 : roleTxt(mainOf(pp));
+const func2Cell = pp => { const r1 = role1Of(pp), opts = ROLE2_FOR[r1] || [], r2 = role2Of(pp);
+  if (roleFull() && opts.length) return `<label class="ufunc2"><span>Rol secundario <em class="note">(suma lo de ese rol)</em></span><select class="base" data-urole2="${esc(pp.id)}" aria-label="Rol secundario de ${esc(pp.name)}"><option value="">Sin rol secundario</option>${opts.map(f => `<option value="${f}" ${r2 === f ? "selected" : ""}>${esc(funcLbl(f))}</option>`).join("")}</select></label>`;
+  return r2 ? `<div class="note" style="margin-top:4px">${icon("repeat")} Rol secundario: ${esc(funcLbl(r2))}</div>` : ""; };
+document.addEventListener("change", e => { const s = e.target.closest("[data-urole2]"); if (!s) return; e.stopPropagation();
+  const pp = PEOPLE.find(x => x.id === s.dataset.urole2); if (!pp) return;
+  if (!roleFull()){ render(); return toast("El rol secundario lo da solo un Admin total."); }
+  const r1 = role1Of(pp), r2 = s.value, had = role2Of(pp);
+  if (r2 && !(ROLE2_FOR[r1] || []).includes(r2)){ render(); return toast("Ese rol secundario no va con su rol."); }
+  if (pp === viewer && viewer.funcMain) funcMainBack(pp);
+  const acct = r2 || r1; // lo que queda en la cuenta: el secundario (más permisos) o, si se saca, el de siempre
+  RMH.admin({ action:"set_role", person_id:pp.id, role:acct }).then(ok => { if (!ok){ render(); return; }
+    const nr = PERFILES[acct] || acct, perfil = PERFILES[acct] ? acct : null;
+    if (r2 && !had){ pp.perms2 = pp.perms instanceof Set ? [...pp.perms] : [...(ROLE_DEFAULTS[r1] || [])]; pp.brands2 = pp.brands || null; } // lo de su rol de siempre
+    if (!r2 && had){ pp.perms = new Set(Array.isArray(pp.perms2) && pp.perms2.length ? pp.perms2 : ROLE_DEFAULTS[r1] || []); pp.brands = pp.brands2 || null; }
+    pp.role = nr; if (perfil) pp.perfil = perfil; else delete pp.perfil;
+    if (r2){ pp.func2 = r1; if (!had) pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total") pp.brands = null; }
+    else { delete pp.func2; delete pp.perms2; delete pp.brands2; }
+    refreshPeople(); render(); window.RMH?.flushNow?.();
+    toast(r2 ? `${pp.name}: rol ${funcLbl(r1)} y rol secundario ${funcLbl(r2)}. Arriba elige «Estás como…» para pasar de uno a otro; le llegan los avisos de los dos.` : `${pp.name} ya no tiene rol secundario: queda ${funcLbl(r1)}.`); });
+});
 const roleOpts = sel => ROLE_OPTS.filter(r => roleFull() || !ROLE_TOP.includes(r) || r === sel).map(r => `<option value="${r}" ${r === sel ? "selected" : ""}>${r}</option>`).join("");
 // “Ver como” (vista previa de otra persona): Fede (Admin total), a cualquiera. v298: Alyssa (Admin total), solo a Gisella
 // (Comercial), para mostrar en una reunión cómo se carga un pedido de activación: el pedido de ejemplo no se guarda ni le llega a nadie.
@@ -6571,7 +6648,7 @@ const rmhMe = () => { try { return window.RMH?.me || ""; } catch { return ""; } 
 const viewAsOk = id => { const me = rmhMe(), l = VIEW_AS[me]; return !!me && me in VIEW_AS && (id === me || !l || l.includes(id)); };
 const viewAsOpts = () => PEOPLE.filter(p => p.active && (!rmhMe() || viewAsOk(p.id))).map(p => `<option value="${p.id}">${p.name} — ${roleTxt(p)}</option>`).join("");
 function refreshPeople(){
-  DESIGNERS = PEOPLE.filter(p => p.role === "Diseñador" && p.active).map(p => p.name);
+  DESIGNERS = PEOPLE.filter(p => isDGp(p) && p.active).map(p => p.name); // v552: también con la segunda función
   const opts = PEOPLE.filter(p => p.active).map(p => `<option value="${p.id}">${p.name} — ${roleTxt(p)}</option>`).join("");
   const v = document.getElementById("viewas"), l = document.getElementById("loginUser");
   if (v){ v.innerHTML = viewAsOpts(); v.dataset.me = rmhMe(); } if (l){ const cur = l.value; l.innerHTML = opts; if (cur) l.value = cur; }
@@ -6739,10 +6816,10 @@ document.addEventListener("click", e => {
   const k = (j.parts || []).length;
   if ((j.parts || []).some(q => (q.name || "").toLowerCase() === name.toLowerCase())) return toast(`Ya hay una parte “${name}”: poné otro nombre.`);
   if (last && !confirmTap(b, "plast:" + j.id, all ? "¿Va todo junto? Tocá de nuevo" : "¿Es la última? Tocá de nuevo")) return;
-  (j.parts = j.parts || []).push({ name, ...(last ? { last:true } : {}), sentAt:TODAY, by:viewer.name }); j.partsOn = true;
+  (j.parts = j.parts || []).push({ name, ...(last ? { last:true } : {}), sentAt:TODAY, by:viewer.name, ...meAs() }); j.partsOn = true;
   partShareSet(j, j.parts.length - 1, route); // v351: la ruta de esta parte (con su nombre) también en las rutas del pedido
   partsStatus(j); NOTIFS.forEach(n => { if (n.to === viewer.name && n.job === j.id && n.type !== "fix") n.read = true; }); // v361: los cambios pedidos de otra parte siguen a la vista
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, fix:false, part:name, link:j.designLink || "" });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, ...meAs(), fix:false, part:name, link:j.designLink || "" });
   if (viewer.role !== "Admin total"){ notify({ to:"admin", type:"review", job:j.id, who:viewer.name, fix:false, text:`Parte “${name}”${last ? " (último envío)" : ""}` }); }
   render(); window.RMH?.flushNow?.();
   if (viewer.role === "Admin total"){ toast(`“${name}” enviada. Aprobala cuando quieras.`); return openApproveModal(j, j.parts.length - 1); }
@@ -6758,7 +6835,7 @@ document.addEventListener("click", e => {
   if (b.dataset.partfix){ if (jobCanApprove(j)) openFixModal(j, k); return; }
   if (!q.fix || !canAttach(j)) return;
   const nm = partName(q, k); delete q.fix; q.fixed = true; j.rounds = (j.rounds || 0) + 1; partsStatus(j);
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, fix:true, part:nm, link:j.designLink || "" });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, ...meAs(), fix:true, part:nm, link:j.designLink || "" });
   NOTIFS.forEach(n => { if (n.to === viewer.name && n.job === j.id && n.type === "fix" && String(n.text || "").startsWith(nm + ":")) n.read = true; });
   if (viewer.role !== "Admin total") notify({ to:"admin", type:"review", job:j.id, who:viewer.name, fix:true, text:`Corrección de “${nm}”` });
   render(); window.RMH?.flushNow?.(); toast(`Listo: la corrección de “${nm}” le llegó a Admin total para aprobar.`);
@@ -6788,7 +6865,7 @@ document.addEventListener("click", e => {
   j.partsOn = true; j.parts = []; j.pubCm = ""; j.pubDate = ""; j.pubTime = "";
   if (REVIEW_WAIT.includes(j.status)) j.status = "En proceso"; // lo que estaba en revisión se manda de nuevo como la primera parte, con su nombre
   (j.bocetos || []).forEach(x => { if (!x.pt) x.pt = 1; });
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:"Se entrega por partes.", by:viewer.name });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:"Se entrega por partes.", by:viewer.name, ...meAs() });
   if (viewer.name !== j.owner && j.owner && j.owner !== "Sin asignar") notify({ to:j.owner, type:"nota", job:j.id, who:viewer.name, text:"Ahora se entrega por partes: subí cada parte en Boceto, ponele el nombre (ej.: Carnes) y tocá “Enviar parte”; en la última, “Último envío”." });
   document.getElementById("fixpop")?.remove(); render(); window.RMH?.flushNow?.();
   toast(`Listo: “${j.title}” se entrega por partes. Subí la primera, ponele el nombre y enviala.`);
@@ -6798,7 +6875,7 @@ function approvePart(j, opts = {}){
   const P = j.parts, i = Number.isInteger(opts.part) && P[opts.part] && !P[opts.part].ok ? opts.part : partOpen(j), q = P[i], nm = partName(q, i), cm = opts.cm || "", by = opts.by || ""; // v361: la parte elegida
   Object.assign(q, { ok:true, okAt:TODAY, ...(by ? { okBy:by } : {}), ...(cm ? { cm, date:opts.date || "" } : {}) }); delete q.fix; delete q.fixed;
   const last = partsDone(j), left = partsWait(j); // terminado: aprobadas todas, con el último envío
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), ok:true, part:nm, by:viewer.name, ...(by ? { okBy:by } : {}) });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), ok:true, part:nm, by:viewer.name, ...meAs(), ...(by ? { okBy:by } : {}) });
   NOTIFS.forEach(n => { if (n.to === "admin" && n.type === "review" && n.job === j.id) n.read = true; });
   if (opts.otro) otroSet(j, nm, opts.otro); // v387
   let xs = [];
@@ -6914,14 +6991,14 @@ function pubAlert(n){
       acts:`<button class="btn primary" data-page="calcm">${icon("calendar-days")} Ver en Planificación</button>` }; }
   const own = j && j.owner === x.cm, wait = j && !pubDesignOk(x, j);
   return { go:"pub:" + (n.canal ? "canal:" : "post:") + x.id, key:"n:" + n.id, sev:"#10b981", rank:-6, ic:"calendar-days", t:`Nueva publicación para vos: ${x.title}`,
-    m:`${x.brand} · ${x.channel ? "Canal de WhatsApp" : `${x.net} ${x.format}`} · publicar el ${dm(x.date)}${x.time ? " a las " + x.time : ""}${x.dgPiece || j ? ` · ${x.dgPiece || cmPiece(j)}` : ""}${shareList(x).some(s => s.p) ? " · con la ruta de la compartida" : wait ? " · diseño gráfico en proceso: esperá la aprobación para publicar" : ""}${x.copyConf && x.copySt === "ok" ? " · con el copy confirmado por Admin total" : ""}${j && pantOf(j) ? ` · también en ${pantTxt(pantOf(j))}` : ""} · tocá para verla`,
+    m:`${x.brand} · ${x.channel ? "Canal de WhatsApp" : `${x.net} ${x.format}`} · publicar el ${dm(x.date)}${x.time ? " a las " + x.time : ""}${x.dgPiece || j ? ` · ${x.dgPiece || cmPiece(j)}` : ""}${shareList(x).some(s => s.p) ? " · con la ruta de la compartida" : wait ? " · diseño gráfico en proceso: esperá la aprobación para publicar" : ""}${x.copyConf && x.copySt === "ok" ? " · con el copy confirmado por Admin total" : ""}${j && pantOf(j) ? ` · también en ${pantTxt(pantOf(j))}` : ""}${j && jobApproved(j) ? otroShort(j) : ""} · tocá para verla`,
     acts:`<button class="btn primary" data-pubopen="${n.canal ? "canal" : "post"}:${esc(x.id)}">${icon("arrow-up-right")} Ver publicación</button>` };
 }
 // Diseño aprobado de una publicación que la CM ya tenía en su calendario: ya tiene la ruta de la compartida.
 function listoAlert(n){
-  const x = n.canal ? canalById(n.post) : postById(n.post); if (!x) return null; const pj = pantOf(jobById(n.job || x.fromJob)); // v533
+  const x = n.canal ? canalById(n.post) : postById(n.post); if (!x) return null; const lj = jobById(n.job || x.fromJob), pj = pantOf(lj); // v533 · v552: lj para «Otro»
   return { go:"pub:" + (n.canal ? "canal:" : "post:") + x.id, key:"n:" + n.id, sev:"#10b981", rank:-6, ic:"badge-check", t:`Diseño aprobado, listo para publicar: ${x.title}`,
-    m:`${x.brand} · ${x.channel ? "Canal de WhatsApp" : `${x.net} ${x.format}`} · publicar el ${dm(x.date)}${x.time ? " a las " + x.time : ""} · ya tenés la ruta de la compartida · ${x.copyConf && x.copySt === "ok" ? "el copy ya está confirmado por Admin total" : x.noCopy ? "no lleva copy" : "escribí el copy y mandalo a aprobar"}${pj ? ` · también en ${pantTxt(pj)}` : ""} · tocá para verla`,
+    m:`${x.brand} · ${x.channel ? "Canal de WhatsApp" : `${x.net} ${x.format}`} · publicar el ${dm(x.date)}${x.time ? " a las " + x.time : ""} · ya tenés la ruta de la compartida · ${x.copyConf && x.copySt === "ok" ? "el copy ya está confirmado por Admin total" : x.noCopy ? "no lleva copy" : "escribí el copy y mandalo a aprobar"}${pj ? ` · también en ${pantTxt(pj)}` : ""}${lj ? otroShort(lj) : ""} · tocá para verla`,
     acts:`<button class="btn primary" data-pubopen="${n.canal ? "canal" : "post"}:${esc(x.id)}">${icon("arrow-up-right")} Ver publicación</button>` };
 }
 // La publicación que salió de un pedido aprobado (en el calendario del CM).
@@ -6963,7 +7040,7 @@ function approveJob(j, opts = {}){
   if (by) j.approvedBy = by; // quién aprobó (Alyssa, Patricia, Emanuel…): queda registrado
   spJobReady(j); // v530 · v534: si va a un espacio publicitario (también de la CM), que lo manden y lo suban
   if (contCopy(j) && !j.noCopy && !j.copyConf && jcopyHas(j)) copyLogAdd(j, "ok");
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), ok:true, by:viewer.name, ...(by ? { okBy:by } : {}) });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), ok:true, by:viewer.name, ...meAs(), ...(by ? { okBy:by } : {}) });
   NOTIFS.forEach(n => { if (n.to === "admin" && n.type === "review" && n.job === j.id) n.read = true; });
   notify({ to:j.owner, type:"approved", job:j.id }); jobUI.form = null;
   if (opts.otro) otroSet(j, "", opts.otro); // v387
@@ -6984,9 +7061,15 @@ function approveJob(j, opts = {}){
 }
 // v387 · “Otro”: lo que Admin total anota al aprobar (o después, en la ficha) sobre qué se hace con el material cuando lo publica
 // o lo usa alguien fuera del equipo, con el link. No crea publicación ni tarea para la CM. j.otros = [{ n (parte o ""), txt, link, by, at }].
-function otroSet(j, n, o){ const L = j.otros = j.otros || [], e = L.find(x => x.n === n), v = { n, txt:o.txt, link:o.link || "", by:viewer.name, at:TODAY };
+function otroSet(j, n, o){ const L = j.otros = j.otros || [], e = L.find(x => x.n === n), v = { n, txt:o.txt, link:o.link || "", by:viewer.name, ...meAs(), at:TODAY };
   if (!v.txt && !v.link){ if (e) L.splice(L.indexOf(e), 1); if (!L.length) delete j.otros; return; }
   if (e) Object.assign(e, v); else L.push(v); }
+// v552 · lo de «Otro» lo ven todos (pedido de Fede: «lo que guarda ahí en texto deben verlo todos, Diseño y CM»): en la ficha
+// (como antes), en la hoja de la publicación de la CM, en el aviso de «Aprobado» a Diseño y en los avisos de la CM.
+const otrosOf = j => (j?.otros || []).filter(o => o.txt || o.link);
+const otroShort = j => { const L = otrosOf(j).filter(o => o.txt); return L.length ? ` · Otro: “${rclShort(L.map(o => o.txt).join(" / "), 120)}”` : ""; };
+function otroView(j){ const L = otrosOf(j); if (!L.length) return "";
+  return L.map(o => `<div class="jotro"><div class="jotro-h">${icon("share-2")}<b>Otro${o.n ? " · " + esc(o.n) : ""}</b><span class="note">lo anotó ${esc(firstName(o.by || "") || "Admin total")}${o.at ? " el " + dm(o.at) : ""}</span></div>${o.txt ? `<p class="jotro-t">${esc(o.txt)}</p>` : ""}${otroLinkRow(o.link)}</div>`).join(""); }
 // El link guardado (ruta de la compartida o https://), con Copiar y Abrir.
 function otroLinkRow(v){ v = shareClean(v); if (!v) return ""; const u = safeUrl(v);
   return `<div class="lkrow share otrolk"><div class="lkname"><span class="lkic">${icon(u ? "link" : "folder-symlink")}</span><span class="lkn-w"><b>Link del material</b></span></div><span class="lkurl">${esc(v)}</span>
@@ -7031,7 +7114,7 @@ const pantRead = box => { if (!box) return { v:undefined };
 const pantSet = (j, v) => { if (v === undefined) return false; const o = pantOf(j);
   if (!v){ if (!j.pant) return false; delete j.pant; return !!o; }
   if (o && o.en.join() === v.en.join() && o.desde === v.desde && o.hasta === v.hasta) return false;
-  j.pant = { ...v, by:viewer.name, at:TODAY }; return true; };
+  j.pant = { ...v, by:viewer.name, ...meAs(), at:TODAY }; return true; };
 // Les avisa a quien lo diseña y a la CM que lo publica (menos a quien lo cambió).
 const pantNotify = j => { const p = pantOf(j), t = p ? `Pantallas: ${pantTxt(p)}${jobApproved(j) && pcGateOk(j) && !spHasCont(spOfJob(j, "loc")) ? ". Ya está aprobado: mandalo a las pantallas y, si querés, subí el video a Canales Multiplataforma (Pantallas en locales; es opcional)." : ""}` : "Ya no va en pantallas."; // v534
   [...new Set([j.owner, j.pubCm || jobPubsOf(j)[0]?.cm].filter(n => n && n !== "Sin asignar" && n !== viewer.name))].forEach(n => notify({ to:n, type:"nota", job:j.id, who:viewer.name, text:t })); };
@@ -7069,7 +7152,7 @@ function pubDrop(j, x){
   NOTIFS.forEach(n => { if (n.post === x.id && (n.job === j.id || !n.job)) n.read = true; });
   if (!jobPubsOf(j).length){ j.pubCm = ""; j.pubDate = ""; j.pubTime = ""; NOTIFS.forEach(n => { if (n.job === j.id && (n.type === "pub" || n.type === "listo")) n.read = true; }); }
   const what = pubWhat(x);
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Se sacó de redes: ${what}`, by:viewer.name });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Se sacó de redes: ${what}`, by:viewer.name, ...meAs() });
   const prog = x.status === "Programado" ? ` Estaba programada: sacala también de la programación ${x.channel ? "del Canal de WhatsApp" : "de Meta"}.` : "";
   if (x.cm && x.cm !== viewer.name) notify({ to:x.cm, type:"nota", job:j.id, who:viewer.name, text:`Se sacó de redes: ${what}. Ya no la tenés que publicar.${prog}` });
   return what;
@@ -7119,7 +7202,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-puba
   if (j.area === "Contenidos") xs.forEach(p => { if (j.noCopy) p.noCopy = true; else if (jcopyHas(j)) Object.assign(p, { copy:j.copy, copyBg:"", noCopy:false, copySt:"ok", copyBy:j.approvedBy || viewer.name, copyConf:!!j.copyConf }); });
   j.pubs = [...(j.pubs || (j.pub ? [j.pub] : [])), ...xs.map(x => ({ id:x.id, canal:!!x.channel }))]; j.pub = j.pubs[0];
   j.pubCm = cm; j.pubDate = date; j.pubTime = time; j.cmNotified = cm;
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Se agregó en redes: ${xs.map(pubWhat).join(", ")}`, by:viewer.name });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Se agregó en redes: ${xs.map(pubWhat).join(", ")}`, by:viewer.name, ...meAs() });
   if (cm !== viewer.name) xs.forEach(x => notify({ to:cm, type:"pub", job:j.id, post:x.id, canal:!!x.channel }));
   document.getElementById("fixpop")?.remove(); render(); window.RMH?.flushNow?.();
   toast(`Listo: quedó en el calendario de ${firstName(cm)} el ${dm(date)} (${xs.map(x => x.channel ? "Canal" : x.format).join(", ")}).${cm !== viewer.name ? " Le llegó el aviso." : ""}`); });
@@ -7127,11 +7210,11 @@ const jobRounds = j => (j.changes || []).filter(c => !c.ok && !c.kind).length; /
 function sendJobChanges(j, text, req = "", part = null){
   const P = jobParts(j), k = P ? (Number.isInteger(part) && P[part] && !P[part].ok ? part : partOpen(j)) : -1; // v361: por partes, los cambios son de una parte
   if (k >= 0){ const q = P[k], nm = partName(q, k); q.fix = text; delete q.fixed; partsStatus(j);
-    (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), text:`${nm}: ${text}`, by:viewer.name, part:nm, ...(req ? { req } : {}) });
+    (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), text:`${nm}: ${text}`, by:viewer.name, ...meAs(), part:nm, ...(req ? { req } : {}) });
     if (!partsWait(j).some(([x]) => !x.fix)) NOTIFS.forEach(n => { if (n.to === "admin" && n.type === "review" && n.job === j.id) n.read = true; });
     notify({ to:j.owner, type:"fix", job:j.id, text:`${nm}: ${text}` }); jobUI.form = null;
     render(); window.RMH?.flushNow?.(); return toast(`Le mandamos los cambios de “${nm}” a ${firstName(j.owner)}.`); }
-  j.status = fixStage(j); (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), text, by:viewer.name, ...(req ? { req } : {}) }); // req: quién pidió los cambios
+  j.status = fixStage(j); (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), text, by:viewer.name, ...meAs(), ...(req ? { req } : {}) }); // req: quién pidió los cambios
   NOTIFS.forEach(n => { if (n.to === "admin" && n.type === "review" && n.job === j.id) n.read = true; });
   notify({ to:j.owner, type:"fix", job:j.id, text }); jobUI.form = null;
   render(); toast(`Le mandamos los cambios a ${firstName(j.owner)}.`);
@@ -7173,7 +7256,7 @@ function moveJob(j, to){
     (jobParts(j) || []).forEach(q => { if (!q.ok && q.fix){ delete q.fix; q.fixed = true; } }); // v361: corrigió las partes con cambios
     if (contCopy(j) && !j.noCopy && !j.copyConf) copyLogAdd(j, "send");
     j.status = to; NOTIFS.forEach(n => { if (n.to === viewer.name && n.job === j.id) n.read = true; });
-    (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, fix, link:j.designLink || "" });
+    (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, ...meAs(), fix, link:j.designLink || "" });
     notify({ to:"admin", type:"review", job:j.id, who:viewer.name, fix });
     render(); toast(`¡Bien! “${j.title}” quedó como ${to} y está esperando la revisión.`); return; }
   if (viewer.role !== "Admin total" && REVIEW_WAIT.includes(j.status) && !REVIEW_WAIT.includes(to)) undoReview(j);
@@ -7282,7 +7365,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v551";
+const APP_VER = "v552";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -7537,9 +7620,9 @@ const COMPLEJIDAD = ["Baja","Media","Alta"];
 const CX_W = { Baja:1, Media:2, Alta:3 };
 const LOAD_FULL = 10; // puntos que se consideran “carga completa” (ajustable en Configuración)
 const POST_PENDING = ["Pendiente","En proceso"];
-function loadOf(name){ const cp = PEOPLE.find(x => x.name === name && x.role === "CM");
+function loadOf(name){ const cp = PEOPLE.find(x => x.name === name && isCMp(x));
   if (cp){ const c = cmLoad(cp); return { n:c.n, cm:true, min:c.min, avail:c.avail, pct:c.pct, missing:c.missing, next:c.week.next, pts:null }; } // CM: en %, sin puntos
-  const dp = PEOPLE.find(x => x.name === name && x.role === "Diseñador");
+  const dp = PEOPLE.find(x => x.name === name && isDGp(x));
   if (dp){ const d = dgLoad(dp); return { n:d.open, cm:true, dg:true, min:d.min, avail:d.avail, pct:d.pct, missing:"", next:d.week.next, pts:null }; } // v339: Diseño también en horas; n = sus trabajos sin terminar
   const open = jobs.filter(j => hasJob(j, name) && !isIdleJob(j)); const pp = posts.filter(p => hasPub(p, name) && p.date.slice(0,7) === CURRENT_MONTH && POST_PENDING.includes(p.status)); const pts = open.reduce((a, j) => a + (CX_W[j.complexity] || 2), 0) + pp.length; return { n:open.length + pp.length, pts, pct:Math.round(pts / LOAD_FULL * 100) }; }
 // Zonas (sobre la capacidad): 0-49 % verde = zona ideal · 50-79 % amarillo · 80-99 % naranja · 100 % o más rojo.
@@ -7552,7 +7635,7 @@ function loadStats(names){ const ls = names.map(loadOf), n = ls.reduce((a, l) =>
     return { n, cm:true, dg:cms.every(l => l.dg), min, avail:ok.length ? av : null, pct:ok.length ? (av > 0 ? Math.round(min / av * 100) : min > 0 ? 999 : 0) : null, missing:cms.length - ok.length }; }
   if (!cms.length){ const pts = dz.reduce((a, l) => a + l.pts, 0), cap = LOAD_FULL * Math.max(1, names.length); return { n, pts, cap, pct:Math.round(pts / cap * 100) }; }
   const ok = ls.filter(l => l.pct !== null); return { n, mixed:true, pct:ok.length ? Math.round(ok.reduce((a, l) => a + Math.min(l.pct, 200), 0) / ok.length) : null, missing:ls.length - ok.length }; }
-const areaNames = area => PEOPLE.filter(pp => pp.active && (area === "Diseño" ? pp.role === "Diseñador" : area === "CM" ? pp.role === "CM" : ["Diseñador","CM"].includes(pp.role))).map(pp => pp.name);
+const areaNames = area => PEOPLE.filter(pp => pp.active && (area === "Diseño" ? isDGp(pp) : area === "CM" ? isCMp(pp) : isDGp(pp) || isCMp(pp))).map(pp => pp.name);
 const ltrack = L => { const lv = lvOf(L), pc = L.pct ?? 0; return `<div class="ptrack ztrack" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pc, 100)}" aria-label="Carga de trabajo ${L.pct === null || L.pct === undefined ? "sin datos" : pc + "%"}"><div class="pfill ld-${lv.k}" style="width:${Math.max(Math.min(pc, 100), L.pct !== null && L.pct !== undefined && (L.pts || L.min) ? 2 : 0)}%"></div><i class="zmark" style="left:50%"></i><i class="zmark" style="left:80%"></i></div>`; };
 function loadBar(title, L, big = false){
   const lv = lvOf(L);
@@ -7582,8 +7665,8 @@ function loadChart(groups, cls = ""){
     ${groups.every(g => g.label === "CM" || !g.people.length) ? LOAD_LEGEND_CM : LOAD_LEGEND}</div>`;
 }
 const loadGroups = area => [
-  ...(area !== "CM" ? [{ label:"Diseño gráfico", people:PEOPLE.filter(pp => pp.active && pp.role === "Diseñador") }] : []),
-  ...(area !== "Diseño" ? [{ label:"CM", people:PEOPLE.filter(pp => pp.active && pp.role === "CM") }] : []),
+  ...(area !== "CM" ? [{ label:"Diseño gráfico", people:PEOPLE.filter(pp => pp.active && isDGp(pp)) }] : []),
+  ...(area !== "Diseño" ? [{ label:"CM", people:PEOPLE.filter(pp => pp.active && isCMp(pp)) }] : []),
 ];
 // ---------- Carga de trabajo CM (en %): tiempo estimado pendiente de lo que resta de la semana ÷ horas disponibles restantes × 100 ----------
 // 100 % = capacidad completa; más de 100 %, sobrecarga. Los tiempos son estimados (referencias provisorias, se editan en Configurar).
@@ -7622,7 +7705,7 @@ function cmTopAnswerer(){
   const cms = CM_NAMES(), top = Object.keys(n).filter(x => cms.includes(x)).sort((a, b) => n[b] - n[a])[0];
   cmTopMemo = { ref:INBOX_DONE, at:Date.now(), v:top && n[top] >= 5 ? top : "" }; return cmTopMemo.v;
 }
-function cmKind(pp){ try { const k = CM_LOAD.kind?.[pp.id]; if (k === "cm" || k === "real") return k; return pp.role === "CM" && cmTopAnswerer() === pp.name ? "cm" : "real"; } catch { return "real"; } }
+function cmKind(pp){ try { const k = CM_LOAD.kind?.[pp.id]; if (k === "cm" || k === "real") return k; return isCMp(pp) && cmTopAnswerer() === pp.name ? "cm" : "real"; } catch { return "real"; } }
 const CM_KIND = { cm:["Community manager","mensajes y redes"], real:["Realizador","videos, contenidos y más"] };
 // Mensajes contestados por la persona en un rango de fechas (lo anotado con “Contestado” o “Lo contesté yo”, y lo enviado desde la app).
 const msgAnswered = (name, from, to) => Object.values(INBOX_DONE || {}).filter(h => h?.by === name && h.at && pyDate(h.at) >= from && pyDate(h.at) <= to).length;
@@ -7722,7 +7805,7 @@ const dgFixMin = () => { const v = CM_LOAD.dgFix; return v === undefined || v ==
 const dgEst = j => Math.round(dgBaseMin(j.piece) * dgCxPct(j.complexity || "Media") / 100 + (j.rounds || 0) * dgFixMin());
 const dgMin = j => +j.workMin > 0 ? Math.round(+j.workMin) : dgEst(j); // workMin: las horas reales cargadas en el pedido (en minutos)
 const dgShare = (j, name) => { const c = crewOf(j.owner, j); return c.includes(name) ? 1 / c.length : 0; }; // si lo hacen entre varios, se reparte
-const dgPeople = () => PEOPLE.filter(pp => pp.active && pp.role === "Diseñador");
+const dgPeople = () => PEOPLE.filter(pp => pp.active && isDGp(pp));
 // Lo de la semana de un diseñador: lo que vence (o se terminó) en la semana y lo atrasado que sigue abierto. t = tiempo completo, left = lo que falta.
 function dgPending(pp){
   const name = pp.name, wk = cmWeek(pp), from = wk.from, end = wk.to, out = [];
@@ -7747,7 +7830,7 @@ function dgReport(pp, M = MONTH){
   return { rows, n:rows.length, done:done.length, hDone, hOpen, avail, prod:avail > 0 ? Math.round(hDone / avail * 100) : null, onTime:done.filter(r => r.onTime === true).length, late:done.filter(r => r.onTime === false).length,
     rounds:done.reduce((a, r) => a + r.rounds, 0), real:done.filter(r => r.real).length, byType }; }
 // Para repartir (v248): al elegir el CM de un trabajo, cada uno aparece con su % de la semana y se sugiere quien menos carga tiene.
-const cmLoadPct = name => { const pp = PEOPLE.find(x => x.name === name && x.role === "CM" && x.active); return pp ? cmLoad(pp).pct : null; };
+const cmLoadPct = name => { const pp = PEOPLE.find(x => x.name === name && isCMp(x) && x.active); return pp ? cmLoad(pp).pct : null; };
 const cmSuggest = () => CM_NAMES().map(n => ({ n, p:cmLoadPct(n) })).filter(x => x.p !== null).sort((a, b) => a.p - b.p)[0]?.n || "";
 const cmOwnerOpts = (list, cur) => { const sg = cmSuggest(); return list.map(n => { const p = CM_NAMES().includes(n) ? cmLoadPct(n) : null;
   return `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}${p === null ? "" : ` · ${p >= 999 ? "+100" : p} % esta semana`}${n === sg ? " · menos carga" : ""}</option>`; }).join(""); };
@@ -7997,7 +8080,7 @@ jobs.forEach((j, i) => {
   if (!j.requestDate){ const d = new Date(j.due + "T12:00"); d.setDate(d.getDate() - 7); j.requestDate = d.toISOString().slice(0,10); }
   j.link = j.link || ""; j.notes = j.notes || "";
 });
-const CM_NAMES = () => PEOPLE.filter(p => p.role === "CM" && p.active).map(p => p.name);
+const CM_NAMES = () => PEOPLE.filter(p => isCMp(p) && p.active).map(p => p.name); // v552: también quien tiene CM como segunda función
 // v309 · Varias personas de CM en un mismo trabajo (actividades, pedidos de CM y de Contenidos, publicaciones y Canal):
 // la responsable sigue en owner (pedidos y actividades) o en cm (publicaciones y Canal); las demás, en also (las elige
 // Admin total). Para cada una cuenta como propio: su panel, su carga, sus avisos, la TV y los informes por persona.
@@ -8334,12 +8417,12 @@ document.addEventListener("click", e => {
   if (t.closest("[data-stshclose]")){ stShUI = { b:"", man:false }; render(); return; }
   const md = t.closest("[data-stshmode]"); if (md){ stShUI.man = md.dataset.stshmode === "man"; render(); return; }
   const a = t.closest("[data-stshadd]"); if (a){ if (!stShCan()) return; const [b, mid] = a.dataset.stshadd.split("|"), x = stMentions(b).find(y => y.mid === mid); if (!x) return;
-    STORY_SHARES = { ...STORY_SHARES, ["sh-" + mid.slice(-24)]:{ b, ts:x.ts, who:x.who, mid, ...(x.u ? { u:x.u } : {}), by:viewer.name, at:new Date().toISOString() } };
+    STORY_SHARES = { ...STORY_SHARES, ["sh-" + mid.slice(-24)]:{ b, ts:x.ts, who:x.who, mid, ...(x.u ? { u:x.u } : {}), by:viewer.name, ...meAs(), at:new Date().toISOString() } };
     stShUI = { b:"", man:false }; render(); window.RMH?.flushNow?.(); const inf = stShInf(x.who); toast(`Listo: la historia de ${stShWho(x.who)} quedó en el Dashboard${inf ? ` y como historia subida de ${inf.name} en Influencers` : ""}. Si querés, cargale las vistas y el alcance.`); return; }
   const mn = t.closest("[data-stshman]"); if (mn){ if (!stShCan()) return; const b = mn.dataset.stshman, who = (document.getElementById("stshWho")?.value || "").trim().replace(/^@?/, "@").slice(0, 60), day = document.getElementById("stshDay")?.value || "";
     if (who.length < 2) return toast("Escribí de qué cuenta era la historia."); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return toast("Elegí la fecha.");
     const num = id => { const v = document.getElementById(id)?.value; return v === "" || v == null ? undefined : Math.max(0, Math.round(+v)) || 0; }, v = num("stshV"), r = num("stshR");
-    STORY_SHARES = { ...STORY_SHARES, ["shm-" + Date.now().toString(36)]:{ b, ts:day + "T15:00:00.000Z", who, ...(isNum(v) ? { v } : {}), ...(isNum(r) ? { r } : {}), by:viewer.name, at:new Date().toISOString() } };
+    STORY_SHARES = { ...STORY_SHARES, ["shm-" + Date.now().toString(36)]:{ b, ts:day + "T15:00:00.000Z", who, ...(isNum(v) ? { v } : {}), ...(isNum(r) ? { r } : {}), by:viewer.name, ...meAs(), at:new Date().toISOString() } };
     stShUI = { b:"", man:false }; render(); window.RMH?.flushNow?.(); const inf = stShInf(who); toast(`Listo: quedó en el Dashboard${inf ? ` y como historia subida de ${inf.name} en Influencers` : ""}.`); return; }
   const d = t.closest("[data-stshdel]"); if (d){ if (!stShCan() || !confirmTap(d, "stsh:" + d.dataset.stshdel, "¿Quitar? Tocá de nuevo")) return; const S = { ...STORY_SHARES }; delete S[d.dataset.stshdel]; STORY_SHARES = S; render(); window.RMH?.flushNow?.(); toast("Quitada del Dashboard."); }
 });
@@ -9765,8 +9848,8 @@ let NOTIFS = [], notifSeq = 0;
 // Además se guarda enseguida, sin esperar: si se cerraba la app justo después de mandar algo a revisar, el aviso se perdía.
 const newNotifId = () => newNotifId.last = Math.max((newNotifId.last || 0) + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000));
 // El aviso de un número, primero el que es para quien mira (los de antes pueden tener el número repetido).
-const notifById = id => { const L = NOTIFS.filter(n => n.id === +id); return L.find(n => n.to === viewer?.name || (n.to === "admin" && viewer?.role === "Admin total")) || L[0]; };
-function notify(n){ clearTimeout(notify.t); notify.t = setTimeout(() => window.RMH?.flushNow?.(), 0); const x = { id:newNotifId(), date:TODAY, time:new Date().toTimeString().slice(0,5), read:false, ...n }; NOTIFS.push(x); notify.here.add(x); }
+const notifById = id => { const L = NOTIFS.filter(n => n.id === +id); return L.find(n => n.to === viewer?.name || (n.to === "admin" && hasFunc(viewer, "Admin total"))) || L[0]; };
+function notify(n){ clearTimeout(notify.t); notify.t = setTimeout(() => window.RMH?.flushNow?.(), 0); const x = { id:newNotifId(), date:TODAY, time:new Date().toTimeString().slice(0,5), read:false, ...(dualMe() ? { como:funcNow(), por:viewer.name } : {}), ...n }; NOTIFS.push(x); notify.here.add(x); } // v552: con doble función, «como CM / como Admin digital»
 notify.here = new WeakSet(); // avisos creados en este dispositivo (no le saltan a quien los mandó)
 const jobById = id => jobs.find(j => j.id === id);
 // Un aviso de revisión sigue activo mientras el trabajo esté “En revisión”.
@@ -9787,14 +9870,17 @@ function clearDocAlerts(go, postId){
   if (!viewer || window.RMH?.previewing) return;
   const L = alerts().filter(a => (a.go === go || (postId && a.post === postId)) && !a.key.startsWith("hold:")), g = alertsGone(); let add = false; // v301: el recordatorio de “en pausa” no se apaga al abrirlo (se quita con la x: vuelve al otro día)
   L.forEach(a => { if (a.key.startsWith("n:")){ const n = notifById(a.key.slice(2)); if (n) nMarkRead(n); } else if (!a.key.startsWith("av:")){ g.add(a.key); add = true; } });
-  NOTIFS.forEach(n => { if (!n.read && (n.to === viewer.name || (n.to === "admin" && viewer.role === "Admin total")) && (go === "job:" + n.job && !n.post || go === "pub:" + (n.canal ? "canal:" : "post:") + n.post)) nMarkRead(n); }); // v531: el de Admin total, solo para quien lo abrió
+  NOTIFS.forEach(n => { if (!n.read && (n.to === viewer.name || (n.to === "admin" && hasFunc(viewer, "Admin total"))) && (go === "job:" + n.job && !n.post || go === "pub:" + (n.canal ? "canal:" : "post:") + n.post)) nMarkRead(n); }); // v531: el de Admin total, solo para quien lo abrió
   if (add) try { localStorage.setItem("rmh-agone-" + viewer.id, JSON.stringify([...g].slice(-300))); } catch {}
   if (L.length) setTimeout(renderNav, 0);
 }
 const clearJobAlerts = j => clearDocAlerts("job:" + j.id);
 const clearPubAlerts = (x, canal) => clearDocAlerts("pub:" + (canal ? "canal:" : "post:") + x.id, canal ? null : x.id);
-function notifAlerts(){
-  if (viewer.role === "Admin total") return adminNotifs().map(n => {
+function notifAlerts(){ const L = notifAlerts0(); // v552: «Iván como CM» en el aviso de alguien con doble función
+  L.forEach(a => { if (!a || !String(a.key || "").startsWith("n:")) return; const n = notifById(a.key.slice(2)); if (n?.como && (n.por || n.who)) a.m = `${a.m ? a.m + " · " : ""}lo hizo ${firstName(n.por || n.who)} como ${n.como}`; });
+  return L; }
+function notifAlerts0(){
+  const adm = !hasFunc(viewer, "Admin total") ? [] : adminNotifs().map(n => { // v552: con doble función, los de Admin total en las dos
     if (n.type === "sug" && !can("sugerencias")) return null;
     if (n.type === "sug") { const x = SUGGESTIONS.find(y => y.id === n.sug); return { go:"sugerencias", key:"n:" + n.id, sev:"#22d3ee", rank:-4, ic:"message-square", t:`Llegó una sugerencia nueva ${x ? sugNo(x) : ""}`, m:`${x ? x.topic : ""}${x && x.anon ? " · anónima" : x ? " · de " + (PEOPLE.find(pp => pp.id === x.author)?.name || "") : ""} · ${dm(n.date)} ${n.time}`, acts:`<button class="btn" data-page="sugerencias">Ver sugerencia</button>` }; }
     if (n.type === "drive") return { go:"cfg:integ", key:"n:" + n.id, sev:"#ef4444", rank:-6, ic:"triangle-alert", t:"Google Drive: no se pudo subir un archivo", m:`${n.who ? firstName(n.who) + " · " : ""}“${n.text}” · ${dm(n.date)} ${n.time} · tocá para ver Integraciones` };
@@ -9806,10 +9892,11 @@ function notifAlerts(){
     return { go:"job:" + j.id, key:"n:" + n.id, sev:"#a855f7", rank:-5, ic:"circle-check", t:`${n.who} ${n.fix ? "terminó las correcciones" : j.area === "CM" ? "terminó su trabajo" : contCopy(j) ? "terminó el boceto y el copy" : "terminó el boceto"}: ${j.title}`, m:`${j.brand} · ${j.piece} · listo para revisar${contCopy(j) ? " · " + jcopyShort(j) : ""} · ${dm(n.date)} ${n.time}${j.rounds ? ` · ronda de correcciones ${j.rounds}` : ""}`,
       acts:`<button class="btn primary" data-nact="approve" data-nid="${n.id}">${j.area === "CM" ? "Aprobar" : "✓ Aprobar"}</button><button class="btn" data-nact="fix" data-nid="${n.id}">Pedir cambios</button><button class="btn" data-jficha="${j.id}">Ver pedido</button>` };
   });
-  return myNotifs().map(n => n.ped ? pcNotifAlert(n) : n.spot ? { go:"spot:" + n.spot, key:"n:" + n.id, sev:"#ef4444", rank:-6, ic:"monitor-play", t:`Canales Multiplataforma: ${spById(n.spot) ? spName(spById(n.spot)) : n.title || ""}`, m:`${n.text || ""} · tocá para verlo` } /* v524 */ : n.admev ? { go:"admev:" + n.admev, key:"n:" + n.id, sev:n.evNew ? "#a855f7" : "#22c55e", rank:-6, ic:"calendar-check", t:`${n.evNew ? "Nuevo evento" : "Evento"}: ${admEvById(n.admev)?.name || n.title || ""}`, m:`${n.text || ""} · Administración de Marketing · tocá para verlo` } : n.adm ? { go:"adm:" + n.adm, key:"n:" + n.id, sev:"#22d3ee", rank:-6, ic:"table-2", t:`Te toca: ${admById(n.adm)?.title || n.title || ""}`, m:`${n.text ? n.text + " · " : ""}Administración de Marketing · tocá para verlo` } : n.dsg ? dsgAlert(n) : n.copy ? copyAlert(n) : n.type === "pub" ? pubAlert(n) : n.type === "act" ? actAlert(n) : n.type === "nuevo" ? { go:"job:" + n.job, key:"n:" + n.id, sev:"#22d3ee", rank:-6, ic:"inbox", t:`Nuevo pedido para vos: ${jobById(n.job)?.title || ""}`, m:`${jobById(n.job)?.brand || ""} · ${jobById(n.job)?.piece || ""} · fecha límite ${jobById(n.job) ? dm(jobById(n.job).due) : ""} · tocá para ver todo` }
+  if (viewer.role === "Admin total" && !dualMe()) return adm;
+  return [...adm, ...myNotifs().map(n => n.ped ? pcNotifAlert(n) : n.spot ? { go:"spot:" + n.spot, key:"n:" + n.id, sev:"#ef4444", rank:-6, ic:"monitor-play", t:`Canales Multiplataforma: ${spById(n.spot) ? spName(spById(n.spot)) : n.title || ""}`, m:`${n.text || ""} · tocá para verlo` } /* v524 */ : n.admev ? { go:"admev:" + n.admev, key:"n:" + n.id, sev:n.evNew ? "#a855f7" : "#22c55e", rank:-6, ic:"calendar-check", t:`${n.evNew ? "Nuevo evento" : "Evento"}: ${admEvById(n.admev)?.name || n.title || ""}`, m:`${n.text || ""} · Administración de Marketing · tocá para verlo` } : n.adm ? { go:"adm:" + n.adm, key:"n:" + n.id, sev:"#22d3ee", rank:-6, ic:"table-2", t:`Te toca: ${admById(n.adm)?.title || n.title || ""}`, m:`${n.text ? n.text + " · " : ""}Administración de Marketing · tocá para verlo` } : n.dsg ? dsgAlert(n) : n.copy ? copyAlert(n) : n.type === "pub" ? pubAlert(n) : n.type === "act" ? actAlert(n) : n.type === "nuevo" ? { go:"job:" + n.job, key:"n:" + n.id, sev:"#22d3ee", rank:-6, ic:"inbox", t:`Nuevo pedido para vos: ${jobById(n.job)?.title || ""}`, m:`${jobById(n.job)?.brand || ""} · ${jobById(n.job)?.piece || ""} · fecha límite ${jobById(n.job) ? dm(jobById(n.job).due) : ""} · tocá para ver todo` }
     : n.type === "listo" && n.post ? listoAlert(n)
     : n.type === "listo" ? { go:"job:" + n.job, key:"n:" + n.id, sev:"#10b981", rank:-6, ic:"badge-check", t:`Diseño listo para tu grilla: ${jobById(n.job)?.title || ""}`, m:`${jobById(n.job)?.brand || ""} · ${jobById(n.job)?.piece || ""}${jobById(n.job)?.designLink ? " · tiene el link del diseño" : ""} · sumalo a tu calendario` }
-    : n.type === "nota" ? { go:"job:" + n.job, key:"n:" + n.id, sev:"#94a3b8", rank:-4, ic:"message-circle", t:`Admin total comentó en: ${jobById(n.job)?.title || ""}`, m:`“${n.text}” · ${dm(n.date)} ${n.time}` } : ({ go:"job:" + n.job, key:"n:" + n.id, sev:n.type === "approved" ? "#10b981" : "#f97316", rank:-5, ic:n.type === "approved" ? "badge-check" : "pencil", t:n.type === "approved" ? `Admin total aprobó tu ${jobDone(jobById(n.job) || {})}: ${jobById(n.job)?.title}` : `Admin total pidió cambios: ${jobById(n.job)?.title}`, m:`${n.type === "fix" && n.text ? `“${n.text}” · ` : ""}${dm(n.date)} ${n.time}${n.type === "fix" ? ` · cuando termines, tocá “${jobById(n.job)?.area === "CM" ? "Terminé las correcciones" : "Corrección realizada"}”` : ""}`, acts:`${n.type === "fix" ? `<button class="btn primary" data-jdone="${n.job}">✓ ${jobById(n.job)?.area === "CM" ? "Terminé las correcciones" : "Corrección realizada"}</button>` : ""}<button class="btn" data-jficha="${n.job}">Ver pedido</button>` }));
+    : n.type === "nota" ? { go:"job:" + n.job, key:"n:" + n.id, sev:"#94a3b8", rank:-4, ic:"message-circle", t:`Admin total comentó en: ${jobById(n.job)?.title || ""}`, m:`“${n.text}” · ${dm(n.date)} ${n.time}` } : ({ go:"job:" + n.job, key:"n:" + n.id, sev:n.type === "approved" ? "#10b981" : "#f97316", rank:-5, ic:n.type === "approved" ? "badge-check" : "pencil", t:n.type === "approved" ? `Admin total aprobó tu ${jobDone(jobById(n.job) || {})}: ${jobById(n.job)?.title}` : `Admin total pidió cambios: ${jobById(n.job)?.title}`, m:`${n.type === "fix" && n.text ? `“${n.text}” · ` : ""}${dm(n.date)} ${n.time}${n.type === "fix" ? ` · cuando termines, tocá “${jobById(n.job)?.area === "CM" ? "Terminé las correcciones" : "Corrección realizada"}”` : ""}`, acts:`${n.type === "fix" ? `<button class="btn primary" data-jdone="${n.job}">✓ ${jobById(n.job)?.area === "CM" ? "Terminé las correcciones" : "Corrección realizada"}</button>` : ""}<button class="btn" data-jficha="${n.job}">Ver pedido</button>` }))];
 }
 function alerts(){
   const out = [];
@@ -9944,7 +10031,7 @@ function goAlert(go){
   else if (can(go)) page = go;
   location.hash = page; render(); window.scrollTo({ top:0, behavior:"smooth" });
 }
-const alertList = list => list.length ? `<div class="list alist">${list.map((a, i) => `<div class="row arow${a.go ? " ago" : ""}" style="--i:${Math.min(i, 12) * 60}ms"${a.go ? ` data-ago="${a.go}" role="button" tabindex="0" title="Ir a donde está"` : ""}><span class="aico" style="--c:${a.sev}">${icon(a.ic || "bell")}</span><div class="grow"><div class="t">${esc(a.t)}</div><div class="m">${esc(a.m)}</div></div>${a.acts ? `<div class="aacts">${a.acts}</div>` : ""}<button type="button" class="adis" data-adis="${esc(a.key || "t:" + a.t)}" title="Quitar alerta" aria-label="Quitar alerta">${icon("x")}</button></div>`).join("")}</div>` : `<div class="empty">Todo al día.</div>`;
+const alertList = list => list.length ? `<div class="list alist">${list.map((a, i) => `<div class="row arow${a.go ? " ago" : ""}" style="--i:${Math.min(i, 12) * 60}ms"${a.key ? ` data-akey="${esc(a.key)}"` : ""}${a.go ? ` data-ago="${a.go}" role="button" tabindex="0" title="Ir a donde está"` : ""}><span class="aico" style="--c:${a.sev}">${icon(a.ic || "bell")}</span><div class="grow"><div class="t">${esc(a.t)}</div><div class="m">${esc(a.m)}</div></div>${a.acts ? `<div class="aacts">${a.acts}</div>` : ""}<button type="button" class="adis" data-adis="${esc(a.key || "t:" + a.t)}" title="Quitar alerta" aria-label="Quitar alerta">${icon("x")}</button></div>`).join("")}</div>` : `<div class="empty">Todo al día.</div>`;
 
 /* ---------- pages ---------- */
 // Progreso del mes: trabajos terminados (Aprobado en Diseño) sobre el total del mes, sin contar cancelados.
@@ -9965,7 +10052,7 @@ function kpiRow(st){
 function progressPanel(part = "all"){
   const team = loadStats(areaNames("Todos")), dz = loadStats(areaNames("Diseño")), cm = loadStats(areaNames("CM"));
   if (isAdminAny()){
-    const ppl = PEOPLE.filter(pp => pp.active && (pp.role === "Diseñador" || pp.role === "CM"));
+    const ppl = PEOPLE.filter(pp => pp.active && (isDGp(pp) || isCMp(pp)));
     const teamP = `<div class="panel"><h2 style="font-size:20px" class="pmh">${pmIco("gauge")}Carga de trabajo del equipo</h2>
       ${loadBar("Equipo completo (Diseño gráfico + CM)", team, true)}
       <div class="grid two" style="margin-top:16px">${loadBar(`${icon("palette")} Diseño gráfico`, dz)}${loadBar(`${icon("clapperboard")} Community Manager`, cm)}</div>${LOAD_LEGEND}</div>`;
@@ -10794,7 +10881,7 @@ let ptCell = null; // el día elegido para pintar (la celda donde se está escri
 function ptSet(d, patch){
   let x = ptGet(d);
   if (!x){ x = { id:ptKey(d), brand:ptBrand, t:"" }; PLAN_TXT.push(x); }
-  Object.assign(x, patch, { by:viewer.name, at:new Date().toISOString() });
+  Object.assign(x, patch, { by:viewer.name, ...meAs(), at:new Date().toISOString() });
   for (const k of ["bg","fg"]) if (!x[k]) delete x[k];
 }
 // v251 · formato dentro de la celda: negrita, tamaño de letra, lista numerada y checklist. Se guarda solo lo permitido.
@@ -11214,7 +11301,7 @@ document.addEventListener("submit", e => {
   let a = f.mode === "edit" ? actById(f.act.id) : null;
   const prevAlso = a ? [a.owner, ...alsoOf(a)] : [viewer.name];
   const cpv = cfRead("acCamp", [data.brand]); // v344: campaña
-  if (a) Object.assign(a, data); else { a = { id:f.act.id, ...data, byId:viewer.id, by:viewer.name, at:TODAY }; if (actById(a.id)) a.id = "A" + Date.now().toString(36); CM_ACTS.push(a); }
+  if (a) Object.assign(a, data); else { a = { id:f.act.id, ...data, byId:viewer.id, by:viewer.name, ...meAs(), at:TODAY }; if (actById(a.id)) a.id = "A" + Date.now().toString(36); CM_ACTS.push(a); }
   cfSet(a, cpv);
   if (!a.also) delete a.also;
   crewOf(a.owner, a).filter(n => !prevAlso.includes(n) && n !== viewer.name).forEach(n => notify({ to:n, type:"act", act:a.id })); // v309: a quien le asignan la actividad (o la suman)
@@ -11422,15 +11509,15 @@ function jobReviewBox(j){
 }
 // Cadena de cambios: cada boceto entregado, cada pedido de cambios, los mensajes de ida y vuelta y el cierre, en orden.
 function jobChain(j, input = true){
-  const list = j.changes || [], who = n => { const pp = PEOPLE.find(x => x.name === n); return pp ? nickOf(pp) : n ? firstName(n) : "Admin total"; };
+  const list = j.changes || [], who = (n, como) => { const pp = PEOPLE.find(x => x.name === n); return (pp ? nickOf(pp) : n ? firstName(n) : "Admin total") + comoTxt(como); }; // v552: «(como CM)»
   const canWrite = input && !isViewOnly() && !jobLocked(j) && (viewer.role === "Admin total" || hasJob(j, viewer.name)) && !isFin(j);
   let round = 0, ver = 0;
   const item = c => {
-    if (c.ok) return `<li class="ev ok"><span>${icon("badge-check")} Aprobado · ${who(c.by)} · ${dm(c.date)} ${c.time}${j.finalLink ? ` · <a href="${esc(j.finalLink)}" target="_blank" rel="noopener">ver resultado</a>` : ""}</span></li>`;
-    if (c.kind === "boceto"){ ver++; return `<li class="ev bo"><span>${icon("send")} <b>Versión ${ver}</b> ${c.fix ? "con los cambios" : "lista para revisar"} · ${who(c.by)} · ${dm(c.date)} ${c.time}${c.link ? ` · <a href="${esc(c.link)}" target="_blank" rel="noopener">ver la versión ${ver}</a>` : ""}</span></li>`; }
+    if (c.ok) return `<li class="ev ok"><span>${icon("badge-check")} Aprobado · ${who(c.by, c.como)} · ${dm(c.date)} ${c.time}${j.finalLink ? ` · <a href="${esc(j.finalLink)}" target="_blank" rel="noopener">ver resultado</a>` : ""}</span></li>`;
+    if (c.kind === "boceto"){ ver++; return `<li class="ev bo"><span>${icon("send")} <b>Versión ${ver}</b> ${c.fix ? "con los cambios" : "lista para revisar"} · ${who(c.by, c.como)} · ${dm(c.date)} ${c.time}${c.link ? ` · <a href="${esc(c.link)}" target="_blank" rel="noopener">ver la versión ${ver}</a>` : ""}</span></li>`; }
     const me = c.by === viewer.name || (!c.by && viewer.role === "Admin total");
-    if (c.kind === "nota") return `<li class="msg ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by))}</b><p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
-    round++; return `<li class="msg fx ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by))} · cambios${ver ? ` sobre la versión ${ver}` : ""} (ronda ${round})${c.ext ? " · anotados" : ""}</b>${c.req ? `<small class="jreq">Los pidió: ${esc(c.req)}</small>` : ""}<p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
+    if (c.kind === "nota") return `<li class="msg ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by, c.como))}</b><p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
+    round++; return `<li class="msg fx ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by, c.como))} · cambios${ver ? ` sobre la versión ${ver}` : ""} (ronda ${round})${c.ext ? " · anotados" : ""}</b>${c.req ? `<small class="jreq">Los pidió: ${esc(c.req)}</small>` : ""}<p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
   };
   if (!list.length && !canWrite) return "";
   return `<div class="jchain"><h3>${icon("pencil")} 5 · Cambios pedidos <span class="jcount${jobRounds(j) ? " on" : ""}">${jobRounds(j)} ${jobRounds(j) === 1 ? "ronda" : "rondas"}</span></h3>
@@ -11444,7 +11531,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-jcse
   const j = jobById(b.dataset.jcsend), t = document.getElementById("jcText")?.value.trim(); if (!j || !t) return;
   if (jobUI.form) readJobForm(jobUI.form.job); // no se pierde lo que estabas editando
   const ext = !!document.getElementById("jcExt")?.checked;
-  (j.changes = j.changes || []).push(ext ? { date:TODAY, time:nowTime(), text:t, by:viewer.name, ext:true, req:document.getElementById("jcReq")?.value || "" } : { date:TODAY, time:nowTime(), kind:"nota", text:t, by:viewer.name });
+  (j.changes = j.changes || []).push(ext ? { date:TODAY, time:nowTime(), text:t, by:viewer.name, ...meAs(), ext:true, req:document.getElementById("jcReq")?.value || "" } : { date:TODAY, time:nowTime(), kind:"nota", text:t, by:viewer.name, ...meAs() });
   notify(viewer.role === "Admin total" ? { to:j.owner, type:"nota", job:j.id, text:t } : { to:"admin", type:"nota", job:j.id, who:viewer.name, text:t });
   render(); toast("Comentario enviado."); });
 // ----- Texto del pedido: un mini editor (tamaño, negrita, cursiva, subrayado, listas) para el brief, -----
@@ -11895,7 +11982,7 @@ document.addEventListener("click", e => {
   if (to === x.date && (time || "") === (x.time || "")) return err("Es la misma fecha: elegí otra.");
   document.getElementById("fixpop")?.remove();
   const from = x.date; x.date = to; if (tEl) x.time = time || "";
-  if (to !== from) (x.resched ||= []).push({ from, to, by:viewer.name, at:TODAY, ...(why ? { why } : {}) });
+  if (to !== from) (x.resched ||= []).push({ from, to, by:viewer.name, ...meAs(), at:TODAY, ...(why ? { why } : {}) });
   const dj = kind === "post" && x.fromJob && jobById(x.fromJob); // el pedido de Diseño de esa publicación queda con la fecha nueva (si tiene una sola)
   if (dj && jobPubsOf(dj).length === 1 && jobPubsOf(dj)[0].id === x.id){ dj.pubDate = to; if (tEl) dj.pubTime = x.time; }
   if (postUI.form?.mode === "edit" && postUI.form.post.id === x.id){ const fp = postUI.form.post; readPostForm(fp); fp.date = x.date; if (tEl) fp.time = x.time; fp.resched = x.resched; } // con la ficha abierta, que al guardar no vuelva la fecha vieja
@@ -11940,7 +12027,7 @@ document.addEventListener("change", async e => {
     toast(`Subiendo “${f.name}”…`);
     const r = window.RMH?.upload ? await RMH.upload(path, f) : { ok:false, error:"Sin conexión" };
     if (!r.ok){ toast(`${r.error || "No se pudo subir"}: ${f.name}`); continue; }
-    (j.files = j.files || []).push({ p:path, n:f.name, s:f.size, t:f.type, by:viewer.name, at:new Date().toISOString() });
+    (j.files = j.files || []).push({ p:path, n:f.name, s:f.size, t:f.type, by:viewer.name, ...meAs(), at:new Date().toISOString() });
     toast(`Listo: “${f.name}” quedó adjunto.`);
   }
   render();
@@ -12015,7 +12102,7 @@ document.addEventListener("change", async e => {
     let r; try { r = await bkSend(j, f, p => label(i, p)); } catch { r = { error:"No se pudo subir" }; }
     if (!r.id){ failed.push(f.name); continue; }
     if (bkKind(r.type) === "img") IMG_LOCAL[r.id] = URL.createObjectURL(f);
-    (j.bocetos = j.bocetos || []).push({ id:r.id, n:r.name, t:r.type, s:r.size, by:viewer.name, at:new Date().toISOString(), ...(g ? { g } : {}), ...(jobParts(j) ? { pt:partNext(j) + 1 } : {}) });
+    (j.bocetos = j.bocetos || []).push({ id:r.id, n:r.name, t:r.type, s:r.size, by:viewer.name, ...meAs(), at:new Date().toISOString(), ...(g ? { g } : {}), ...(jobParts(j) ? { pt:partNext(j) + 1 } : {}) });
     done.push(f.name); window.RMH?.flushNow?.();
   }
   delete bkBusy[j.id];
@@ -12072,7 +12159,7 @@ document.addEventListener("change", async e => {
     let r; try { r = await bkSend(j, f, p => label(i, p), "Material - "); } catch { r = { error:"No se pudo subir" }; }
     if (!r.id){ failed.push(f.name); continue; }
     if (bkKind(r.type) === "img") IMG_LOCAL[r.id] = URL.createObjectURL(f);
-    (j.mat = Array.isArray(j.mat) ? j.mat : []).push({ id:r.id, n:r.name, t:r.type, s:r.size, by:viewer.name, at:new Date().toISOString() });
+    (j.mat = Array.isArray(j.mat) ? j.mat : []).push({ id:r.id, n:r.name, t:r.type, s:r.size, by:viewer.name, ...meAs(), at:new Date().toISOString() });
     done.push(f.name);
   }
   delete matBusy[j.id];
@@ -12284,7 +12371,7 @@ async function uploadCmFiles(key, files){
       x.onerror = () => ok(null); x.send(file); });
     if (!res?.id){ delete cmUp[key]; draw(); toast(`No se pudo subir “${file.name}”. Probá de nuevo o subilo en la carpeta del mes.`); break; }
     const d = await integ({ action:"video_done", id:res.id }).catch(() => ({}));
-    const rec = { id:res.id, n:file.name, s:file.size, t:file.type || "", link:d.link || res.webViewLink || docView(res.id), by:viewer.name, at:new Date().toISOString() };
+    const rec = { id:res.id, n:file.name, s:file.size, t:file.type || "", link:d.link || res.webViewLink || docView(res.id), by:viewer.name, ...meAs(), at:new Date().toISOString() };
     // En el formulario de una publicación ya cargada, queda también en la publicación (aunque se cierre sin guardar).
     const targets = [cmFileTarget(key)];
     if (key === "form" && postUI.form?.mode === "edit"){ const real = postUI.form.kind === "Canal" ? canalById(postUI.form.post.id) : postById(postUI.form.post.id); if (real && real !== targets[0]) targets.push(real); }
@@ -12438,9 +12525,9 @@ document.addEventListener("click", e => {
   const j = jobById(b.dataset.jobprov), p = j?.com && pcById(j.com); if (!j || !pcPrint(p) || p.provSent || window.RMH?.previewing) return;
   if (!confirmTap(b, "jobprov:" + j.id, "¿Ya lo mandaste? Tocá de nuevo")) return;
   const at = new Date().toISOString(), prov = p.admProv || "", to = prov ? "a " + prov : "al proveedor", me = pcFirst(viewer.name);
-  p.provSent = { at, d:TODAY, by:viewer.name, ...(prov ? { prov } : {}) }; j.provSent = TODAY;
-  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, note:`Material enviado ${to} (para imprimir)` });
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Material enviado ${to} (para imprimir): termina el diseño`, by:viewer.name });
+  p.provSent = { at, d:TODAY, by:viewer.name, ...meAs(), ...(prov ? { prov } : {}) }; j.provSent = TODAY;
+  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, ...meAs(), note:`Material enviado ${to} (para imprimir)` });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Material enviado ${to} (para imprimir): termina el diseño`, by:viewer.name, ...meAs() });
   const lead = admLeads()[0], lg = admByFunc("logistica");
   [...new Set([lead?.name, lg?.name].filter(n => n && n !== viewer.name))].forEach(n => notify({ to:n, type:"nuevo", ...(p.adm ? { adm:p.adm } : { ped:p.id, head:"🖨️ Material enviado al proveedor" }), title:p.title, text:`${me} mandó el material ${to} para imprimir${n === lg?.name ? ": cuando lo coloquen, verificalo en los locales" : ""}` }));
   pcWatchTell(p, `🖨️ Material enviado ${to}`, `${me} mandó el material ${to} para imprimir`);
@@ -12585,7 +12672,7 @@ function vhPage(w){
       <label>Nombre<input class="base" id="vhTitle" maxlength="60" value="${esc(t)}"></label><button type="button" class="btn primary" data-vhsave="${w}">${icon("check")} Guardar</button></div></details>` : ""}`;
 }
 function vhSet(w, url, title){
-  const x = { url, title:title || VH[vhW(w)].t, at:new Date().toISOString(), by:viewer.name };
+  const x = { url, title:title || VH[vhW(w)].t, at:new Date().toISOString(), by:viewer.name, ...meAs() };
   APP_VIDEO = vhW(w) === "adm" ? { ...(APP_VIDEO || {}), adm:x } : { ...(APP_VIDEO || {}), ...x }; // v493: sin borrar el otro video
   window.RMH?.flushNow?.(); render();
 }
@@ -12823,7 +12910,7 @@ function pCarga(A){
 }
 // ---------- Página Carga de trabajo CM: la carga de la semana (en %) y el informe del mes (lo que hizo cada CM) ----------
 let cargaUI = { tab:"semana", cfg:false, open:{} };
-const cmPeople = () => PEOPLE.filter(pp => pp.active && pp.role === "CM");
+const cmPeople = () => PEOPLE.filter(pp => pp.active && isCMp(pp));
 const DAY_SHORT = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
 const canCfgLoad = () => viewer.role === "Admin total" && !isLocked();
 function cmLoadCard(pp){
@@ -13455,7 +13542,7 @@ function pubForCm(p, dj, canal){
     <div class="pcmst">${st.map((x, i) => `<i class="${i < cur ? "done" : ""}${i === cur ? " on" : ""}" style="--c:${JOB_COLOR[x] || "#94a3b8"}">${esc(x)}</i>`).join("")}</div></div></div>`;
   return `<div class="pfrom pcm${ok ? "" : " wait"}"><div class="pcmh">${icon(ok ? "badge-check" : "hourglass")}<b>${ok ? `${dj.area === "Contenidos" ? "Contenido aprobado" : "Diseño aprobado"} · listo para publicar` : "Pedido para publicar · diseño gráfico en proceso"}</b>${canCreateJobs() ? `<button type="button" class="btn sm" data-jficha="${esc(dj.id)}">${icon("eye")} Ver pedido</button>` : ""}</div>
     ${wait}${cmSwapSel(dj, "pub") ? `<div class="pcmswap">${icon("user-round")}<span>Lo publica</span>${cmSwapSel(dj, "pub")}<small class="note">Si no está disponible, pasáselo a otro CM: le llega el aviso.</small></div>` : ""}<div class="pcmg">${cell("Título", esc(p.title || dj.title))}${cell("Tipo de gráfica", esc(p.dgPiece || cmPiece(dj)))}${cell("Dónde se publica", esc(where))}${cell("Día y hora de publicación", `${WEEKDAYS[wdOf(p.date)]} ${dm(p.date)}<em class="pcmt">${icon("clock")} ${p.time ? esc(p.time) + " h" : "hora sin definir"}</em>`, "pcmd")}${pantOf(dj) ? cell("También en pantallas", esc(pantTxt(pantOf(dj)))) : ""}</div>${pantOf(dj) && ok && jobSpKs(dj).includes("loc") ? (a => a ? `<div class="pcmsp">${icon("monitor")}<span>También va en las pantallas: mandalo y, si querés, subilo a Canales Multiplataforma (opcional).</span><span class="chips">${a}</span></div>` : "")(spJobActs(dj, "loc", true)) : ""}
-    <div class="pcmshare"><span class="jll">${icon("folder-symlink")} Ruta de la compartida</span>${!ok ? `<p class="note" style="margin:0">${icon("lock")} La ruta de la compartida aparece acá cuando el diseño esté aprobado (te llega el aviso).</p>` : shares.length ? linkEditor({ id:p.id, shares, share:shares[0].p }, "", true) : `<p class="note" style="margin:0">Todavía no tiene la ruta de la compartida: pedísela a ${esc(firstName(dj.owner))}.</p>`}</div></div>`;
+    ${ok ? otroView(dj) : ""}<div class="pcmshare"><span class="jll">${icon("folder-symlink")} Ruta de la compartida</span>${!ok ? `<p class="note" style="margin:0">${icon("lock")} La ruta de la compartida aparece acá cuando el diseño esté aprobado (te llega el aviso).</p>` : shares.length ? linkEditor({ id:p.id, shares, share:shares[0].p }, "", true) : `<p class="note" style="margin:0">Todavía no tiene la ruta de la compartida: pedísela a ${esc(firstName(dj.owner))}.</p>`}</div></div>`;
 }
 // ----- Copy de la publicación (v214): la CM lo escribe en una hoja (blanca o negra, con emojis), se lo manda a Admin total,
 // que lo aprueba o pide corrección (le llega a la CM). Recién con el copy aprobado se puede programar o publicar, en el día y la
@@ -13497,7 +13584,7 @@ function copySheet(p, edit, id = "poCopy"){
 function copyLogList(p){
   const L = p.copyLog || []; if (!L.length) return "";
   const t = { send:"terminó el boceto del copy", none:"marcó que no lleva copy", has:"marcó que sí lleva copy", fix:"pidió corregir el copy", ok:"aprobó el copy", edit:"volvió a abrir el copy para cambiarlo", conf:"cargó el copy confirmado (ya aprobado)" };
-  return `<ol class="cplog">${L.map(c => `<li class="${c.k}"><b>${esc(firstName(c.by || ""))}</b> ${t[c.k] || ""}${c.text ? `: <q>${esc(c.text)}</q>` : ""} <span>${dm(c.date)} ${c.time || ""}</span></li>`).join("")}</ol>`;
+  return `<ol class="cplog">${L.map(c => `<li class="${c.k}"><b>${esc(firstName(c.by || "") + comoTxt(c.como))}</b> ${t[c.k] || ""}${c.text ? `: <q>${esc(c.text)}</q>` : ""} <span>${dm(c.date)} ${c.time || ""}</span></li>`).join("")}</ol>`;
 }
 // v239 · Contenidos gráficos: el mismo pedido lleva diseño + copy. El CM escribe el copy en la misma hoja (blanca, con
 // emojis) y lo manda junto con el boceto (Boceto finalizado / Corrección realizada); Admin total aprueba o corrige todo
@@ -13656,7 +13743,7 @@ function copyTake(p){
   const ed = document.getElementById("poCopy"); if (ed && ed.isContentEditable){ p.copy = rtHtml(ed); p.copyBg = ""; }
 }
 function copySync(p){ const f = postUI.form; if (f && f.post.id === p.id) Object.assign(f.post, { copy:p.copy, copyBg:p.copyBg, noCopy:p.noCopy, copySt:p.copySt, copyBy:p.copyBy, copyConf:p.copyConf, copyLog:p.copyLog, status:p.status }); }
-const copyLogAdd = (p, k, text) => (p.copyLog = p.copyLog || []).push({ date:TODAY, time:nowTime(), by:viewer.name, k, ...(text ? { text } : {}) });
+const copyLogAdd = (p, k, text) => (p.copyLog = p.copyLog || []).push({ date:TODAY, time:nowTime(), by:viewer.name, ...meAs(), k, ...(text ? { text } : {}) });
 const copyNotifsRead = (p, test) => NOTIFS.forEach(n => { if (n.copy && n.post === p.id && test(n)) n.read = true; });
 // La CM manda el copy: le llega a cada Admin total (ventana, sonido y push) para aprobar o pedir corrección.
 function copySend(p){
@@ -13750,21 +13837,21 @@ function dsgSync(p){ const f = postUI.form; if (f && f.post.id === p.id) Object.
 function dsgSend(p){
   if (!dsgOn(p) || !hasPub(p, viewer.name) || isViewOnly()) return; if (postUI.form) readPostForm(postUI.form.post); // no se pierde lo que estaba escribiendo
   const fix = p.dsgSt === "fix"; p.dsgSt = "rev"; if (p.status === "Pendiente") p.status = "En proceso";
-  (p.changes = p.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, fix });
+  (p.changes = p.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, ...meAs(), fix });
   dsgNotifsRead(p, n => n.to === viewer.name || n.to === "admin");
   notify({ to:"admin", type:"review", dsg:true, fix, post:p.id, who:viewer.name });
   dsgSync(p); render(); window.RMH?.flushNow?.(); toast(`${fix ? "Corrección realizada" : "Boceto finalizado"}: le llegó a Admin total para revisarlo. Te avisamos cuando lo apruebe o pida cambios.`);
 }
 function dsgApprove(p){
   if (viewer.role !== "Admin total" || !dsgOn(p)) return; if (postUI.form) readPostForm(postUI.form.post);
-  Object.assign(p, { dsgSt:"ok", dsgBy:viewer.name, dsgAt:TODAY }); (p.changes = p.changes || []).push({ date:TODAY, time:nowTime(), kind:"ok", by:viewer.name });
+  Object.assign(p, { dsgSt:"ok", dsgBy:viewer.name, dsgAt:TODAY }); (p.changes = p.changes || []).push({ date:TODAY, time:nowTime(), kind:"ok", by:viewer.name, ...meAs() });
   dsgNotifsRead(p, n => n.to === "admin" || (n.to === p.cm && n.type === "fix"));
   notify({ to:p.cm, type:"listo", dsg:true, post:p.id });
   dsgSync(p); render(); window.RMH?.flushNow?.(); toast(`Diseño aprobado. Le avisamos a ${firstName(p.cm)}: lo programa y lo publica el ${pubWhen(p)}.`);
 }
 function dsgFix(p, text){
   if (viewer.role !== "Admin total" || !dsgOn(p)) return; if (postUI.form) readPostForm(postUI.form.post);
-  p.dsgSt = "fix"; (p.changes = p.changes || []).push({ date:TODAY, time:nowTime(), text, by:viewer.name, req:"Admin total" });
+  p.dsgSt = "fix"; (p.changes = p.changes || []).push({ date:TODAY, time:nowTime(), text, by:viewer.name, ...meAs(), req:"Admin total" });
   dsgNotifsRead(p, n => n.to === "admin");
   notify({ to:p.cm, type:"fix", dsg:true, post:p.id, text });
   dsgSync(p); render(); window.RMH?.flushNow?.(); toast(`Le mandamos los cambios a ${firstName(p.cm)}.`);
@@ -13824,14 +13911,14 @@ function copyAlert(n){
 }
 // 5 · Cambios pedidos de una publicación: quién los pidió, qué hay que cambiar y los comentarios, en orden.
 function postChain(p, canal){
-  const list = p.changes || [], who = n => { const pp = PEOPLE.find(x => x.name === n); return pp ? nickOf(pp) : n ? firstName(n) : "Admin total"; };
+  const list = p.changes || [], who = (n, como) => { const pp = PEOPLE.find(x => x.name === n); return (pp ? nickOf(pp) : n ? firstName(n) : "Admin total") + comoTxt(como); }; // v552: «(como CM)»
   const canWrite = !isViewOnly() && !isLocked() && canEditPost(), rounds = list.filter(c => !c.kind).length;
   let r = 0;
   const item = c => { const me = c.by === viewer.name;
-    if (c.kind === "nota") return `<li class="msg ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by))}</b><p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
-    if (c.kind === "boceto") return `<li class="msg dsg ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by))} · ${c.fix ? "Corrección realizada" : "Boceto finalizado"}</b><p>Mandó el diseño a revisión.</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
-    if (c.kind === "ok") return `<li class="msg dsg ok ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by))} · Diseño aprobado ✓</b><span>${dm(c.date)} ${c.time}</span></div></li>`;
-    r++; return `<li class="msg fx ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by))} · cambios (ronda ${r})</b>${c.req ? `<small class="jreq">Los pidió: ${esc(c.req)}</small>` : ""}<p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`; };
+    if (c.kind === "nota") return `<li class="msg ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by, c.como))}</b><p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
+    if (c.kind === "boceto") return `<li class="msg dsg ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by, c.como))} · ${c.fix ? "Corrección realizada" : "Boceto finalizado"}</b><p>Mandó el diseño a revisión.</p><span>${dm(c.date)} ${c.time}</span></div></li>`;
+    if (c.kind === "ok") return `<li class="msg dsg ok ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by, c.como))} · Diseño aprobado ✓</b><span>${dm(c.date)} ${c.time}</span></div></li>`;
+    r++; return `<li class="msg fx ${me ? "me" : ""}"><div class="bub"><b>${esc(who(c.by, c.como))} · cambios (ronda ${r})</b>${c.req ? `<small class="jreq">Los pidió: ${esc(c.req)}</small>` : ""}<p>${esc(c.text)}</p><span>${dm(c.date)} ${c.time}</span></div></li>`; };
   return `<div class="jchain"><h3>${icon("pencil")} 5 · Cambios pedidos <span class="jcount${rounds ? " on" : ""}">${rounds} ${rounds === 1 ? "ronda" : "rondas"}</span></h3>
     ${list.length ? `<ol>${list.map(item).join("")}</ol>` : `<p class="note" style="margin:0">Todavía no hay cambios.</p>`}
     ${canWrite ? `<div class="jcin"><textarea class="base" id="pcText" rows="2" placeholder="Anotá los cambios que pidieron (ej.: cambiar el precio, otra foto) o un comentario…"></textarea><button class="btn" type="button" data-pcsend="${canal ? "canal:" : ""}${esc(p.id)}">${icon("send")} Enviar</button></div>
@@ -13882,7 +13969,7 @@ document.addEventListener("click", e => {
   const sd = e.target.closest("[data-pcsend]"); if (sd){ const key = sd.dataset.pcsend, canal = key.startsWith("canal:"), id = canal ? key.slice(6) : key, p = canal ? canalById(id) : postById(id), t = document.getElementById("pcText")?.value.trim();
     if (!p || !t) return; if (postUI.form) readPostForm(postUI.form.post); // no se pierde lo que estabas editando
     const ext = !!document.getElementById("pcExt")?.checked;
-    (p.changes = p.changes || []).push(ext ? { date:TODAY, time:nowTime(), text:t, by:viewer.name, req:document.getElementById("pcReq")?.value || "" } : { date:TODAY, time:nowTime(), kind:"nota", text:t, by:viewer.name });
+    (p.changes = p.changes || []).push(ext ? { date:TODAY, time:nowTime(), text:t, by:viewer.name, ...meAs(), req:document.getElementById("pcReq")?.value || "" } : { date:TODAY, time:nowTime(), kind:"nota", text:t, by:viewer.name, ...meAs() });
     if (postUI.form) postUI.form.post.changes = p.changes; render(); toast(ext ? "Cambios anotados." : "Comentario enviado."); }
 });
 document.addEventListener("change", e => { if (e.target.id === "poBrand"){ const cm = cmOfBrand(e.target.value), s2 = $("#poCm"); if (cm && s2 && [...s2.options].some(o => o.value === cm)) s2.value = cm;
@@ -14217,7 +14304,7 @@ function tvTeamSlide(sl){
   // actividades y mensajes del día, con lo que ya terminaron; antes solo contaban los pedidos de video.
   const cmSt = sl.area === "CM" ? cmTaskStats(pplAll.flatMap(cmWeekTasks)) : null; // la carga del área, con todas las personas
   const big = (title, st, L, cls, txt) => { const lv = lvOf(L); return `<div class="ttbar ${cls}"><div class="tth"><b>${title}</b><em style="color:${lv.c}">${pctHTML(L)} <small>${lv.t}</small></em></div>${ltrack(L)}<div class="ttm"><span>${txt || `<i>${L.n}</i> trabajos sin finalizar`}</span><span class="g"><i>${st.fin}</i> finalizadas</span><span><i>${st.proc}</i> en proceso</span><span class="r"><i>${st.pend}</i> pendientes</span></div></div>`; };
-  const card = (pp, k) => { const cmT = pp.role === "CM" ? cmWeekTasks(pp) : null, st = cmT ? cmTaskStats(cmT) : progStats(jobs.filter(j => hasJob(j, pp.name))), L = loadStats([pp.name]), lv = lvOf(L);
+  const card = (pp, k) => { const cmT = isCMp(pp) ? cmWeekTasks(pp) : null, st = cmT ? cmTaskStats(cmT) : progStats(jobs.filter(j => hasJob(j, pp.name))), L = loadStats([pp.name]), lv = lvOf(L);
     const open = cmT ? cmT.filter(x => !x.done).sort((a, b2) => a.date.localeCompare(b2.date)).map(x => ({ title:x.title, brand:x.brand, due:x.date, status:x.st || "Pendiente" }))
       : jobs.filter(j => hasJob(j, pp.name) && !isIdleJob(j)).sort((a,b2) => a.due.localeCompare(b2.due));
     const kd = cmT ? CM_KIND[cmKind(pp)] : null;
@@ -15765,7 +15852,7 @@ function pUsuarios(){
       : me ? `<span class="note">Sos vos · cambiá tu contraseña en “Mi perfil”</span>`
       : `${pp.active ? `<button class="btn" data-ureset="${pp.id}">${icon("key-round")} Restablecer contraseña</button>` : ""}<button class="btn" data-utoggle="${pp.id}">${pp.active ? "Desactivar" : "Reactivar"}</button><button class="btn danger" data-uconfirm="${pp.id}">Quitar</button>`;
     return `<tr class="${pp.active ? "" : "off"}"><td><div class="person">${avatarHTML(pp, pp.active ? "" : "off")}<div><b>${esc(pp.name)}${me ? " (vos)" : ""}</b><span>${pp.username ? `Usuario: ${esc(pp.username)}${mainEmail(pp) ? " · " : ""}` : ""}${esc(mainEmail(pp))}</span></div></div></td>
-      <td>${me ? `<b style="color:#fff">${roleTxt(pp)}</b>` : `${roleFix(pp) ? `<b style="color:#fff" title="El rol de un Admin total lo cambia solo otro Admin total">${roleTxt(pp)}</b>` : `<select class="base" data-urole="${pp.id}" aria-label="Rol de ${esc(pp.name)}">${roleOpts(roleTxt(pp))}</select>`}`}<div class="note" style="margin-top:4px">${esc(pp.cargo || "")}</div>${at && !me && pp.role !== "Revisor" ? `<label class="uchat" title="Si se apaga, no ve ni recibe nada del Chat Retail MKT (los demás tampoco lo ven en el chat)"><input type="checkbox" data-unochat="${pp.id}" ${pp.noChat ? "" : "checked"}> Chat Retail MKT</label>` : sinChat(pp) ? `<div class="note">Sin chat</div>` : ""}</td>
+      <td>${me ? `<b style="color:#fff">${funcLbl(role1Of(pp))}</b>` : `${roleFix(pp) ? `<b style="color:#fff" title="El rol de un Admin total lo cambia solo otro Admin total">${funcLbl(role1Of(pp))}</b>` : `<select class="base" data-urole="${pp.id}" aria-label="Rol de ${esc(pp.name)}">${roleOpts(role1Of(pp))}</select>`}`}<div class="note" style="margin-top:4px">${esc(pp.cargo || "")}</div>${func2Cell(pp)}${at && !me && pp.role !== "Revisor" ? `<label class="uchat" title="Si se apaga, no ve ni recibe nada del Chat Retail MKT (los demás tampoco lo ven en el chat)"><input type="checkbox" data-unochat="${pp.id}" ${pp.noChat ? "" : "checked"}> Chat Retail MKT</label>` : sinChat(pp) ? `<div class="note">Sin chat</div>` : ""}</td>
       <td>${estado}</td><td class="num note">${pp.active ? esc(pp.last || "nunca") : "—"}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
   const roleCards = `<div class="grid kpis">${roleList().map(r => `<div class="panel kpi"><div class="l">${r}</div><div class="n">${PEOPLE.filter(pp => pp.active && roleTxt(pp) === r).length}</div><div class="d">${ROLE_INFO[r]}</div></div>`).join("")}</div>`;
@@ -18311,7 +18398,7 @@ async function bnkDriveUp(folder, name, blob){
 function bnkSaveData(sku, v, keep){
   const cur = BANCO_DATOS[sku] || {}, nv = { n:v.n || "", mk:v.mk || "", m:v.m || "", o:v.o || "" };
   if (keep) Object.keys(nv).forEach(k => { if (!nv[k] && cur[k]) nv[k] = cur[k]; });
-  if (nv.n || nv.mk || nv.m || nv.o) BANCO_DATOS[sku] = { ...nv, at:new Date().toISOString(), by:viewer.name }; else delete BANCO_DATOS[sku];
+  if (nv.n || nv.mk || nv.m || nv.o) BANCO_DATOS[sku] = { ...nv, at:new Date().toISOString(), by:viewer.name, ...meAs() }; else delete BANCO_DATOS[sku];
 }
 async function bnkUpload(){
   const u = bnkUI.up; if (!u || u.busy) return;
@@ -18331,7 +18418,7 @@ async function bnkUpload(){
     if (!up?.ok){ u.busy = false; render(); return toast(up?.error || r.error || "No se pudo subir la foto. Probá de nuevo."); }
     id = "bf" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     admUrls.set(p, { u:u.url, local:true });
-    BANCO_FOTOS = [...(Array.isArray(BANCO_FOTOS) ? BANCO_FOTOS : []), { id, p, fn:name, kb, folder:folder.id, sku, at:new Date().toISOString(), by:viewer.name }];
+    BANCO_FOTOS = [...(Array.isArray(BANCO_FOTOS) ? BANCO_FOTOS : []), { id, p, fn:name, kb, folder:folder.id, sku, at:new Date().toISOString(), by:viewer.name, ...meAs() }];
     msg = r.old ? "Se guardó en la app (falta actualizar el script de Drive para que vaya a la carpeta de Drive; después se pasa con «Pasar a Drive»)." : "Se guardó en la app: Drive no respondió. Después se pasa con «Pasar a Drive».";
   }
   if (dat.n || dat.mk || dat.m || dat.o) bnkSaveData(sku, dat, true);
@@ -19157,7 +19244,7 @@ let AVISOS = [
   { id:3, title:"Entrega de material para el nuevo local", text:"Todo el material de cartelería del nuevo local de Stock tiene que estar aprobado antes del 10/10.", to:["Diseñador"], level:"Urgente", from:"2026-09-28", until:"2026-10-10", by:"alyssa", date:"2026-09-23", seen:[] },
 ];
 let avUI = { form:false, imgs:[] };
-const avFor = (a, pp) => pp.role !== "TV" && pp.role !== "Pasantía" && (a.to.includes("todos") || a.to.includes(pp.role) || a.to.includes("p:" + pp.id) || (a.to.includes("admins") && ["Admin total","Admin"].includes(pp.role))); // TV (v266): los avisos no salen en los televisores
+const avFor = (a, pp) => pp.role !== "TV" && pp.role !== "Pasantía" && (a.to.includes("todos") || a.to.some(t => hasFunc(pp, t)) || a.to.includes("p:" + pp.id) || (a.to.includes("admins") && (hasFunc(pp, "Admin total") || pp.role === "Admin"))); /* v552: también la segunda función */ // TV (v266): los avisos no salen en los televisores
 const avState = a => TODAY < a.from ? "Programado" : TODAY > a.until ? "Vencido" : "Activo";
 const avActiveFor = pp => AVISOS.filter(a => avState(a) === "Activo" && avFor(a, pp));
 const avRange = a => a.from === a.until ? `el ${dm(a.from)}` : `del ${dm(a.from)} al ${dm(a.until)}`;
@@ -19875,7 +19962,7 @@ const jobPopSave = ids => { try { localStorage.setItem(jobPopKey(), JSON.stringi
 let jobPop = { items:[] };
 function jobPopCheck(){
   if (!viewer || !enterApp.done || !$("#login").hidden || window.RMH?.previewing || noPops()) return;
-  const mine = [...myNotifs(), ...(viewer.role === "Admin total" ? adminNotifs().filter(n => ADMIN_POP.includes(n.type) && n.who !== viewer.name && (n.type !== "sug" || can("sugerencias"))) : [])]
+  const mine = [...myNotifs(), ...(hasFunc(viewer, "Admin total") ? adminNotifs().filter(n => ADMIN_POP.includes(n.type) && n.who !== viewer.name && (n.type !== "sug" || can("sugerencias"))) : [])]
     .filter(n => JOBPOP[n.type] && !POP_LOCAL.includes(n.type) && (n.dsg ? dsgAlert(n) : n.copy ? copyAlert(n) : (n.type !== "pub" || pubAlert(n)) && (n.type !== "act" || actAlert(n)) && (n.type !== "listo" || !n.post || listoAlert(n)) && (!n.job || jobById(n.job))))
     .concat(avActiveFor(viewer).filter(a => !(a.seen || []).includes(viewer.id) && a.by !== viewer.id).map(a => avPopOf(a))) // avisos del equipo vigentes, sin “Entendido”
     .concat(avOkItems()) // a quien mandó un Aviso: cada persona que tocó “Entendido”
@@ -19951,7 +20038,8 @@ function chatPopItems(keys, cur){
     return { id:"chat|" + k + "|" + (m.id || msgTs(m)), type:"chat", open:k, name:g ? g.name : chatName(pp), from:g ? chatName(personById(m.from)) || "" : "", text:msgSnippet(m), n:cur[k] || 1 }; }).filter(Boolean);
 }
 // Texto de cada aviso (el mismo en la ventana, en la notificación del sistema y en el push).
-function jobPopInfo(n){
+function jobPopInfo(n){ const x = jobPopInfo0(n); if (x && n?.como && (n.por || n.who)) x.m = `${x.m ? x.m + " · " : ""}lo hizo ${firstName(n.por || n.who)} como ${n.como}`; return x; } // v552
+function jobPopInfo0(n){
   const P = JOBPOP[n.type], j = n.job ? jobById(n.job) : null;
   if (n.admev) return { ...P, go:"admev:" + n.admev, t:n.evNew ? "Administración: nuevo evento" : "Administración: evento aprobado", ic:"calendar-check", title:admEvById(n.admev)?.name || n.title || "", m:n.text || "" }; // v416
   if (n.ped && n.head && !n.job && !n.fin) return { ...P, go:"com:" + n.ped, t:String(n.head).replace(/^[^\p{L}]+/u, ""), ic:/Implementado/.test(n.head) ? "store" : /imprimir|proveedor/i.test(n.head) ? "send" : "eye", title:pcById(n.ped)?.title || n.title || "", m:n.text || "" }; // v468: seguimiento, envío al proveedor e implementación (no es un comentario)
@@ -19990,7 +20078,7 @@ function jobPopInfo(n){
   if (n.type === "pub" || (n.type === "listo" && n.post)){ const a = n.type === "pub" ? pubAlert(n) : listoAlert(n); return { ...P, go:a?.go || "", title:a ? a.t.replace(/^(Nueva publicación para vos|Diseño aprobado, listo para publicar): /, "") : "", m:a ? a.m.replace(/ · tocá para verla$/, "") : "" }; }
   const brands = j ? jobBrands(j).join(" + ") : "";
   if (n.type === "nota") return { ...P, go:j ? "job:" + j.id : "", title:j?.title || "", t:n.to === "admin" ? `${firstName(n.who || "") || "Alguien"} comentó en un trabajo` : "Admin total comentó en tu trabajo", m:n.text ? `“${rclShort(String(n.text), 160)}”` : brands };
-  if (n.type === "approved") return { ...P, go:j ? "job:" + j.id : "", title:j?.title || "", m:`${brands} · ${j ? cmPiece(j) : ""}` };
+  if (n.type === "approved") return { ...P, go:j ? "job:" + j.id : "", title:j?.title || "", m:`${brands} · ${j ? cmPiece(j) + otroShort(j) : ""}` };
   if (n.type === "review") return { ...P, go:j ? "job:" + j.id : "", title:j?.title || "", t:n.fix ? (j?.area === "CM" ? "Correcciones listas para revisar" : contCopy(j) ? "Corrección realizada: diseño y copy para revisar" : "Corrección realizada: lista para revisar") : j?.area === "CM" ? "Trabajo listo para revisar" : contCopy(j) ? "Boceto y copy listos para revisar" : P.t,
     m:`${firstName(n.who || "")} ${n.fix ? "terminó las correcciones" : j?.area === "CM" ? "terminó su trabajo" : "terminó el boceto"} · ${brands} · ${j ? cmPiece(j) : ""}${j?.rounds ? ` · ronda de correcciones ${j.rounds}` : ""}${contCopy(j) ? " · " + jcopyShort(j) : ""}` };
   return { ...P, go:j ? "job:" + j.id : "", title:j?.title || "",
@@ -20282,7 +20370,7 @@ const pcSt = p => ({ Tomado:"En curso", Publicado:"Finalizado" })[p?.st] || p?.s
 const pcFinal = p => PC_FINAL.includes(pcSt(p));
 function pcSetSt(p, st, note){
   const at = new Date().toISOString();
-  Object.assign(p, { st, stNote:note || "", stAt:at, stBy:viewer.name }); (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st, at, by:viewer.name, ...(note ? { note } : {}) });
+  Object.assign(p, { st, stNote:note || "", stAt:at, stBy:viewer.name }); (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st, at, by:viewer.name, ...meAs(), ...(note ? { note } : {}) });
   if (st === "Finalizado") Object.assign(p, { pubAt:at, pubDay:TODAY, pubBy:viewer.name });
   pcWatchTell(p, `👀 Pedido que seguís: ${st}`, `${pcFirst(viewer.name)} lo pasó a ${st}${note ? ": " + note : ""}`); // v460
 }
@@ -20673,10 +20761,10 @@ function pcFinalBox(p){
 }
 function pcFinalApprove(p, j, note){
   const at = new Date().toISOString(), me = pcFirst(viewer.name);
-  p.finalOk = { at, by:viewer.name, ...(note ? { note } : {}) };
-  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, note:"Aprobó el diseño final" + (note ? ": " + note : "") });
+  p.finalOk = { at, by:viewer.name, ...meAs(), ...(note ? { note } : {}) };
+  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, ...meAs(), note:"Aprobó el diseño final" + (note ? ": " + note : "") });
   NOTIFS.forEach(n => { if (n.ped === p.id && n.fin === "ask") n.read = true; });
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Aprobación final de ${viewer.name} (quien lo pidió)${note ? ": " + note : ""}`, by:viewer.name });
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Aprobación final de ${viewer.name} (quien lo pidió)${note ? ": " + note : ""}`, by:viewer.name, ...meAs() });
   notify({ to:"admin", type:"nota", job:j.id, ped:p.id, fin:"ok", who:viewer.name, head:"✅ Diseño final aprobado", title:p.title, text:`${me} aprobó el diseño final${note ? `: “${note}”` : ""}` });
   if (j.owner && j.owner !== "Sin asignar" && j.owner !== viewer.name) notify({ to:j.owner, type:"nota", job:j.id, ped:p.id, fin:"ok", who:viewer.name, head:"✅ Diseño final aprobado", title:j.title, text:`${me} (quien lo pidió) aprobó el diseño final` });
   spJobReady(j); // v530
@@ -20687,12 +20775,12 @@ function pcFinalApprove(p, j, note){
 }
 function pcFinalChanges(p, j, text){
   const at = new Date().toISOString(), me = pcFirst(viewer.name);
-  (p.finalFix = p.finalFix || []).push({ at, by:viewer.name, text }); delete p.finalAsk;
-  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, note:"Pidió cambios en el diseño: " + text });
+  (p.finalFix = p.finalFix || []).push({ at, by:viewer.name, ...meAs(), text }); delete p.finalAsk;
+  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at, by:viewer.name, ...meAs(), note:"Pidió cambios en el diseño: " + text });
   NOTIFS.forEach(n => { if (n.ped === p.id && n.fin === "ask") n.read = true; });
   notify({ to:"admin", type:"nota", job:j.id, ped:p.id, fin:"fix", who:viewer.name, head:"✏️ Cambios en el diseño final", title:p.title, text:`${me} pidió cambios: “${text}”` });
   if (jobParts(j)){ // por partes: queda como nota para el diseñador y para Alyssa (las partes ya están aprobadas)
-    (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Cambios que pidió ${viewer.name} (quien lo pidió): ${text}`, by:viewer.name });
+    (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Cambios que pidió ${viewer.name} (quien lo pidió): ${text}`, by:viewer.name, ...meAs() });
     if (j.owner && j.owner !== "Sin asignar") notify({ to:j.owner, type:"fix", job:j.id, text:`${me} (quien lo pidió): ${text}` });
     render();
   } else { delete j.approved; delete j.approvedBy; sendJobChanges(j, text, viewer.name); } // vuelve al diseñador (En corrección) y después a Alyssa
@@ -20843,7 +20931,7 @@ document.addEventListener("change", async e => {
     toast(`Subiendo “${f.name}”…`);
     const r = window.RMH?.upload ? await RMH.upload(path, f) : { ok:false, error:"Sin conexión" };
     if (!r.ok){ toast(`${r.error || "No se pudo subir"}: ${f.name}`); continue; }
-    const x = { p:path, n:f.name, s:f.size, t:f.type, by:viewer.name, at:new Date().toISOString() };
+    const x = { p:path, n:f.name, s:f.size, t:f.type, by:viewer.name, ...meAs(), at:new Date().toISOString() };
     (p.files = p.files || []).push(x); n++;
     const j = p.job && jobById(p.job); if (j && viewer.role === "Admin total") (j.files = j.files || []).push({ ...x }); // que lo vea quien hace el trabajo
   }
@@ -20860,7 +20948,7 @@ document.addEventListener("change", async e => {
     toast(`Subiendo “${f.name}”…`);
     const r = window.RMH?.upload ? await RMH.upload(path, f) : { ok:false, error:"Sin conexión" };
     if (!r.ok){ toast(`${r.error || "No se pudo subir"}: ${f.name}`); continue; }
-    (p.files = p.files || []).push({ p:path, n:f.name, s:f.size, t:f.type, by:viewer.name, at:new Date().toISOString() });
+    (p.files = p.files || []).push({ p:path, n:f.name, s:f.size, t:f.type, by:viewer.name, ...meAs(), at:new Date().toISOString() });
     toast(`Listo: “${f.name}” quedó adjunto.`);
   }
   pcUI.busy = Math.max(0, pcUI.busy - 1); if (pcUI.form?.p === p) render();
@@ -20895,8 +20983,8 @@ document.addEventListener("submit", e => {
     ["title", "brands", "marcas", "pedido", "pedOtro", "date", "from", "until", "camp", "locs", "dsgReq", "admReq", "watch"].forEach(k => { if (p[k] === undefined) delete cur[k]; else cur[k] = JSON.parse(JSON.stringify(p[k])); });
     if (document.getElementById("pcHojaDsg")){ if (pcHasText(p.hojaDsg)) cur.hojaDsg = p.hojaDsg; else delete cur.hojaDsg; } // v510: la hoja de Alyssa (la de quien lo pidió queda como estaba)
     if (!window.RMH?.previewing) (cur.watch || []).filter(id => !prevW.includes(id)).map(personById).filter(pp => pp && pp.name !== viewer.name).forEach(pp => notify({ to:pp.name, type:"nota", ped:cur.id, head:"👀 Te sumaron al seguimiento", title:cur.title, text:`${pcFirst(viewer.name)} te sumó para que también hagas el seguimiento del pedido de ${pcFirst(cur.byName)}${cur.date ? " (para el " + dm(cur.date) + ")" : ""}` })); // v510
-    cur.datosOk = { at, by:viewer.name }; cur.edAt = at;
-    (cur.log = cur.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(cur), at, by:viewer.name, note:again ? "Corrigió los datos del pedido" : "Cargó los datos del pedido desde la hoja" });
+    cur.datosOk = { at, by:viewer.name, ...meAs() }; cur.edAt = at;
+    (cur.log = cur.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(cur), at, by:viewer.name, ...meAs(), note:again ? "Corrigió los datos del pedido" : "Cargó los datos del pedido desde la hoja" });
     const me = pcFirst(viewer.name), to = pcByName(cur);
     if (!again && !window.RMH?.previewing){
       if (to && to !== viewer.name) notify({ to, type:"nota", ped:cur.id, head:"📝 Ya cargaron los datos de tu pedido", title:cur.title, text:`${me} leyó tu hoja y cargó los datos: ${pcAsk(cur)} · ${pcBrandTxt(cur)}${cur.date ? " · para el " + dm(cur.date) : ""}` });
@@ -20921,7 +21009,7 @@ function pcDsgSet(p, on){
   if (!p || p.job || pcFinal(p) || (!on && !pcAdmOn(p))) return;
   if (on) delete p.dsgReq; else p.dsgReq = false;
   const note = on ? "Sí necesita Diseño gráfico" : "No necesita Diseño gráfico: lo trabaja Administración de Marketing";
-  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at:new Date().toISOString(), by:viewer.name, note });
+  (p.log = p.log || []).push({ id:"L-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), st:pcSt(p), at:new Date().toISOString(), by:viewer.name, ...meAs(), note });
   const to = pcByName(p); if (to && to !== viewer.name) notify({ to, type:"nota", ped:p.id, head:on ? "🎨 Pasa por Diseño gráfico" : "🎨 Sin Diseño gráfico", title:p.title, text:`${pcFirst(viewer.name)}: ${note}` });
   render(); window.RMH?.flushNow?.(); toast(on ? "Listo: ahora pasa por Diseño gráfico. Pasalo cuando quieras." : `Listo: lo trabaja solo Administración de Marketing (${pcAdmLeadN()}).`);
 }
@@ -21015,8 +21103,8 @@ function agCtxSofia(){
         L.push(ps.length ? ps.map(x => `- ${b}: «${agPlain(capTitle(x.cap)).slice(0, 70)}» (${x.type || "Post"}) · alcance ${isNum(x.reach) ? dots(x.reach) : "sin dato todavía"} · me gusta ${x.likes || 0}${med ? ` · lo normal del mes: ${dots(med)}` : ""}`).join("\n") : `- ${b}: nada publicado ayer en Instagram.`); });
     }
     if (on("team")){
-      const ppl = PEOPLE.filter(pp => pp.active !== false && ["Diseñador", "CM"].includes(pp.role));
-      L.push("\nCarga del equipo (pendientes · atrasados · para hoy):", ...ppl.map(pp => { const w = pp.role === "CM" ? work.filter(x => cmIn(x, pp.name)) : dg.filter(j => hasJob(j, pp.name)).map(j => ({ ...j, date:j.due }));
+      const ppl = PEOPLE.filter(pp => pp.active !== false && (isDGp(pp) || isCMp(pp)));
+      L.push("\nCarga del equipo (pendientes · atrasados · para hoy):", ...ppl.map(pp => { const w = isCMp(pp) ? work.filter(x => cmIn(x, pp.name)) : dg.filter(j => hasJob(j, pp.name)).map(j => ({ ...j, date:j.due }));
         return `- ${pp.name} (${roleTxt(pp)}): ${w.length} · ${w.filter(x => x.date && x.date < TODAY).length} · ${w.filter(x => x.date === TODAY).length}${ONLINE[pp.id] ? " · conectado" : ""}`; }));
     }
     if (on("crono")){
@@ -21206,7 +21294,7 @@ function agRobotSofia(text){
   if (on("ig")){ const ig = IG_MAIN.map(b => { const ps = igPosts(b, yes.slice(0, 7)).filter(x => pyDate(x.ts) === yes); if (!ps.length) return `- ${b}: nada publicado ayer.`; const best = ps.slice().sort((a, c) => (c.reach || 0) - (a.reach || 0))[0];
       return `- ${b}: ${ps.length} publicación${ps.length === 1 ? "" : "es"}; la que más llegó: «${agPlain(capTitle(best.cap)).slice(0, 50)}» (${isNum(best.reach) ? dots(best.reach) + " de alcance" : "alcance todavía sin dato"}).`; });
     L.push("**Lo de ayer en Instagram**", ...ig); }
-  if (on("team")){ const ppl = PEOPLE.filter(pp => pp.active !== false && ["Diseñador", "CM"].includes(pp.role)).map(pp => ({ pp, n:pp.role === "CM" ? work.filter(x => cmIn(x, pp.name)).length : dg.filter(j => hasJob(j, pp.name)).length })).sort((a, b) => b.n - a.n).slice(0, 3);
+  if (on("team")){ const ppl = PEOPLE.filter(pp => pp.active !== false && (isDGp(pp) || isCMp(pp))).map(pp => ({ pp, n:isCMp(pp) ? work.filter(x => cmIn(x, pp.name)).length : dg.filter(j => hasJob(j, pp.name)).length })).sort((a, b) => b.n - a.n).slice(0, 3);
     if (ppl.length) L.push("**Los más cargados**", ...ppl.map(x => `- ${x.pp.name} (${roleTxt(x.pp)}): ${x.n} pendientes`)); }
   if (on("crono")){ const cur = crRows().filter(r => crState(r) === "on"); if (cur.length) L.push("**Acciones en curso**", ...cur.slice(0, 6).map(r => `- ${r.name}: hasta ${crOpen(r) ? "el fin de la promo" : "el " + dm(r.to)}`)); }
   const acc = [];
@@ -21293,7 +21381,7 @@ async function agSend(id, text){
   if (id === "claudia" && /esta publicación/i.test(text) && !ofUI.post) return toast("Elegí primero la publicación (arriba del chat).");
   const plan = agMode() === "plan";
   if (!plan && agUsed() >= agLimit()){ ofUI.err = `Por hoy ya usamos las ${agLimit()} respuestas del día entre los tres agentes. ¡Nos vemos mañana! 👋`; ofUI.errCode = "limit"; render(); agScroll(); return; }
-  const mid = agId(); AGENT_CHAT.push({ id:mid, a:id, r:"user", t:text.slice(0, 4000), by:viewer.name, at:new Date().toISOString(), ...(id === "claudia" && ofUI.post ? { post:ofUI.post } : {}) });
+  const mid = agId(); AGENT_CHAT.push({ id:mid, a:id, r:"user", t:text.slice(0, 4000), by:viewer.name, ...meAs(), at:new Date().toISOString(), ...(id === "claudia" && ofUI.post ? { post:ofUI.post } : {}) });
   ofUI.busy = id; ofUI.err = ""; ofUI.errCode = ""; ofUI.plan = null; render(); agScroll();
   if (agMode() === "robot"){ // el robot de la app: responde acá mismo, sin Claude ni costo
     await new Promise(r => setTimeout(r, ofReduce() ? 50 : 650 + Math.random() * 500));
@@ -21326,9 +21414,9 @@ const agMd = t => { const out = []; let ul = false;
   if (ul) out.push("</ul>"); return out.join(""); };
 // ---- La oficina dibujada ----
 const OF_AREA = { dg:{ t:"Diseño gráfico", c:"#c98500" }, cm:{ t:"Community Manager", c:"#0ea5b7" }, ia:{ t:"Agentes IA", c:"#7c5cff" }, co:{ t:"Coordinación", c:"#199e70" }, rb:{ t:"Datos", c:"#64748b" }, sa:{ t:"Sala de reunión", c:"#d95926" }, ds:{ t:"Descanso", c:"#16a34a" }, kc:{ t:"Cafetería", c:"#a16207" } };
-const ofPeople = r => PEOPLE.filter(pp => pp.active !== false && (Array.isArray(r) ? r.includes(pp.role) : pp.role === r));
+const ofPeople = r => PEOPLE.filter(pp => pp.active !== false && (Array.isArray(r) ? r : [r]).some(x => hasFunc(pp, x))); // v552: también la segunda función
 function ofWork(pp){
-  if (pp.role === "CM"){ const w = cmWork().filter(x => !x.done && cmIn(x, pp.name)); return { w, late:w.filter(cmLate), today:w.filter(x => x.date === TODAY), cur:w.find(x => /proceso|Edición|Grabación/i.test(x.status || "")) || w.filter(x => x.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date))[0] }; }
+  if (isCMp(pp)){ const w = cmWork().filter(x => !x.done && cmIn(x, pp.name)); return { w, late:w.filter(cmLate), today:w.filter(x => x.date === TODAY), cur:w.find(x => /proceso|Edición|Grabación/i.test(x.status || "")) || w.filter(x => x.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date))[0] }; }
   if (pp.role === "Diseñador"){ const w = jobs.filter(j => !j.ex && hasJob(j, pp.name) && !isClosedJob(j)).map(j => ({ k:"job", id:j.id, it:j, title:j.title, brand:j.brand, date:j.due, status:j.status }));
     return { w, late:w.filter(x => x.date && x.date < TODAY), today:w.filter(x => x.date === TODAY), cur:w.find(x => /proceso|Corrección/i.test(x.status || "")) || w.sort((a, b) => String(a.date).localeCompare(String(b.date)))[0] }; }
   return { w:[], late:[], today:[], cur:null };
@@ -21811,7 +21899,7 @@ const ofComOn = (date, brand) => ofComFiles().filter(x => x.b === brand && x.f.f
   return `- ${comCatName(x.b, x.c)} del ${dm(x.f.from)} al ${dm(x.f.to)}${x.f.n ? ` · ${x.f.n} productos` : ""}${top.length ? ` · para redes: ${top.map(i => `${comName(i)}${comOfTxt(i) ? " " + comOfTxt(i) : ""}`).join("; ")}` : ""}`; });
 function stAsk(k, text){
   text = String(text || "").trim(); if (!text) return;
-  AGENT_CHAT.push({ id:agId(), a:"st-" + k, r:"user", t:text.slice(0, 1000), by:viewer.name, at:new Date().toISOString() });
+  AGENT_CHAT.push({ id:agId(), a:"st-" + k, r:"user", t:text.slice(0, 1000), by:viewer.name, ...meAs(), at:new Date().toISOString() });
   AGENT_CHAT.push({ id:agId(), a:"st-" + k, r:"assistant", t:stAnswer(k, text).slice(0, 8000), robot:true, by:"Datos " + k, at:new Date().toISOString() });
   const mine = AGENT_CHAT.filter(m => m.a === "st-" + k); if (mine.length > 40){ const drop = new Set(mine.slice(0, mine.length - 40).map(m => m.id)); AGENT_CHAT = AGENT_CHAT.filter(m => !drop.has(m.id)); }
   render(); agScroll(); window.RMH?.flushNow?.();
@@ -21922,7 +22010,7 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if (page !== "oficina") return; const g = e.target.closest?.("[data-ofc]"); if (g && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); g.dispatchEvent(new MouseEvent("click", { bubbles:true })); }
   if (e.key === "Enter" && !e.shiftKey && e.target.matches?.("#agForm textarea, #stForm textarea")){ e.preventDefault(); e.target.form.requestSubmit(); } });
 document.addEventListener("change", e => { if (page !== "oficina") return; const t = e.target;
-  if (t.matches("[data-aglim]") && viewer.role === "Admin total"){ const n = Math.round(+t.value); if (n >= 1 && n <= 500){ AGENTS._limite = { n, by:viewer.name, at:new Date().toISOString() }; if (ofUI.errCode === "limit" && agUsed() < n){ ofUI.err = ""; ofUI.errCode = ""; } render(); toast(`Límite: ${n} respuestas por día.`); } else { t.value = agLimit(); toast("Poné un número de 1 a 500."); } return; }
+  if (t.matches("[data-aglim]") && viewer.role === "Admin total"){ const n = Math.round(+t.value); if (n >= 1 && n <= 500){ AGENTS._limite = { n, by:viewer.name, ...meAs(), at:new Date().toISOString() }; if (ofUI.errCode === "limit" && agUsed() < n){ ofUI.err = ""; ofUI.errCode = ""; } render(); toast(`Límite: ${n} respuestas por día.`); } else { t.value = agLimit(); toast("Poné un número de 1 a 500."); } return; }
   if (t.matches("[data-agtrain]") && viewer.role === "Admin total"){ agCfgW(t.dataset.agtrain).train = t.value.slice(0, 6000); toast("Guardado: lo va a tener en cuenta desde la próxima respuesta."); return; }
   if (t.matches("[data-agskill]") && viewer.role === "Admin total"){ const [id, k] = t.dataset.agskill.split(":"); agCfgW(id).skills[k] = t.checked; return; }
   if (t.matches("[data-agpost]")){ ofUI.post = t.value; return; } });
@@ -21934,7 +22022,7 @@ document.addEventListener("submit", e => { if (page !== "oficina") return; const
     const mine = agMsgs(id); if (mine.length > 80){ const drop = new Set(mine.slice(0, mine.length - 80).map(m => m.id)); AGENT_CHAT = AGENT_CHAT.filter(m => !drop.has(m.id)); }
     render(); agScroll(); toast("Respuesta guardada. Si querés, marcala “Así está bien” o corregila para que aprenda."); window.RMH?.flushNow?.(); return; }
   if (f.id === "agForm"){ e.preventDefault(); const v = f.t.value; f.t.value = ""; agSend(f.dataset.ag, v); return; }
-  if (f.id === "agFixForm"){ e.preventDefault(); const v = f.t.value.trim(); if (!v) return; agCfgW(f.dataset.ag).lessons.push({ id:agId(), text:v.slice(0, 500), by:viewer.name, at:new Date().toISOString() }); ofUI.fix = ""; render(); toast("Aprendido: lo va a tener en cuenta desde ahora."); return; }
+  if (f.id === "agFixForm"){ e.preventDefault(); const v = f.t.value.trim(); if (!v) return; agCfgW(f.dataset.ag).lessons.push({ id:agId(), text:v.slice(0, 500), by:viewer.name, ...meAs(), at:new Date().toISOString() }); ofUI.fix = ""; render(); toast("Aprendido: lo va a tener en cuenta desde ahora."); return; }
   if (f.id === "agSkillForm" && viewer.role === "Admin total"){ e.preventDefault(); const n = f.n.value.trim(), t = f.t.value.trim(); if (!n || !t) return; agCfgW(f.dataset.ag).custom.push({ id:agId(), name:n.slice(0, 60), text:t.slice(0, 1200) }); render(); toast(`Skill “${n}” sumada.`); } });
 
 // v326 · Cronograma de Acciones: las acciones de comunicación (Navidad, coleccionables…), sus fechas y en qué medios salen.
@@ -22237,7 +22325,7 @@ function segAsk(){
 // Suma un paso al historial de la tarea (y cambia su etapa, pausa o cancelación, o la próxima acción, si vienen).
 function segAddLog(it, e){
   if (!Array.isArray(it.log)) it.log = [];
-  const l = { id:segUid("l"), d:e.d || TODAY, m:e.m || "", kind:e.kind || "msg", by:viewer.name, at:new Date().toISOString() };
+  const l = { id:segUid("l"), d:e.d || TODAY, m:e.m || "", kind:e.kind || "msg", by:viewer.name, ...meAs(), at:new Date().toISOString() };
   if (e.st && e.st !== it.st){ l.from = it.st; l.st = e.st; it.st = e.st; }
   const h = e.st === "fin" ? "" : e.hold; // al finalizar se sale de la pausa
   if ((h !== undefined || e.st === "fin") && (h || "") !== (it.hold || "")){ l.hold = h || ""; l.fromHold = it.hold || ""; it.hold = h || ""; }
@@ -22658,7 +22746,7 @@ function segItemSubmit(form){
   segAddLog(it, { kind:"alta", d:it.since, m:it.meet, next }); it.log[0].st = it.st;
   d.items.push(it); d.seq = n; segUI.form = null; segDrClear("it");
   const treat = !mt && !fm.ag && !!form.querySelector('[name="treat"]:checked'); // v396: queda para tratar en las reuniones
-  if (treat){ d.agenda = Array.isArray(d.agenda) ? d.agenda : []; d.agenda.push({ id:segUid("a"), t:g("treatx").slice(0, 200) || `Seguimiento de la tarea: ${name}`, ref:it.id, kind:"tema", done:false, by:viewer.name, at:TODAY, m:"" }); }
+  if (treat){ d.agenda = Array.isArray(d.agenda) ? d.agenda : []; d.agenda.push({ id:segUid("a"), t:g("treatx").slice(0, 200) || `Seguimiento de la tarea: ${name}`, ref:it.id, kind:"tema", done:false, by:viewer.name, ...meAs(), at:TODAY, m:"" }); }
   const ag = fm.ag ? d.agenda.find(x => x.id === fm.ag) : null; if (ag) Object.assign(ag, { done:true, doneAt:mt ? mt.date : TODAY, doneIn:mt ? mt.id : "", doneBy:viewer.name, task:it.id });
   if (mt){ segUI.tab = "reu"; segUI.meet = mt.id; } else segUI.open = it.id;
   segSave(`Tarea ${segNm(it)} sumada.${treat ? " Queda para tratar en la próxima reunión." : ""}`);
@@ -22691,7 +22779,7 @@ function segMeetSubmit(form){
   const who = [...new Set([...[...form.querySelectorAll('[name="who"]:checked')].map(x => x.value), ...g("whox").split(",").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 10)])];
   const vals = { date, title:(g("title") || "Reunión de procesos de Marketing").slice(0, 80), who, notes:g("notes").slice(0, 2000), nextDate };
   if (fm.mode === "edit"){ const m = d.meets.find(x => x.id === fm.id); if (m){ const moved = m.date !== date; Object.assign(m, vals); if (moved) segItems().forEach(it => (it.log || []).forEach(l => { if (l && l.m === m.id) l.d = date; })); } segUI.mform = null; segDrClear("mt"); return segSave("Reunión guardada."); }
-  const m = { id:segUid("r"), ...vals, by:viewer.name, at:new Date().toISOString() };
+  const m = { id:segUid("r"), ...vals, by:viewer.name, ...meAs(), at:new Date().toISOString() };
   d.meets.push(m); d.agenda.forEach(a => { if (!a.m && !a.done) a.m = m.id; }); /* v382: lo anotado “para la próxima reunión” queda en esta */ segUI.mform = null; segDrClear("mt"); segUI.tab = "reu"; segUI.meet = m.id; segUI.open = ""; segUI.form = null;
   segSave(`Reunión del ${segFD(date)} abierta: cargá los avances de cada tarea.`); window.scrollTo(0, 0);
 }
@@ -23305,13 +23393,13 @@ document.addEventListener("submit", e => {
   if (f.matches(".sgcomp")){ e.preventDefault(); return segSendMsg(f); }
   if (f.id === "sgAgForm" || f.id === "sgQkForm" || f.id === "sgNxForm"){ e.preventDefault(); const d = segW(), g = k => f.querySelector(`[name="${k}"]`), t = (g("t")?.value || "").trim().slice(0, 600), ref = g("ref")?.value || ""; if (!t) return toast("Escribí el tema.");
     const kind = f.querySelector('[name="kind"]:checked')?.value === "info" ? "info" : "tema", m = f.dataset.sgm || g("mt")?.value || "", mt = m ? segMeet(m) : null;
-    d.agenda.push({ id:segUid("a"), t, ref, kind, done:false, by:viewer.name, at:TODAY, m:mt ? mt.id : "" }); segDrClear(f.dataset.sgform); if (f.id === "sgQkForm") segUI.qk = false;
+    d.agenda.push({ id:segUid("a"), t, ref, kind, done:false, by:viewer.name, ...meAs(), at:TODAY, m:mt ? mt.id : "" }); segDrClear(f.dataset.sgform); if (f.id === "sgQkForm") segUI.qk = false;
     return segSave(`${kind === "info" ? "Informe registrado" : "Tema anotado"} ${mt ? `en la reunión del ${segFD(mt.date)}` : "para la próxima reunión"}.`); }
   if (f.matches(".sgagrf")){ e.preventDefault(); const a = segAgenda().find(x => x.id === f.dataset.sgagrf); if (!a) return; // v384: la respuesta del tema
     const st = f.querySelector('[name="st"]:checked')?.value || "", t = (f.querySelector('[name="t"]')?.value || "").trim().slice(0, 500), mt = f.dataset.sgm ? segMeet(f.dataset.sgm) : null;
     if (!SEG_AGST[st] || st === "pend") return toast("Elegí cómo quedó: En curso, Resuelto o No se puede.");
     if (!t && st !== "res") return toast(st === "nop" ? "Escribí por qué no se puede." : "Escribí qué pasó (ej.: ahora está en impresión).");
-    if (!Array.isArray(a.ans)) a.ans = []; a.ans.push({ id:segUid("x"), t, st, by:viewer.name, at:new Date().toISOString(), d:mt ? mt.date : TODAY, m:mt ? mt.id : "" });
+    if (!Array.isArray(a.ans)) a.ans = []; a.ans.push({ id:segUid("x"), t, st, by:viewer.name, ...meAs(), at:new Date().toISOString(), d:mt ? mt.date : TODAY, m:mt ? mt.id : "" });
     if (st === "curso"){ a.done = false; delete a.res; delete a.doneAt; delete a.doneIn; delete a.doneBy; }
     else { a.done = true; a.res = st === "nop" ? "no" : "ok"; a.doneAt = mt ? mt.date : TODAY; a.doneIn = mt ? mt.id : ""; a.doneBy = viewer.name; }
     segUI.agr = ""; segDrClear(f.dataset.sgform); return segSave(st === "curso" ? "Respuesta guardada: el tema sigue en curso." : st === "res" ? "Tema resuelto: ya no sale en la próxima reunión." : "Tema cerrado: no se puede."); }
@@ -23474,7 +23562,7 @@ function admMonths(){
   const out = [], end = addMonths(CURRENT_MONTH, 1); for (let m = first; m <= end; m = addMonths(m, 1)) out.push(m); return out;
 }
 function addMonths(m, k){ const [y, mo] = m.split("-").map(Number), n = y * 12 + mo - 1 + k; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, "0")}`; }
-const admLog = (j, t) => { (j.log = j.log || []).push({ at:new Date().toISOString(), by:viewer.name, t }); if (j.log.length > 40) j.log.splice(0, j.log.length - 40); };
+const admLog = (j, t) => { (j.log = j.log || []).push({ at:new Date().toISOString(), by:viewer.name, ...meAs(), t }); if (j.log.length > 40) j.log.splice(0, j.log.length - 40); };
 const admName = n => { const pp = PEOPLE.find(x => x.name === n); return pp ? pp.name : String(n || ""); };
 const admWho = n => { const pp = PEOPLE.find(x => x.name === n); return n ? `<span class="admwho">${pp ? avatarHTML(pp, "admav") : ""}<span>${esc(String(n).split(" ")[0])}</span></span>` : `<span class="note">—</span>`; };
 let admUI = { month:CURRENT_MONTH, all:false, carry:false, st:"Todos", q:"", open:null, form:null, ev:null, evForm:null, evItem:null, evTab:"prox", infMonth:CURRENT_MONTH };
@@ -23860,7 +23948,7 @@ function admVerSet(id, st, fotos){
   admRead(); const v = live.ver = live.ver || {}, cur = v[id] || {};
   if (fotos){ const s2 = cur.st === "no" ? "no" : "ok"; v[id] = { ...cur, st:s2, at:cur.st === s2 ? cur.at : new Date().toISOString(), by:cur.st === s2 ? cur.by : viewer.name, fotos:[...(cur.fotos || []), ...fotos] }; } // v474: la foto de un local que «No se hizo» queda como evidencia de eso
   else if (cur.st === st){ const { st:_, at, by, nota, ...rest } = cur; if (Object.keys(rest).length && (rest.fotos || []).length) v[id] = rest; else delete v[id]; }
-  else { const { nota, ...c2 } = cur; v[id] = { ...(st === "no" ? cur : c2), st, at:new Date().toISOString(), by:viewer.name };
+  else { const { nota, ...c2 } = cur; v[id] = { ...(st === "no" ? cur : c2), st, at:new Date().toISOString(), by:viewer.name, ...meAs() };
     if (st === "no"){ const lc = admLocList(live).find(x => x.id === id); admLog(live, `No se hizo en ${lc ? lc.n : "un local"}`); admUI.verFocus = id; } }
   if (!Object.keys(v).length) delete live.ver;
   const was = { relev:live.relev, fEnt:live.fEnt }; admVerSync(live);
@@ -24146,7 +24234,7 @@ function admEvApprove(ev){
 function admEvCtrlSet(ev, st, fotos){
   const was = ev.ctrl?.st;
   if (st === "x"){ delete ev.ctrl; render(); window.RMH?.flushNow?.(); toast("El control final vuelve a estar pendiente."); return; }
-  ev.ctrl = { ...(ev.ctrl || {}), st, at:new Date().toISOString(), by:viewer.name, ...(fotos?.length ? { fotos:[...(ev.ctrl?.fotos || []), ...fotos] } : {}) };
+  ev.ctrl = { ...(ev.ctrl || {}), st, at:new Date().toISOString(), by:viewer.name, ...meAs(), ...(fotos?.length ? { fotos:[...(ev.ctrl?.fotos || []), ...fotos] } : {}) };
   const lead = admLeads()[0]; if (was !== st && lead && lead.name !== viewer.name) notify({ to:lead.name, type:"nuevo", admev:ev.id, title:ev.name, text:`Control final de ${pcFirst(viewer.name)}: ${st === "ok" ? "se hizo" : "no se hizo"}${ev.ctrl.nota ? " · " + ev.ctrl.nota : ""}` });
   render(); window.RMH?.flushNow?.(); if (fotos) return;
   toast(st === "ok" ? `“${ev.name}”: se hizo. Subí las fotos de evidencia si las tenés.` : `“${ev.name}”: no se hizo. Escribí el motivo.`);
@@ -24199,7 +24287,7 @@ document.addEventListener("submit", e => {
       const copied = src ? (src.items || []).filter(y => !have.has(y.t)).map(y => ({ id:admItId(), g:y.g, t:y.t, ...(y.qty ? { qty:y.qty } : {}), ...(y.prov ? { prov:y.prov } : {}), ...(y.resp ? { resp:y.resp } : {}), ...(y.note ? { note:y.note } : {}), st:"Pendiente" })) : [];
       if (!mine.length && !copied.length && !admEvAreaSi(data).length){ toast("Marcá Sí en al menos una cosa que haga falta (o sumá la lista de otro evento)."); return; }
       const no = Object.entries(pk.sel).filter(([, val]) => val === false).map(([k]) => ADM_EV_ITEM[k]?.t).filter(Boolean);
-      const fromSol = f.from === "solped", x = { id:"ev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), ...data, st:"Propuesta", by:viewer.name, at:new Date().toISOString(), items:[...mine, ...copied], ...(no.length ? { no } : {}), ...(fromSol ? { src:"solped" } : {}) };
+      const fromSol = f.from === "solped", x = { id:"ev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), ...data, st:"Propuesta", by:viewer.name, ...meAs(), at:new Date().toISOString(), items:[...mine, ...copied], ...(no.length ? { no } : {}), ...(fromSol ? { src:"solped" } : {}) };
       cfSet(x, cv); admEvAreaSync(x); ADM_EVENTS.push(x); if (!fromSol) admUI.ev = x.id; admUI.evPick = null;
       const lead = admLeads()[0], told = lead && lead.name !== viewer.name; // v432: le llega a Marlene para que lo tenga en cuenta
       if (told) notify({ to:lead.name, type:"nuevo", admev:x.id, evNew:1, title:x.name, text:`Nuevo evento de ${String(viewer.name).split(" ")[0]}${x.date ? " para el " + dm(x.date) : ""} · ${x.items.length} ${x.items.length === 1 ? "cosa" : "cosas"} para tener en cuenta` });
@@ -24465,7 +24553,7 @@ function admProvSave(){
   if (was){ const old = was.name, oldFacts = old !== x.name ? admProvFacts(was) : [];
     Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:now, edBy:viewer.name });
     oldFacts.forEach(y => { y.prov = x.name; ren++; }); } // si cambió el nombre, las facturas de ese proveedor quedan con el nombre nuevo
-  else ADM_PROV.push({ ...x, by:viewer.name, at:now });
+  else ADM_PROV.push({ ...x, by:viewer.name, ...meAs(), at:now });
   admUI.provForm = null; render(); window.RMH?.flushNow?.();
   toast(`${was ? "Guardado" : "Cargado"}: ${x.name}${x.cta ? " · cuenta " + x.cta : ""}${ren ? ` · ${ren} ${ren === 1 ? "factura quedó" : "facturas quedaron"} con el nombre nuevo` : ""}.`);
 }
@@ -24673,7 +24761,7 @@ function admMedSave(){
   x.meses = admMedMs(x); ["prog", "prov", "web", "desde", "hasta", "sal", "hor", "spot", "link", "nota", "seg"].forEach(k => { if (x[k] === "" || x[k] == null) delete x[k]; });
   ["marcas", "meses", "files", "sap"].forEach(k => { if (Array.isArray(x[k]) && !x[k].length) delete x[k]; });
   const was = admMedById(x.id), now = new Date().toISOString();
-  if (was){ Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:now, edBy:viewer.name }); } else ADM_MEDIOS.push({ ...x, by:viewer.name, at:now });
+  if (was){ Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:now, edBy:viewer.name }); } else ADM_MEDIOS.push({ ...x, by:viewer.name, ...meAs(), at:now });
   if (admPreCan() && f.costo !== undefined){ if (+f.costo) ADM_MED_PRE[x.id] = { c:+f.costo, u:f.costoU === "mes" ? "mes" : "total" }; else delete ADM_MED_PRE[x.id]; }
   admUI.medForm = null; render(); window.RMH?.flushNow?.();
   const ms = admMedMs(x); toast(`${was ? "Guardado" : "Cargado"}: ${admMedName(x)}${ms.length ? ` · sale en ${admCampWhen(ms)}` : " · falta marcar los meses"}.`);
@@ -25097,7 +25185,7 @@ function spSave(){
   if (x.tipo !== "loc") delete x.pant; // v534: las pantallas, solo en «Pantallas en locales»
   if (was && !ed){ ["nombre", "marcas", "seg", "nota", "link", "files", "pant"].forEach(k => { if (x[k] === undefined) delete was[k]; else was[k] = x[k]; }); Object.assign(was, { edAt:now, edBy:viewer.name }); }
   else if (was){ Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:now, edBy:viewer.name }); }
-  else { ADM_SPOTS.push({ ...x, by:viewer.name, byId:viewer.id, at:now }); spTell(x, `${viewer.name.split(" ")[0]} subió «${spName(x)}» (${spT(x)[0]})${x.ped ? " de un pedido" : ""}: falta cargar ${x.desde ? "dónde sale (las fechas vienen del pedido)" : "las fechas y dónde sale"}.`); spPedLoaded(x); }
+  else { ADM_SPOTS.push({ ...x, by:viewer.name, ...meAs(), byId:viewer.id, at:now }); spTell(x, `${viewer.name.split(" ")[0]} subió «${spName(x)}» (${spT(x)[0]})${x.ped ? " de un pedido" : ""}: falta cargar ${x.desde ? "dónde sale (las fechas vienen del pedido)" : "las fechas y dónde sale"}.`); spPedLoaded(x); }
   admUI.spForm = null; admUI.spTab = spSt(x)[2] === "on" ? "hoy" : x.tipo; admUI.spJust = x.id; render(); window.scrollTo(0, 0); spShowJust(); window.RMH?.flushNow?.();
   toast(`${was ? "Guardado" : "Cargado"}: ${spName(x)} · ${spSt(x)[0].toLowerCase()}.${!ed && !was ? ` Le avisamos a ${admAreaWho("med")}.` : ""}`);
 }
@@ -25125,7 +25213,7 @@ function spJobReady(j){
 function spPedLoaded(x){
   const j = x.job && jobById(x.job), p = x.ped && pcById(x.ped); if (!j && !p) return;
   const me = pcFirst(viewer.name), what = (x.files || []).some(spIsVid) ? "el video" : "la imagen", ck = spChkP(x.tipo);
-  if (j) (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Subido a Canales Multiplataforma (${spT(x)[0]})`, by:viewer.name });
+  if (j) (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`Subido a Canales Multiplataforma (${spT(x)[0]})`, by:viewer.name, ...meAs() });
   if (p && !p.demo){ const to = pcByName(p); if (to && to !== viewer.name) notify({ to, type:"spot", spot:x.id, who:viewer.name, title:spName(x), text:`${me} subió ${what} final de tu pedido a Canales Multiplataforma: ${spChkN()} confirma que salga según el plan.` });
     pcWatchTell(p, "📺 Ya está en Canales Multiplataforma", `${me} subió ${what} final a Canales Multiplataforma`); }
   if (ck && ck.name !== viewer.name) notify({ to:ck.name, type:"spot", spot:x.id, who:viewer.name, head:"📺 Para confirmar", title:spName(x), text:`${me} subió ${what} de «${spName(x)}» (${spT(x)[0]}${x.tipo === "loc" && spPantTxt(x) ? " · " + spPantTxt(x) : ""})${x.desde ? `: sale ${spWhen(x).toLowerCase()}` : ""}. Cuando salga, confirmá que sale según el plan.` });
@@ -25133,8 +25221,8 @@ function spPedLoaded(x){
 // El envío: «Ya lo mandé» (a quién, con el nombre que se puede cambiar).
 function spEnvMark(j, k, a){
   const T = SP_T[k], at = new Date().toISOString(), me = pcFirst(viewer.name), what = SP_SEG.includes(k) ? "el video" : "la imagen", x = spOfJob(j, k), ck = spChkP(k), p = j.com && pcById(j.com);
-  j.spEnv = { ...(j.spEnv || {}), [k]:{ a, by:viewer.name, at, d:TODAY } };
-  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`${T[0]}: enviado a ${a}`, by:viewer.name });
+  j.spEnv = { ...(j.spEnv || {}), [k]:{ a, by:viewer.name, ...meAs(), at, d:TODAY } };
+  (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"nota", text:`${T[0]}: enviado a ${a}`, by:viewer.name, ...meAs() });
   if (x && ck && ck.name !== viewer.name) notify({ to:ck.name, type:"spot", spot:x.id, who:viewer.name, head:"📺 Para confirmar", title:spName(x), text:`${me} mandó ${what} de «${spName(x)}» a ${a}. Cuando salga, confirmá que sale según el plan.` });
   if (p && !p.demo) pcWatchTell(p, `📤 Enviado a ${a}`, `${me} mandó ${what} a ${a}`);
 }
@@ -25207,7 +25295,7 @@ function spCtlAdd(id, ok, quick){
   if (x && !quick) spRead();
   const nota = quick ? "" : String(admUI.spCtlN || "").trim().slice(0, 400), loc = quick ? "" : admUI.spCtlL || "";
   if (!ok && !nota){ toast("Contá qué pasó en la nota: por ejemplo, «la pantalla está apagada» o «no salió a las 20:15»."); document.querySelector('#spForm [name="ctlNota"]')?.focus(); return; }
-  const c = { id:"C" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d:TODAY, at:new Date().toISOString(), by:viewer.name, byId:viewer.id, ok:!!ok, ...(nota ? { nota } : {}), ...(loc ? { loc } : {}), ...(!quick && admUI.spCtlF ? { foto:{ ...admUI.spCtlF } } : {}) };
+  const c = { id:"C" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d:TODAY, at:new Date().toISOString(), by:viewer.name, ...meAs(), byId:viewer.id, ok:!!ok, ...(nota ? { nota } : {}), ...(loc ? { loc } : {}), ...(!quick && admUI.spCtlF ? { foto:{ ...admUI.spCtlF } } : {}) };
   (real.ctl = real.ctl || []).push(c); if (x && x !== real) (x.ctl = x.ctl || []).push({ ...c });
   if (!quick){ admUI.spCtlF = null; admUI.spCtlN = ""; admUI.spCtlL = ""; }
   spCtlTell(real, c); render(); window.RMH?.flushNow?.();
@@ -26068,7 +26156,7 @@ async function admLocFotoUp(id, files, kind){
       const r2 = await window.RMH.upload(t, new File([th.blob], fid + "_t.jpg", { type:"image/jpeg" }));
       admUrls.set(p, { u:URL.createObjectURL(big.blob), local:true }); if (r2?.ok) admUrls.set(t, { u:URL.createObjectURL(th.blob), local:true });
       const e = ADM_LOC[id] = { ...(ADM_LOC[id] || {}) };
-      e.fotos = [...admLocFotos(id), { id:fid, p, ...(r2?.ok ? { t } : {}), w:big.w, h:big.h, kind, at:new Date().toISOString(), by:viewer.name }];
+      e.fotos = [...admLocFotos(id), { id:fid, p, ...(r2?.ok ? { t } : {}), w:big.w, h:big.h, kind, at:new Date().toISOString(), by:viewer.name, ...meAs() }];
       n++; admLocFotoDrive(id, fid, big.blob); // la copia en Drive, sin esperar
     } catch (err){ console.warn("admLocFotoUp", err); toast("No se pudo usar esa imagen."); }
   }
@@ -26167,7 +26255,7 @@ async function admLocDocUp(file){
   if (file.size > 15e6){ toast("El archivo pesa más de 15 MB: subí uno más liviano."); return; }
   admUI.locImp = { busy:"Leyendo el archivo…" }; admUI.locImpBusy = true; render(); window.scrollTo(0, 0);
   const id = "C" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), p = `adm/locales/contactos/${id}.${ext || (isPdf ? "pdf" : "jpg")}`;
-  const doc = { id, p, n:String(file.name || "Contactos").slice(0, 120), type:file.type || ext, s:file.size, at:new Date().toISOString(), by:viewer.name };
+  const doc = { id, p, n:String(file.name || "Contactos").slice(0, 120), type:file.type || ext, s:file.size, at:new Date().toISOString(), by:viewer.name, ...meAs() };
   const keepDoc = rows => { ADM_LOC._docs = [...admLocDocs().filter(d => d.id !== doc.id), { ...doc, rows, ok:0 }].slice(-24); window.RMH?.flushNow?.(); };
   const fail = msg => { admUI.locImp = { err:msg, doc }; admUI.locImpBusy = false; if (page === "admloc") render(); };
   try {
@@ -26311,7 +26399,7 @@ function admFactSave(){
   (x.files || []).forEach(fl => { delete fl.dUp; }); // la marca de “copiando” no se guarda
   if (was){ const keep = new Map((was.files || []).filter(fl => fl.drive).map(fl => [fl.p, fl.drive])); (x.files || []).forEach(fl => { if (!fl.drive && keep.has(fl.p)){ fl.drive = keep.get(fl.p); delete fl.dErr; } });
     Object.keys(was).forEach(k => delete was[k]); Object.assign(was, x, { edAt:new Date().toISOString(), edBy:viewer.name }); }
-  else ADM_FACT.push({ ...x, by:viewer.name, at:new Date().toISOString() });
+  else ADM_FACT.push({ ...x, by:viewer.name, ...meAs(), at:new Date().toISOString() });
   const j = x.job && admById(x.job); if (j && x.nro && (!j.fact || !was || was.job !== x.job)){ if (!j.fact) j.fact = x.nro; admLog(j, `Factura ${x.nro} de ${x.prov}${x.monto ? " · " + admGs(x.monto) : ""} (cargada en Facturas)`); }
   admUI.factForm = null; admUI.factMonth = x.month; admUI.factOcr = ""; admUI.factOcrErr = ""; admUI.factOcrInfo = ""; render(); window.RMH?.flushNow?.();
   toast(`${was ? "Guardada" : "Cargada"}: factura de ${x.prov}${x.monto ? " · " + admGs(x.monto) : ""}${x.sap ? " · en SAP" : " · falta el SAP"}.`);
@@ -26513,7 +26601,7 @@ async function admUploadFotos(files, meta){
       const r1 = await window.RMH.upload(p, new File([big.blob], id + ".jpg", { type:"image/jpeg" })); if (!r1?.ok){ toast(r1?.error || "No se pudo subir la foto."); continue; }
       const r2 = await window.RMH.upload(t, new File([th.blob], id + "_t.jpg", { type:"image/jpeg" }));
       admUrls.set(p, { u:URL.createObjectURL(big.blob), local:true }); if (r2?.ok) admUrls.set(t, { u:URL.createObjectURL(th.blob), local:true });
-      ADM_FOTOS.push({ id, p, ...(r2?.ok ? { t } : {}), w:big.w, h:big.h, month, date:TODAY, at:new Date().toISOString(), by:viewer.name, ...Object.fromEntries(Object.entries(meta || {}).filter(([, v]) => v)) });
+      ADM_FOTOS.push({ id, p, ...(r2?.ok ? { t } : {}), w:big.w, h:big.h, month, date:TODAY, at:new Date().toISOString(), by:viewer.name, ...meAs(), ...Object.fromEntries(Object.entries(meta || {}).filter(([, v]) => v)) });
       out.push(id); admFotoDrive(id, big.blob); // v469: copia en Drive («Fotos de evidencia» del mes), sin esperar
     } catch (err){ console.warn("admUploadFotos", err); toast("No se pudo usar esa imagen."); }
   }
@@ -28134,7 +28222,7 @@ async function pvLoad(file, busy, auto){ // auto: vino del correo (v538): no red
     const size = JSON.stringify(V).length; if (size > 9e6) throw new Error("El archivo trae demasiados días juntos para guardarlo. Subilo por mes, de a uno.");
     await pvCuSave(cub, ds, ean, sk?.cls);
     const ds0 = Object.values(days).flatMap(x => Object.entries(x).flatMap(([m, S]) => [...S].map(d => `${m}-${String(d).padStart(2, "0")}`))).sort();
-    Object.assign(V, { at:new Date().toISOString(), by:viewer.name, file:String(file.name).slice(0, 100) }); VENTAS_PROD = V; pvIdx = null;
+    Object.assign(V, { at:new Date().toISOString(), by:viewer.name, ...meAs(), file:String(file.name).slice(0, 100) }); VENTAS_PROD = V; pvIdx = null;
     const warn = [bad.b.size ? `${dots([...bad.b.values()].reduce((a, c) => a + c, 0))} filas de otras cadenas (${[...bad.b.keys()].filter(Boolean).slice(0, 3).join(", ") || "sin nombre"})` : "", bad.f ? `${dots(bad.f)} filas sin fecha clara` : "", bad.m ? `${dots(bad.m)} filas sin código` : ""].filter(Boolean);
     pvUI.msg = { t:`Listo: ventas del ${dm(ds0[0])} al ${dm(ds0[ds0.length - 1])} de ${RE_BRANDS.filter(b => days[b]).join(", ")}. ${dots(keep.size)} productos para comparar.${warn.length ? " No se usaron: " + warn.join("; ") + "." : ""}${sk?.warn.length ? " Ojo: " + sk.warn.join("; ") + "." : ""}` };
     pvUI.busy = ""; draw(); window.RMH?.flushNow?.();
@@ -28371,7 +28459,7 @@ function pvXlsD(R, H, fd){
 const pvTpl = () => [{ name:"Ventas por día", freeze:1, cols:[12, 14, 20, 44, 11, 14, 16, 12, 12, 16, 26], rows:[["Fecha", "Cadena", "Código de material", "Descripción", "Unidades", "Venta neta", "Precio promedio", "Margen", "Tickets", "Días sin stock", "Tickets totales de la cadena"].map(v => ({ v, s:3 })), ["01/10/2026", "Superseis", "10000001", "EJEMPLO: PRODUCTO X 1 KG (borrar esta fila)", 0, 0, 0, 0, 0, 0, 0]] },
   { name:"Cómo llenarlo", rows:[["Una fila por día, por cadena y por producto, desde el 1 de octubre de 2026."], ["Cadena: Superseis, Stock o Delimarket."], ["Hacen falta: Fecha, Cadena, Código de material, Descripción y Unidades. Las demás columnas son opcionales."], ["Incluir todos los productos, también los que no se publicaron: con esos se compara."], ["Días sin stock: 1 si faltó ese día, 0 si no."]].map(r => [{ v:r[0], s:2 }]) }];
 const pvSave = (sheets, name) => { const a = document.createElement("a"), url = URL.createObjectURL(xlsxBlob(sheets)); a.href = url; a.download = name + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast(`Listo: se descargó “${name}.xlsx”.`); };
-const pvSet = (id, ch) => { const o = { ...(PUB_VENTA[id] || {}), ...ch, by:viewer.name, at:new Date().toISOString() }; Object.keys(o).forEach(k => { if (o[k] === undefined || o[k] === false) delete o[k]; }); const n = { ...PUB_VENTA }; if (Object.keys(o).some(k => k !== "by" && k !== "at")) n[id] = o; else delete n[id]; PUB_VENTA = n; render(); window.RMH?.flushNow?.(); };
+const pvSet = (id, ch) => { const o = { ...(PUB_VENTA[id] || {}), ...ch, by:viewer.name, ...meAs(), at:new Date().toISOString() }; Object.keys(o).forEach(k => { if (o[k] === undefined || o[k] === false) delete o[k]; }); const n = { ...PUB_VENTA }; if (Object.keys(o).some(k => k !== "by" && k !== "at")) n[id] = o; else delete n[id]; PUB_VENTA = n; render(); window.RMH?.flushNow?.(); };
 document.addEventListener("change", e => { if (page !== "pubventa") return; const f = e.target.closest?.("[data-pvfile]"); if (f?.files?.[0]) pvLoadAll(f.files); });
 document.addEventListener("input", e => { if (page !== "pubventa" || !e.target.matches?.("[data-pvq]")) return; pvUI.q = e.target.value; const at = e.target.selectionStart; clearTimeout(pvSet.t); pvSet.t = setTimeout(() => { render(); const i = document.querySelector("[data-pvq]"); if (i){ i.focus(); try { i.setSelectionRange(at, at); } catch (x) {} } }, 250); });
 const pvOpen = id => { pvUI.open = pvUI.open === id ? "" : id; pvUI.q = ""; render(); };
@@ -28495,7 +28583,7 @@ async function vdLoad(files, auto){ // devuelve los archivos que no se pudieron 
     const lib = await admPdfLib();
     for (const f of files){ try { const doc = await lib.getDocument({ data:new Uint8Array(await f.arrayBuffer()) }).promise, P = []; for (let n = 1; n <= doc.numPages; n++) P.push((await (await doc.getPage(n)).getTextContent()).items);
       const L = vdParse(P); vdMerge({}, [L]); ok.push(L); } catch (e){ console.warn("vdLoad", e); malos.push(f); bad.push(`“${f.name}”: ${why[e.message] || "no se pudo leer"}`); } }
-    let t = ""; if (ok.length){ const { o, D } = vdMerge(VENTAS_DIA, ok); VENTAS_DIA = { ...o, at:new Date().toISOString(), by:viewer.name }; t = `Listo: ${ok.length === 1 ? "se cargó 1 reporte" : `se cargaron ${ok.length} reportes`} del ${D.map(dm).join(", ")}.`; }
+    let t = ""; if (ok.length){ const { o, D } = vdMerge(VENTAS_DIA, ok); VENTAS_DIA = { ...o, at:new Date().toISOString(), by:viewer.name, ...meAs() }; t = `Listo: ${ok.length === 1 ? "se cargó 1 reporte" : `se cargaron ${ok.length} reportes`} del ${D.map(dm).join(", ")}.`; }
     pvUI.msg = { bad:bad.length ? 1 : 0, t:[t, bad.length ? `No se cargó ${bad.join("; ")}.` : ""].filter(Boolean).join(" ") };
   } catch (e){ console.warn("vdLoad", e); malos.push(...files); pvUI.msg = { bad:1, t:"No se pudo abrir el lector de PDF. Revisá la conexión y probá de nuevo." }; }
   pvUI.busyV = ""; draw(); if (ok.length) window.RMH?.flushNow?.(); return malos;
@@ -29192,8 +29280,8 @@ function renderNav(){
   document.querySelector(".svbtn")?.classList.toggle("on", page === "encuestas");
   const svc = document.getElementById("svCount"), nsv = pendingSurveys().length; if (svc){ svc.hidden = !nsv; svc.textContent = nsv; }
   document.querySelector(".cfgbtn")?.classList.toggle("on", page === "config");
-  const ss = document.getElementById("sideSt"); if (ss && viewer) ss.innerHTML = statusChip("side") + (chatUI.status === "side" ? statusMenu() : "");
-  const ts = document.getElementById("topSt"); if (ts && viewer) ts.innerHTML = statusChip("top") + (chatUI.status === "top" ? statusMenu() : ""); // compu y tablet: el estado va arriba, al lado de la hora
+  const ss = document.getElementById("sideSt"); if (ss && viewer) ss.innerHTML = funcChip() + statusChip("side") + (chatUI.status === "side" ? statusMenu() : ""); // v552: + «Estás como…»
+  const ts = document.getElementById("topSt"); if (ts && viewer) ts.innerHTML = funcChip() + statusChip("top") + (chatUI.status === "top" ? statusMenu() : ""); // compu y tablet: el estado va arriba, al lado de la hora
   const mc = document.getElementById("msgCount"), nm = chatUnreadTotal(); if (mc){ mc.hidden = !nm; mc.textContent = nm; }
   const groups = [...new Set(SECTIONS.map(s => s.g))];
   const segBtn = can("seguimiento") ? `<a href="#seguimiento" data-page="seguimiento" class="segnav${page === "seguimiento" ? " on" : ""}" title="Panel Interactivo de Seguimiento de Marketing">${icon("chart-gantt")}<span><b>Panel de Seguimiento</b><small>Reuniones y seguimiento de procesos</small></span>${(() => { const u = segUrgMine().length; return u ? `<em class="segnavb" title="${u} tarea${u === 1 ? "" : "s"} tuya${u === 1 ? "" : "s"} atrasada${u === 1 ? "" : "s"} o para entregar en 3 días o menos">${u}</em>` : ""; })()}</a>` : ""; // v375: sección destacada, arriba de todo
@@ -29324,7 +29412,7 @@ document.addEventListener("click", e => {
   const iv = e.target.closest("[data-ibv]"); if (iv){ const [n, v] = iv.dataset.ibv.split("|"); inboxUI.vw = { ...(inboxUI.vw || { FB:"msgs", IG:"msgs" }), [n]:v }; inboxUI.net = n; inboxUI.open = null; render(); return; }
   const b = e.target.closest("[data-ibf]"); if (b){ const [k, v] = b.dataset.ibf.split("|"); inboxUI[k] = v; inboxUI.open = null; render(); return; }
   const d = e.target.closest("[data-ibdone]"); if (d && canInboxMark()){ const old = Date.now() - 90 * 864e5; for (const k in INBOX_DONE) if (new Date(INBOX_DONE[k].at) < old) delete INBOX_DONE[k];
-    INBOX_DONE = { ...INBOX_DONE, [d.dataset.ibdone]: { by:viewer.name, at:new Date().toISOString() } }; render(); toast("Quedó anotado que lo contestaste vos."); return; }
+    INBOX_DONE = { ...INBOX_DONE, [d.dataset.ibdone]: { by:viewer.name, ...meAs(), at:new Date().toISOString() } }; render(); toast("Quedó anotado que lo contestaste vos."); return; }
   const u = e.target.closest("[data-ibundo]"); if (u && canInboxMark()){ const { [u.dataset.ibundo]:_, ...rest } = INBOX_DONE; INBOX_DONE = rest; render(); toast("Vuelve a sin contestar."); return; }
   const o = e.target.closest("[data-ibopen]"); if (o && !e.target.closest("a,button,.ibthread")){ inboxUI.open = inboxUI.open === o.dataset.ibopen ? null : o.dataset.ibopen; render(); return; }
 });
@@ -29806,7 +29894,7 @@ function comFotoUp(i){
 function comFotoLink(i, x){
   const code = comCode(i); if (!code || !x || !comFotoEdit()) return;
   if (window.RMH?.previewing) return toast("En la vista previa no se conectan fotos.");
-  BANCO_CONEX = { ...BANCO_CONEX, [code]:{ f:x.id, fn:x.fn, at:new Date().toISOString(), by:viewer.name } };
+  BANCO_CONEX = { ...BANCO_CONEX, [code]:{ f:x.id, fn:x.fn, at:new Date().toISOString(), by:viewer.name, ...meAs() } };
   window.RMH?.flushNow?.(); comUI.foto = null; render(); toast(`Listo: la foto «${x.fn}» quedó conectada con ${comName(i)}.`);
 }
 const comFo = (i, html) => comF(comOfTxt(i), "el precio de oferta", html);
@@ -30304,7 +30392,7 @@ document.addEventListener("submit", async e => {
   } catch { j = { error:"No se pudo conectar" }; }
   ibReply.busy = null;
   if (j.ok){ delete ibReply.drafts[k];
-    if (convId){ INBOX_DONE = { ...INBOX_DONE, [convId]:{ by:viewer.name, at:new Date().toISOString() } }; } // queda anotado quién contestó (y en Facebook, que no avisa en vivo, la deja como contestada)
+    if (convId){ INBOX_DONE = { ...INBOX_DONE, [convId]:{ by:viewer.name, ...meAs(), at:new Date().toISOString() } }; } // queda anotado quién contestó (y en Facebook, que no avisa en vivo, la deja como contestada)
     toast(fb ? "Respuesta enviada por Facebook." : "Respuesta enviada por Instagram."); await window.RMH?.catchUp?.(); }
   else toast(j.hint || `No se pudo enviar: ${j.error || "error"}.`);
   render();
@@ -30647,7 +30735,7 @@ function render(){
   renderNav();
   if ($("#login").hidden && location.hash.slice(1) !== page) history.replaceState(null, "", "#" + page); // al actualizar, vuelve a esta misma sección
   const ib = document.querySelector(".instbtn"); if (ib) ib.hidden = isInstalledApp();
-  $("#whoami").textContent = isPasantia() ? "Pasantía" : nickOf(viewer) + " · " + viewer.role + (viewer.brands ? " · " + viewer.brands.join(", ") : "");
+  $("#whoami").textContent = isPasantia() ? "Pasantía" : nickOf(viewer) + " · " + (dualMe() ? "como " + funcNow() : viewer.role) + (viewer.brands ? " · " + viewer.brands.join(", ") : "");
   const vas = $("#viewas"); if (vas.dataset.me !== rmhMe()) refreshPeople(); // v298: Alyssa ve solo a Gisella
   vas.value = viewer.id;
   const ro = isViewOnly() && ["calendario","calhistoria","calcanales","caldiseno","caldg","calcm","plan","pedidos","gestioncm","inicio"].includes(page) ? `<div class="ro">👁 Perfil Admin (control): ves todo el sitio y descargás informes, pero no modificás contenidos, usuarios ni configuración.</div>` : "";
@@ -30715,7 +30803,7 @@ function render(){
 }
 
 refreshPeople();
-$("#viewas").addEventListener("change", e => { if (!viewAsOk(e.target.value)){ e.target.value = viewer.id; return; } const id = e.target.value; RMH.viewAs(id, () => { viewer = PEOPLE.find(p => p.id === id); loadPrefs(viewer); applyPrefs(); brandFilter = "Todas"; render(); const na = (viewer.role === "Admin total" ? adminNotifs().length : myNotifs().length) + msgAlerts().length; toast(RMH.previewing ? `Vista previa como ${viewer.name} (${roleTxt(viewer)}): lo que cambies no se guarda.` : `Volviste a tu usuario.${na ? ` 🔔 Tenés ${na} ${na === 1 ? "aviso nuevo" : "avisos nuevos"} en Alertas.` : ""}`); }); });
+$("#viewas").addEventListener("change", e => { if (!viewAsOk(e.target.value)){ e.target.value = viewer.id; return; } const id = e.target.value; RMH.viewAs(id, () => { viewer = PEOPLE.find(p => p.id === id); window.funcInit?.(); loadPrefs(viewer); applyPrefs(); brandFilter = "Todas"; render(); const na = (viewer.role === "Admin total" ? adminNotifs().length : myNotifs().length) + msgAlerts().length; toast(RMH.previewing ? `Vista previa como ${viewer.name} (${roleTxt(viewer)}): lo que cambies no se guarda.` : `Volviste a tu usuario.${na ? ` 🔔 Tenés ${na} ${na === 1 ? "aviso nuevo" : "avisos nuevos"} en Alertas.` : ""}`); }); });
 
 // Menú del celular / iPad: se abre con el botón y se cierra al elegir una sección.
 document.addEventListener("click", e => {
@@ -30806,11 +30894,16 @@ document.addEventListener("change", e => {
   if (e.target.id === "jPiece" && jobUI.form && jobUI.form.job.area !== "CM"){ readJobForm(jobUI.form.job); render(); if (e.target.value === OTRO) document.getElementById("jOtro")?.focus(); return; } // muestra en qué sección se ve (y Actividades, si es “Otro”)
   if (e.target.id === "jArea" && jobUI.form){ const a = e.target.value; Object.assign(jobUI.form.job, { area:a, id:nextJobId(a), piece:(a === "CM" ? CM_TYPES : DESIGN_TYPES)[0], owner:"Sin asignar", title:$("#jTitle").value }); render(); return; }
   const s2 = e.target.closest("[data-urole]"); if (!s2) return;
+  { const q = PEOPLE.find(x => x.id === s2.dataset.urole); if (q && func2Ok(q)){ const v = s2.value, r2 = role2Of(q); // v552: tiene rol secundario
+    if (!(ROLE2_FOR[v] || []).includes(r2)){ render(); return toast(`Con el rol secundario ${funcLbl(r2)}, el rol puede ser ${Object.keys(ROLE2_FOR).filter(k => ROLE2_FOR[k].includes(r2)).map(funcLbl).join(" o ")}. Para otro, primero sacá el rol secundario.`); }
+    if (q === viewer && viewer.funcMain) funcMainBack(q);
+    q.func2 = v; q.perms2 = [...(ROLE_DEFAULTS[v] || [])]; refreshPeople(); render(); window.RMH?.flushNow?.(); return toast(`${q.name}: ahora su rol es ${funcLbl(v)} (y sigue con ${funcLbl(r2)} como secundario).`); } }
   const pp = PEOPLE.find(x => x.id === s2.dataset.urole), pick = s2.value, nr = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : null; // v531: o un perfil (Admin digital, Admin administración)
   if (pp.role === "Admin total" && !isDigital(pp) && pick !== "Admin total" && pp.active && activeAdmins().length <= 1){ toast("Tiene que quedar al menos un Admin total activo."); render(); return; }
   RMH.admin({ action:"set_role", person_id:pp.id, role:pick }).then(ok => { if (!ok){ render(); return; }
     if (isAdmJefa(pp) && !perfil && pp.admFunc === "lider") delete pp.admFunc; // deja de ser la jefa del área
     pp.role = nr; if (perfil) pp.perfil = perfil; else delete pp.perfil;
+    if (pp.func2 && !func2Fits(nr, pp.func2)){ delete pp.func2; delete pp.perms2; } // v552: la segunda función ya no va con el rol nuevo
     pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total" || nr === "Admin") pp.brands = null; refreshPeople(); render(); window.RMH?.flushNow?.();
     toast(`${pp.name} ahora es ${pick}. Sus permisos pasaron a los de ese rol.`); });
 });
@@ -30933,7 +31026,7 @@ document.addEventListener("submit", e => {
     alsoOf(j).filter(n => !prevAlso.includes(n) && n !== prevOwner && n !== viewer.name).forEach(n => notify({ to:n, type:"nuevo", job:j.id })); // v309: también a quienes se suman
     if (f.mode === "edit" && pantTxt(pantOf(jobById(j.id))) !== pant0) pantNotify(jobById(j.id)); // v533: cambiaron las pantallas
     // v239: el CM lo carga ya terminado → igual que al tocar “Boceto finalizado”: versión 1 y aviso a Admin total para revisar
-    if (own && f.mode !== "edit" && j.status === "Boceto finalizado"){ if (!j.noCopy && !j.copyConf) copyLogAdd(j, "send"); (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, fix:false, link:j.designLink || "" }); notify({ to:"admin", type:"review", job:j.id, who:viewer.name, fix:false }); }
+    if (own && f.mode !== "edit" && j.status === "Boceto finalizado"){ if (!j.noCopy && !j.copyConf) copyLogAdd(j, "send"); (j.changes = j.changes || []).push({ date:TODAY, time:nowTime(), kind:"boceto", by:viewer.name, ...meAs(), fix:false, link:j.designLink || "" }); notify({ to:"admin", type:"review", job:j.id, who:viewer.name, fix:false }); }
     // Lo que se carga se ve enseguida: va a su sección, su mes y su marca (y sin filtros que lo escondan).
     const to = jobSection(j), moved = to !== page; if (MONTHS_APP.some(x => x.v === m)) MONTH = m; // v455
     if (moved && can(to) && !isPlanPage() && page !== "caldg" && !CM_CAL_KIND[page]) page = to; // desde el Plan de posteo o un calendario de CM se queda donde estaba
