@@ -7176,7 +7176,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v534";
+const APP_VER = "v535";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -27715,17 +27715,18 @@ const pvArr = (k, b, x, m) => { if (pvSerOf !== VENTAS_PROD){ pvSer = new Map();
 const pvVal = (k, b, x, d) => pvArr(k, b, x, d.slice(0, 7))[+d.slice(8) - 1] ?? null;
 const pvDay = (b, d) => pvVal("days", b, "", d) === 1; // ese día está cargado para esa marca
 const pvHasSales = () => Object.keys(VENTAS_PROD.days || {}).length > 0;
+const pvLast = b => Object.entries(VENTAS_PROD.days?.[b] || {}).filter(x => x[1]).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 1).map(([m, t]) => `${m}-${String(String(t).split(",").length).padStart(2, "0")}`)[0] || ""; // último día cargado de esa marca
 const pvSum = (k, b, mats, d) => mats.reduce((n, m) => n + (pvVal(k, b, m, d) || 0), 0);
 const pvWinDays = d => Array.from({ length:PV_WIN }, (_, i) => addDays(d, i));
 const PV_ESP = new Set(["01-01", "03-01", "05-01", "05-14", "05-15", "06-12", "08-15", "09-29", "12-08", "12-24", "12-25", "12-31"]); // feriados y vísperas
 // Unidades vendidas en la ventana contra lo normal: el promedio de los mismos días de la semana de las 4 semanas de antes.
 // skip: días que no sirven como “normal” (el mismo producto estaba publicado); si así no quedan 2 semanas, se usan todas.
 function pvLift(b, mats, d0, skip){
-  let act = 0, base = 0;
+  let act = 0, base = 0, no = false; // no: faltan semanas de antes; igual se suman los 4 días (v535)
   for (const d of pvWinDays(d0)){ if (!pvDay(b, d)) return null; act += pvSum("u", b, mats, d);
-    const all = [7, 14, 21, 28].map(k => addDays(d, -k)).filter(x => pvDay(b, x)), ok = skip ? all.filter(x => !skip.has(x)) : all, use = ok.length >= 2 ? ok : all; if (use.length < 2) return { act, base:null, lift:null };
+    const all = [7, 14, 21, 28].map(k => addDays(d, -k)).filter(x => pvDay(b, x)), ok = skip ? all.filter(x => !skip.has(x)) : all, use = ok.length >= 2 ? ok : all; if (no || use.length < 2){ no = true; continue; }
     base += use.reduce((n, x) => n + pvSum("u", b, mats, x), 0) / use.length; }
-  return { act, base, lift:base > 0 ? (act / base - 1) * 100 : null }; }
+  return no ? { act, base:null, lift:null } : { act, base, lift:base > 0 ? (act / base - 1) * 100 : null }; }
 const pvMed = L => { const a = [...L].sort((x, y) => x - y), n = a.length; return n ? n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2 : null; };
 const pvInfoM = new Map();
 function pvInfo(p){ let o = pvInfoM.get(p.id); if (!o || o.cap !== p.cap){ o = { cap:p.cap, i:rePubInfo(p.cap || p.title) }; pvInfoM.set(p.id, o); } return o.i; }
@@ -27751,6 +27752,10 @@ function pvCalc(r, busy, L){
   const off = pvFilesFor(b, p.date), its = off.flatMap(f => f.L.filter(x => set.has(x.mat)));
   r.of = its.map(x => x.of).filter(isNum); r.pvp = its.map(x => x.pvp).filter(isNum);
   r.v = "wait"; if (!pvHasSales()) return;
+  // v535: lo vendido que ya se sabe, aunque falten días: los de la ventana que están cargados o, si no hay ninguno, el último día cargado.
+  const got = days.filter(d => pvDay(b, d)), ld = got.length ? "" : pvLast(b), use = got.length ? got : ld ? [ld] : [];
+  if (use.length && mats.some(m => VENTAS_PROD.u?.[b]?.[m])) r.now = { u:use.reduce((n, d) => n + pvSum("u", b, mats, d), 0), n:use.reduce((n, d) => n + pvSum("n", b, mats, d), 0), t:got.length ? `${got.length} de ${PV_WIN} días` : `solo el ${dm(ld)}` };
+  if (r.now) r.v = "part";
   const skip = new Set(mats.flatMap(m => [...(busy.get(b + "|" + m) || [])])), me = pvLift(b, mats, p.date, skip); if (!me) return;
   if (!mats.some(m => VENTAS_PROD.u?.[b]?.[m])){ r.v = "nov"; return; } // el código no aparece en el Excel
   Object.assign(r, { act:me.act, base:me.base, lift:me.lift, net$:days.reduce((n, d) => n + pvSum("n", b, mats, d), 0), mar:days.reduce((n, d) => n + pvSum("g", b, mats, d), 0), tk:days.reduce((n, d) => n + pvSum("t", b, mats, d), 0), tt:days.reduce((n, d) => n + (pvVal("tt", b, "", d) || 0), 0) });
@@ -27803,15 +27808,53 @@ function pvParseDate(v, mdy){
   y = +y < 100 ? 2000 + +y : +y; return +mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; }
 // Número escrito como texto: 1.234,5 (acá) o 1,234.5 (Tableau en inglés). dot: el punto es el decimal.
 const pvNum = (v, dot) => { if (typeof v === "number") return v; const s = String(v || "").replace(/[^\d.,()-]/g, ""); if (!s) return 0; const n = parseFloat((dot ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".")).replace(/[()]/g, "")); return isFinite(n) ? (/^\(/.test(s) ? -n : n) : 0; };
-async function pvLoad(file){
+// v535 · El Excel diario de ventas por SKU (Roberto Noguera, Marketing Retail): una hoja por cadena, con el día arriba de las columnas y
+// sin columna Fecha ni Cadena. El mes solo está en la hoja de la división (o en el nombre del archivo); la hoja del maestro se saltea.
+// row(fila) → true si la fila es de este formato; end() → las filas como las del Excel modelo (fecha, cadena, código, unidades, venta).
+function pvSku(name){
+  let pre = [], S = null; const C = [], out = [], T = v => rclFold(v).replace(/[^a-z0-9]+/g, " ").trim();
+  const ym = v => { const m = T(v).match(/^([a-z]{3})[a-z]* (?:de )?(\d{4})$/), k = m ? PV_MES.indexOf(m[1] === "set" ? "sep" : m[1]) : -1; return k < 0 ? "" : `${m[2]}-${String(k + 1).padStart(2, "0")}`; };
+  const day = v => /^\d{1,2}$/.test(String(v).trim()) && +v >= 1 && +v <= 31 ? +v : 0;
+  const head = row => { const H = row.map(T), mat = H.findIndex(t => /^cod(igo)? (de )?material$/.test(t)); if (mat < 0 || H.some(t => /^(fecha|cadena)\b/.test(t))) return null;
+    const us = H.flatMap((t, i) => /^unidades/.test(t) ? [i] : []), at = (r, i, lo) => { for (let j = i; j > lo; j--) if (r[j] !== "" && r[j] != null) return r[j]; return ""; };
+    return { mat, ean:H.findIndex(t => /^scann?ing$|barra/.test(t)), d:H.findIndex(t => /^scann?ing producto$|descrip/.test(t)), cols:us.flatMap((i, k) => {
+      const lo = k ? us[k - 1] : mat, up = pre.map(r => at(r, i, lo)), all = pre.map(r => at(r, i, mat)); if (up.some(v => /^total/.test(T(v)))) return []; // columnas de total de varios días
+      const n = H.findIndex((t, j) => j > i && j < (us[k + 1] ?? 1e9) && /^(venta|importe)/.test(t)), c = { u:i, n, day:up.map(day).find(Boolean) || 0, ym:all.map(ym).find(Boolean) || "", b:all.find(v => pvBrand(v)) || "", sum:0, tot:null };
+      C.push(c); return [c]; }) }; };
+  return {
+    row(row){ if (!row){ pre = []; S = null; return false; }
+      if (!S){ S = head(row); if (!S) pre.push(row); return !!S; }
+      if (/^total general/.test(T(row[S.mat]))) S.cols.forEach(c => { c.tot = +row[c.u] || 0; });
+      else if (/\d/.test(row[S.mat] ?? "")) for (const c of S.cols){ const u = row[c.u], n = c.n < 0 ? "" : row[c.n]; if (typeof u !== "number" && typeof n !== "number") continue; c.sum += +u || 0;
+        if (c.b) out.push({ c, mat:row[S.mat], ean:row[S.ean] ?? "", d:String(row[S.d] ?? "").replace(/^\d+ - /, ""), u:u === "" ? 0 : u, n:n ?? "" }); }
+      return true; },
+    end(){ if (!C.length) return null; const div = C.filter(c => !c.b), ch = C.filter(c => c.b), near = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * .001);
+      if (!ch.length) throw new Error("No encontré las hojas de cada cadena (Stock, SuperSeis y las Express).");
+      const f = String(name).match(/(\d{1,2})[-_. ](\d{1,2})[-_. ](\d{4})/), fm = f && +f[2] >= 1 && +f[2] <= 12 ? `${f[3]}-${f[2].padStart(2, "0")}` : "";
+      for (const c of C){ if (!c.day) throw new Error(`No encontré el día arriba de las columnas${c.b ? " de " + c.b : ""}.`); if (c.tot != null && !near(c.sum, c.tot)) throw new Error(`El archivo no cierra: en ${c.b || "la división"} las filas no dan el total. No se cargó nada.`); }
+      for (const c of ch){ if (!c.ym){ const D = div.filter(x => x.day === c.day), M = [...new Set(D.map(x => x.ym).filter(Boolean))];
+          if (div.length && !D.length) throw new Error(`El archivo mezcla días: ${c.b} dice día ${c.day} y la hoja de la división no lo tiene. No se cargó nada.`);
+          c.ym = M.length === 1 ? M[0] : M.length ? "" : fm; if (!c.ym) throw new Error(`No pude saber de qué mes son las ventas de ${c.b}. Poné la fecha en el nombre del archivo, así: 29-12-2026.`); }
+        c.f = `${c.ym}-${String(c.day).padStart(2, "0")}`; }
+      const warn = div.filter(x => x.tot != null).flatMap(x => { const L = ch.filter(c => c.day === x.day && (!x.ym || c.ym === x.ym)); return L.length && !near(L.reduce((a, c) => a + c.sum, 0), x.tot) ? [`el día ${x.day} las cadenas no suman el total de la división: puede faltar una hoja`] : []; });
+      return { raw:out.map(o => ({ f:o.c.f, b:o.c.b, mat:o.mat, ean:o.ean, d:o.d, u:o.u, n:o.n })), warn }; } };
+}
+// Uno o varios archivos juntos (el de ventas por SKU viene uno por día).
+async function pvLoadAll(files){
+  const F = [...files], ok = [], bad = []; if (F.length === 1) return pvLoad(F[0]);
+  for (let i = 0; i < F.length; i++){ await pvLoad(F[i], `Leyendo ${i + 1} de ${F.length}…`); const m = pvUI.msg; if (m) (m.bad ? bad : ok).push(`${F[i].name}: ${m.t}`); }
+  if (ok.length || bad.length) pvUI.msg = { bad:bad.length ? 1 : 0, t:`${ok.length} de ${F.length} archivos cargados.${bad.length ? " No se cargaron → " + bad.join(" · ") : ""}${ok.some(t => /Ojo:/.test(t)) ? " Con aviso → " + ok.filter(t => /Ojo:/.test(t)).join(" · ") : ""}` }; render();
+}
+async function pvLoad(file, busy){
   if (window.RMH?.previewing){ toast("En la vista previa no se cargan ventas."); return; }
   if (/\.xls$/i.test(file.name)){ pvUI.msg = { bad:1, t:"Ese Excel es del formato viejo (.xls): abrilo, guardalo como .xlsx y subilo de nuevo." }; render(); return; }
   if (!/\.(xlsx|csv|txt|tsv)$/i.test(file.name)){ pvUI.msg = { bad:1, t:"Subí el archivo en Excel (.xlsx) o CSV." }; render(); return; }
-  pvUI.busy = "Leyendo las ventas…"; pvUI.msg = null; render(); await new Promise(r => setTimeout(r, 60));
+  pvUI.busy = busy || "Leyendo las ventas…"; pvUI.msg = null; render(); await new Promise(r => setTimeout(r, 60));
   try {
-    let H = null, seen = []; const raw = [];
-    await pvRead(file, row => { if (!row){ H = null; return; } if (!H){ H = pvHead(row); if (!H && seen.length < 3 && row.filter(String).length > 2) seen.push(row.filter(String).slice(0, 8).join(" · ")); return; }
+    let H = null, seen = [], raw = []; const sku = pvSku(file.name);
+    await pvRead(file, row => { if (!H && sku.row(row)) return; if (!row){ H = null; return; } if (!H){ H = pvHead(row); if (!H && seen.length < 3 && row.filter(String).length > 2) seen.push(row.filter(String).slice(0, 8).join(" · ")); return; }
       const o = {}; for (const k in H) o[k] = row[H[k]] ?? ""; if (o.f !== "" || o.u !== "") raw.push(o); });
+    const sk = raw.length ? null : sku.end(); if (sk) raw = sk.raw;
     if (!raw.length) throw new Error(`No encontré las columnas. Tienen que decir, en una misma fila: Fecha, Cadena, Código de material, Descripción y Unidades.${seen[0] ? ` Lo que leí: “${seen[0].slice(0, 140)}”.` : ""}`);
     if (!("b" in raw[0])) throw new Error("Falta la columna Cadena (Superseis, Stock o Delimarket): sin eso no se sabe de qué marca es cada venta.");
     const txt = raw.slice(0, 5000), D = txt.map(o => String(o.f).match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}/)).filter(Boolean), mdy = !D.some(m => +m[1] > 12) && D.some(m => +m[2] > 12);
@@ -27840,12 +27883,13 @@ async function pvLoad(file){
     const ds0 = Object.values(days).flatMap(x => Object.entries(x).flatMap(([m, S]) => [...S].map(d => `${m}-${String(d).padStart(2, "0")}`))).sort();
     Object.assign(V, { at:new Date().toISOString(), by:viewer.name, file:String(file.name).slice(0, 100) }); VENTAS_PROD = V; pvIdx = null;
     const warn = [bad.b.size ? `${dots([...bad.b.values()].reduce((a, c) => a + c, 0))} filas de otras cadenas (${[...bad.b.keys()].filter(Boolean).slice(0, 3).join(", ") || "sin nombre"})` : "", bad.f ? `${dots(bad.f)} filas sin fecha clara` : "", bad.m ? `${dots(bad.m)} filas sin código` : ""].filter(Boolean);
-    pvUI.msg = { t:`Listo: ventas del ${dm(ds0[0])} al ${dm(ds0[ds0.length - 1])} de ${RE_BRANDS.filter(b => days[b]).join(", ")}. ${dots(keep.size)} productos para comparar.${warn.length ? " No se usaron: " + warn.join("; ") + "." : ""}` };
+    pvUI.msg = { t:`Listo: ventas del ${dm(ds0[0])} al ${dm(ds0[ds0.length - 1])} de ${RE_BRANDS.filter(b => days[b]).join(", ")}. ${dots(keep.size)} productos para comparar.${warn.length ? " No se usaron: " + warn.join("; ") + "." : ""}${sk?.warn.length ? " Ojo: " + sk.warn.join("; ") + "." : ""}` };
     pvUI.busy = ""; render(); window.RMH?.flushNow?.();
   } catch (e){ console.warn("pvLoad", e); pvUI.busy = ""; pvUI.msg = { bad:1, t:/^(No |Falta|El archivo)/.test(e.message) ? e.message : "No se pudo leer el archivo. Abrilo, guardalo de nuevo como .xlsx y volvé a subirlo." }; render(); }
 }
 // ----- la ventana -----
 const PV_V = { si:["Acompañó la venta", "#22c55e", "circle-check", "Se vendió bastante más que lo normal y más que 3 de cada 4 productos parecidos que no se publicaron."], duda:["No se puede saber", "#eab308", "message-circle-question", "Subió algo más que los parecidos, pero no lo suficiente como para separarlo de la casualidad."], no:["Sin efecto visible", "#ef4444", "x", "Los productos parecidos que no se publicaron subieron igual o más."],
+  part:["Faltan días", "#64748b", "clock", "Se ve lo vendido en los días que ya están cargados. El resultado aparece cuando estén los 4 días de la publicación y las semanas de antes."],
   poco:["No se puede saber", "#eab308", "message-circle-question", "Se vende muy poco o faltan semanas anteriores para saber qué es lo normal."], sinc:["No se puede saber", "#eab308", "message-circle-question", "Hay menos de 5 productos parecidos sin publicar para comparar."], nov:["Sin datos", "#64748b", "clock", "Ese código no aparece en las ventas cargadas de esa marca."], wait:["Sin datos", "#64748b", "clock", "Todavía no están cargadas las ventas de esos 4 días."] };
 const pvS = v => v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${dots(Math.abs(v))}`, pvP = v => v == null ? "—" : pvS(v) + " %";
 const pvU = v => v == null ? "—" : dots(v);
@@ -27873,6 +27917,7 @@ function pvDetail(r){
   const typed = pvMat(pvUI.q), extra = /^\d{5,}$/.test(typed) && !pool.includes(typed) ? [typed] : [], list = [...new Set([...r.mats, ...(q.length >= 2 ? [...extra, ...pool] : r.cand)])], see = Object.keys(PV_V).includes(r.v) && r.base != null;
   return `<div class="pvdet"><div class="pvcap">${pubThumb(p)}<div><p>${esc(String(p.cap || p.title).replace(/\s+/g, " ").slice(0, 420))}</p>${safeUrl(p.link) ? `<a href="${esc(safeUrl(p.link))}" target="_blank" rel="noopener">Ver en Instagram</a>` : ""}</div></div>
     ${r.k === "ok" ? `<p class="pvwhy"><b>${PV_V[r.v][0]}.</b> ${PV_V[r.v][3]}</p>` : ""}
+    ${!see && r.now ? `<div class="pvnums">${D("Vendidas", pvU(Math.round(r.now.u)), r.now.t)}${D("Venta", r.now.n ? gs(r.now.n) : "Sin datos", r.now.t)}</div>` : ""}
     ${see ? `<div class="pvnums">${D("Vendidas en 4 días", pvU(r.act), "unidades")}${D("Lo normal", pvU(r.base), "mismos días, 4 semanas antes")}${D("Contra lo normal", pvP(r.lift))}${D("Parecidos sin publicar", pvP(r.ctl), r.cn ? `${r.cn} productos ${r.cl}` : "")}${D("Efecto neto", pvP(r.net))}${D("Venta neta", r.net$ ? gs(r.net$) : "Sin datos")}${D("Margen", r.mar && r.net$ ? Math.round(r.mar / r.net$ * 100) + " %" : "Sin datos", r.mar ? gs(r.mar) : "")}${D("Tickets con el producto", r.tk ? r.tt ? (r.tk / r.tt * 100).toFixed(2).replace(".", ",") + " %" : dots(r.tk) : "Sin datos", r.tk && r.tt ? "de todos los tickets" : "")}</div>${pvDays(r)}` : ""}
     <div class="pvlink"><h3>¿Qué códigos son de esta publicación?</h3><p class="note">${r.hand ? `Confirmado por ${esc(r.mk.by || "")}.` : r.mats.length ? "La app los encontró sola. Si falta o sobra alguno, corregilo." : "Marcá los que corresponden, o buscalos por nombre o código."}</p>
       <input class="pvq" type="search" data-pvq value="${esc(pvUI.q)}" placeholder="Buscar producto o código de material" aria-label="Buscar producto o código">
@@ -27888,11 +27933,11 @@ function pPubVenta(){
   const allD = Object.values(VENTAS_PROD.days || {}).flatMap(x => Object.entries(x).flatMap(([m, t]) => String(t).split(",").flatMap((v, i) => v ? [`${m}-${String(i + 1).padStart(2, "0")}`] : []))).sort();
   const kpi = (n, l, d) => `<div class="panel kpi"><div class="l">${l}</div><div class="n">${n}</div><div class="d">${d}</div></div>`, per = pvUI.all ? "desde octubre" : `en ${monthName(MONTH)}`;
   return `<div class="pv"><div class="head"><div><h1>Publicado y alcance</h1><p class="sub">Cómo van las ventas y las redes, y si lo que publicamos se vende más. Solo lo ves vos.</p></div>
-      <div class="chips"><button type="button" class="btn" data-pvtpl>${icon("download")} Excel modelo</button><button type="button" class="btn" data-pvxls>${icon("download")} Descargar lista</button><label class="btn primary pvup${pvUI.busy ? " off" : ""}">${icon("upload")} ${pvUI.busy ? esc(pvUI.busy) : "Cargar ventas por producto"}<input type="file" accept=".xlsx,.csv,.txt,.tsv" data-pvfile ${pvUI.busy ? "disabled" : ""}></label></div></div>
+      <div class="chips"><button type="button" class="btn" data-pvtpl>${icon("download")} Excel modelo</button><button type="button" class="btn" data-pvxls>${icon("download")} Descargar lista</button><label class="btn primary pvup${pvUI.busy ? " off" : ""}">${icon("upload")} ${pvUI.busy ? esc(pvUI.busy) : "Cargar ventas por producto"}<input type="file" accept=".xlsx,.csv,.txt,.tsv" multiple data-pvfile ${pvUI.busy ? "disabled" : ""}></label></div></div>
     ${pvUI.msg ? `<div class="pvmsg${pvUI.msg.bad ? " bad" : ""}" role="status">${icon(pvUI.msg.bad ? "triangle-alert" : "circle-check")}<span>${esc(pvUI.msg.t)}</span><button type="button" class="btn ib" data-pvmsgx aria-label="Cerrar">${icon("x")}</button></div>` : ""}
     ${vdReport()}
     <h2 class="pvsep">Por producto publicado</h2>
-    ${has ? `<p class="note">Ventas cargadas del ${dm(allD[0])} al ${dm(allD[allD.length - 1])}${VENTAS_PROD.by ? ` · última carga: ${esc(VENTAS_PROD.by)}, ${metaWhen(VENTAS_PROD.at)}` : ""}</p>` : `<div class="panel pvstart"><h2>Todavía no hay ventas por producto</h2><p>Mientras tanto podés dejar confirmados los códigos de cada publicación. Para ver las ventas:</p><ol><li>Tocá <b>Excel modelo</b> y mandáselo a quien saca los datos de Tableau.</li><li>Pedí las ventas por día y por producto <b>desde el 1 de octubre</b>, de Superseis, Stock y Delimarket, con todos los productos (también los que no se publicaron: con esos se compara).</li><li>Cuando lo tengas, tocá <b>Cargar ventas por producto</b> y elegí el archivo.</li></ol></div>`}
+    ${has ? `<p class="note">Ventas cargadas del ${dm(allD[0])} al ${dm(allD[allD.length - 1])}${VENTAS_PROD.by ? ` · última carga: ${esc(VENTAS_PROD.by)}, ${metaWhen(VENTAS_PROD.at)}` : ""}</p>` : `<div class="panel pvstart"><h2>Todavía no hay ventas por producto</h2><p>Mientras tanto podés dejar confirmados los códigos de cada publicación. Para ver las ventas:</p><ol><li>Guardá en tu compu el Excel <b>Ventas División Retail por día x SKU</b> que manda Roberto por correo.</li><li>Tocá <b>Cargar ventas por producto</b> y elegilo. Podés elegir varios días juntos.</li><li>Para medir una publicación hacen falta sus 4 días y las semanas de antes: pedile también los días anteriores, desde el 1 de septiembre.</li></ol><p class="note">Si las ventas vienen de otro lado, usá las columnas del <b>Excel modelo</b>.</p></div>`}
     <div class="chips pvf"><button type="button" class="chip${pvUI.all ? "" : " on"}" data-pvall="0">${esc(monthLabel(MONTH))}</button><button type="button" class="chip${pvUI.all ? " on" : ""}" data-pvall="1">Desde octubre</button><i></i>${["", ...RE_BRANDS].map(b => `<button type="button" class="chip${pvUI.b === b ? " on" : ""}" data-pvb="${b}">${b || "Las 3 marcas"}</button>`).join("")}</div>
     <div class="grid kpis">${kpi(N("ok") + N("dud") + N("sin"), "Publicaciones de productos", `${per} · ${N("ok")} con código, ${N("dud")} por confirmar`)}
       ${kpi(has ? M.length : "Sin datos", "Publicaciones medidas", M.length ? `${Vn("si")} acompañaron la venta · ${Vn("duda")} no se sabe · ${Vn("no")} sin efecto` : "necesitan 4 días de ventas y las semanas de antes")}
@@ -27906,7 +27951,7 @@ function pPubVenta(){
       return `<tr id="pv-${esc(p.id)}" class="pvr${o ? " on" : ""}" data-pvopen="${esc(p.id)}"><td><div class="pvpub">${pubThumb(p)}<div><button type="button" class="pvt" aria-expanded="${o}">${esc(r.info.full)}</button><small>${brandTag(p.brand)} · ${WEEKDAYS[wdOf(p.date)].slice(0, 3).toLowerCase()} ${dm(p.date)}${r.info.promo ? ` · ${rePromoH(r.info.promo)}` : ""}</small></div></div></td>
       <td data-l="Código">${r.k === "ok" ? r.mats.length === 1 ? `<span class="num">${esc(r.mats[0])}</span>` : `${r.mats.length} códigos` : r.k === "dud" ? `<span class="pvtag w">Por confirmar</span>` : r.k === "sin" ? `<span class="pvtag">Sin código</span>` : "—"}</td>
       <td data-l="Oferta / normal" class="r num">${r.of?.length || r.pvp?.length ? `${r.mats.length === 1 && r.of.length ? dots(Math.min(...r.of)) : pvPr(r.of)}<small>normal ${pvPr(r.pvp)}</small>` : "—"}</td><td data-l="Alcance" class="r num">${isNum(p.reach) ? dots(p.reach) : "—"}<small>${dots((p.saved || 0) + (p.shares || 0))} guard. y comp.</small></td>
-      <td data-l="Unidades" class="r num">${r.act != null ? pvU(r.act) : r.k === "ok" ? sd : "—"}</td><td data-l="Contra lo normal" class="r num">${r.lift != null ? pvP(r.lift) : r.k === "ok" ? sd : "—"}</td><td data-l="Efecto neto" class="r num">${r.net != null ? `<b>${pvP(r.net)}</b>` : r.k === "ok" ? sd : "—"}</td>
+      <td data-l="Unidades" class="r num">${r.act != null ? pvU(r.act) : r.now ? `${pvU(Math.round(r.now.u))}<small>${r.now.t}</small>` : r.k === "ok" ? sd : "—"}</td><td data-l="Contra lo normal" class="r num">${r.lift != null ? pvP(r.lift) : r.k === "ok" ? sd : "—"}</td><td data-l="Efecto neto" class="r num">${r.net != null ? `<b>${pvP(r.net)}</b>` : r.k === "ok" ? sd : "—"}</td>
       <td>${r.k === "ok" ? `<span class="pvv" style="--c:${v[1]}">${icon(v[2])}${v[0]}</span>` : ""}${mk.length ? `<div class="pvmks">${mk.map(([l]) => `<span class="pvtag">${l}</span>`).join("")}</div>` : ""}</td></tr>${o ? `<tr class="pvo"><td colspan="8">${pvDetail(r)}</td></tr>` : ""}`; }).join("") || `<tr><td colspan="8"><div class="empty">No hay publicaciones para mostrar ${per}.</div></td></tr>`}</tbody></table></div>${L.length > Math.max(pvUI.n, L.findIndex(r => r.p.id === pvUI.open) + 1) ? `<button type="button" class="btn pvmore" data-pvmore>Ver más (quedan ${L.length - Math.max(pvUI.n, L.findIndex(r => r.p.id === pvUI.open) + 1)})</button>` : ""}</div>`;
 }
 function pvXls(){
@@ -27917,7 +27962,7 @@ const pvTpl = () => [{ name:"Ventas por día", freeze:1, cols:[12, 14, 20, 44, 1
   { name:"Cómo llenarlo", rows:[["Una fila por día, por cadena y por producto, desde el 1 de octubre de 2026."], ["Cadena: Superseis, Stock o Delimarket."], ["Hacen falta: Fecha, Cadena, Código de material, Descripción y Unidades. Las demás columnas son opcionales."], ["Incluir todos los productos, también los que no se publicaron: con esos se compara."], ["Días sin stock: 1 si faltó ese día, 0 si no."]].map(r => [{ v:r[0], s:2 }]) }];
 const pvSave = (sheets, name) => { const a = document.createElement("a"), url = URL.createObjectURL(xlsxBlob(sheets)); a.href = url; a.download = name + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast(`Listo: se descargó “${name}.xlsx”.`); };
 const pvSet = (id, ch) => { const o = { ...(PUB_VENTA[id] || {}), ...ch, by:viewer.name, at:new Date().toISOString() }; Object.keys(o).forEach(k => { if (o[k] === undefined || o[k] === false) delete o[k]; }); const n = { ...PUB_VENTA }; if (Object.keys(o).some(k => k !== "by" && k !== "at")) n[id] = o; else delete n[id]; PUB_VENTA = n; render(); window.RMH?.flushNow?.(); };
-document.addEventListener("change", e => { if (page !== "pubventa") return; const f = e.target.closest?.("[data-pvfile]"); if (f?.files?.[0]) pvLoad(f.files[0]); });
+document.addEventListener("change", e => { if (page !== "pubventa") return; const f = e.target.closest?.("[data-pvfile]"); if (f?.files?.[0]) pvLoadAll(f.files); });
 document.addEventListener("input", e => { if (page !== "pubventa" || !e.target.matches?.("[data-pvq]")) return; pvUI.q = e.target.value; const at = e.target.selectionStart; clearTimeout(pvSet.t); pvSet.t = setTimeout(() => { render(); const i = document.querySelector("[data-pvq]"); if (i){ i.focus(); try { i.setSelectionRange(at, at); } catch (x) {} } }, 250); });
 const pvOpen = id => { pvUI.open = pvUI.open === id ? "" : id; pvUI.q = ""; render(); };
 document.addEventListener("click", e => {
