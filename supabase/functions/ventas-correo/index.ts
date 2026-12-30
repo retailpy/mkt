@@ -1,0 +1,115 @@
+// Retail MKT Hub · ventas que llegan por correo (Publicado y alcance).
+// Un script de Google, en el Gmail del equipo, revisa cada hora los correos de ventas y deja los archivos en el lugar privado «ventas».
+//   Con la clave del script:  url {mid,i,ts,name,type} → permiso para subir ese archivo · fin {sent,error} → deja anotada la revisión
+//   Con la sesión de Fede:    estado · script · desconectar (cambia la clave: el script viejo deja de servir)
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+const now = () => new Date().toISOString();
+
+const scriptText = (secret: string, de: unknown) => `// Retail MKT Hub · ventas por correo.
+// Revisa cada hora los correos de ventas de las personas de la lista DE y manda sus archivos (Excel o PDF) a la app.
+// Solo lee: no borra, no responde y no cambia ningún correo. Tiene una clave secreta adentro: no lo compartas.
+// Para ponerlo a andar: elegí «conectar» arriba y tocá Ejecutar (una sola vez).
+const APP = "${URL_}/functions/v1/ventas-correo";
+const CLAVE = "${secret}";
+const DE = ${JSON.stringify(de)};
+const TIPOS = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pdf: "application/pdf" };
+// Qué correos sirven, según el asunto y el nombre del archivo (lo demás que manden se ignora).
+const SIRVE = { xlsx: /sku|venta/, pdf: /venta|dia.*mes.*ano/ };
+
+function conectar() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("revisar").timeBased().everyHours(1).create();
+  revisar();
+}
+
+function revisar() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  const P = PropertiesService.getScriptProperties(), hechos = (P.getProperty("hechos") || "").split(",").filter(String);
+  const t0 = Date.now(), enviados = [];
+  let error = "";
+  try {
+    const q = "from:(" + DE.map(function (d) { return d.de; }).join(" OR ") + ") has:attachment newer_than:60d";
+    const msgs = [];
+    GmailApp.getMessagesForThreads(GmailApp.search(q, 0, 200)).forEach(function (l) { l.forEach(function (m) { msgs.push(m); }); });
+    msgs.sort(function (a, b) { return a.getDate() - b.getDate(); });
+    for (const m of msgs) {
+      const id = m.getId();
+      if (hechos.indexOf(id) >= 0) continue;
+      if (Date.now() - t0 > 240000) break; // lo que falta va en la próxima revisión
+      const from = m.getFrom().toLowerCase(), d = DE.filter(function (x) { return from.indexOf(x.de.toLowerCase()) >= 0; })[0];
+      if (!d) continue;
+      try {
+        m.getAttachments({ includeInlineImages: false }).forEach(function (a, i) {
+          const name = a.getName(), txt = (m.getSubject() + " " + name).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+          if (name.toLowerCase().slice(-d.tipo.length - 1) !== "." + d.tipo || !SIRVE[d.tipo].test(txt)) return;
+          const r = pedir({ action: "url", mid: id, i: i, ts: m.getDate().getTime(), name: name, type: d.tipo });
+          if (!r.ok) throw new Error(r.error || "la app no respondió");
+          const s = UrlFetchApp.fetch(r.url, { method: "put", contentType: TIPOS[d.tipo], payload: a.getBytes(), muteHttpExceptions: true });
+          if (s.getResponseCode() >= 300) throw new Error("no se pudo subir (" + s.getResponseCode() + ")");
+          enviados.push(name);
+        });
+        hechos.push(id);
+        P.setProperty("hechos", hechos.slice(-450).join(","));
+      } catch (e) { error = m.getSubject() + ": " + e.message; }
+    }
+    const ids = msgs.map(function (m) { return m.getId(); }); // se olvidan los que ya tienen más de 60 días
+    P.setProperty("hechos", hechos.filter(function (x) { return ids.indexOf(x) >= 0; }).slice(-450).join(","));
+  } catch (e) { error = e.message; }
+  const f = pedir({ action: "fin", sent: enviados, error: error });
+  lock.releaseLock();
+  Logger.log(!f.ok ? "La app no respondió: " + (f.error || "") : error ? "Hubo un problema: " + error : "Listo. Archivos enviados: " + (enviados.join(", ") || "ninguno nuevo"));
+}
+
+function pedir(b) {
+  b.secret = CLAVE;
+  try {
+    return JSON.parse(UrlFetchApp.fetch(APP, { method: "post", contentType: "application/json", payload: JSON.stringify(b), muteHttpExceptions: true }).getContentText());
+  } catch (e) { return { ok: false, error: e.message }; }
+}
+`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ ok: false, error: "Método no permitido" }, 405);
+  let b: any; try { b = await req.json(); } catch { return json({ ok: false, error: "Pedido inválido" }, 400); }
+  const { data: c } = await db.from("ventas_correo").select("*").eq("id", 1).single();
+  if (!c) return json({ ok: false, error: "Falta la configuración" }, 500);
+  if (b?.action === "url" || b?.action === "fin") {
+    if (typeof b.secret !== "string" || b.secret !== c.secret) return json({ ok: false, error: "La clave cambió: copiá de nuevo el script desde la app" }, 401);
+    if (b.action === "fin") {
+      const sent = (Array.isArray(b.sent) ? b.sent : []).slice(0, 20).map((x: unknown) => String(x).slice(0, 120));
+      const { error } = await db.from("ventas_correo").update({ seen_at: now(), error: b.error ? String(b.error).slice(0, 300) : null, ...(sent.length ? { sent, sent_at: now() } : {}) }).eq("id", 1);
+      return json({ ok: !error });
+    }
+    const ts = new Date(Number(b.ts)), type = String(b.type);
+    if (!["xlsx", "pdf"].includes(type) || !/^[\w-]{6,40}$/.test(String(b.mid)) || isNaN(+ts)) return json({ ok: false, error: "Pedido inválido" }, 400);
+    // El nombre empieza con la fecha del correo: la app los carga en orden y, si un día viene dos veces, queda el último.
+    const name = String(b.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\.\w+$/, "").replace(/[^\w.-]+/g, " ").trim().slice(0, 90) || "ventas";
+    const path = `${ts.toISOString().slice(0, 19).replace(/\D/g, "")}_${b.mid}_${Number(b.i) || 0}_${name}.${type}`;
+    const { data, error } = await db.storage.from("ventas").createSignedUploadUrl(path, { upsert: true });
+    return error ? json({ ok: false, error: "No se pudo preparar la subida" }, 500) : json({ ok: true, url: data.signedUrl });
+  }
+  const { data: u } = await db.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+  if (!u?.user) return json({ ok: false, error: "Iniciá sesión en la app" }, 401);
+  const { data: m } = await db.from("members").select("person_id, role, active").eq("user_id", u.user.id).maybeSingle();
+  if (!m?.active || m.role !== "Admin total" || m.person_id !== "fede") return json({ ok: false, error: "Sin acceso" }, 403);
+  if (b?.action === "estado") return json({ ok: true, seen: c.seen_at, sentAt: c.sent_at, sent: c.sent || [], error: c.error });
+  if (b?.action === "script") return json({ ok: true, script: scriptText(c.secret, c.remitentes) });
+  if (b?.action === "desconectar") {
+    const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const { error } = await db.from("ventas_correo").update({ secret, seen_at: null, error: null }).eq("id", 1);
+    return json({ ok: !error });
+  }
+  return json({ ok: false, error: "Acción desconocida" }, 400);
+});

@@ -7176,7 +7176,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v537";
+const APP_VER = "v538";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -27845,11 +27845,12 @@ async function pvLoadAll(files){
   for (let i = 0; i < F.length; i++){ await pvLoad(F[i], `Leyendo ${i + 1} de ${F.length}…`); const m = pvUI.msg; if (m) (m.bad ? bad : ok).push(`${F[i].name}: ${m.t}`); }
   if (ok.length || bad.length) pvUI.msg = { bad:bad.length ? 1 : 0, t:`${ok.length} de ${F.length} archivos cargados.${bad.length ? " No se cargaron → " + bad.join(" · ") : ""}${ok.some(t => /Ojo:/.test(t)) ? " Con aviso → " + ok.filter(t => /Ojo:/.test(t)).join(" · ") : ""}` }; render();
 }
-async function pvLoad(file, busy){
+async function pvLoad(file, busy, auto){ // auto: vino del correo (v538): no redibuja otras ventanas
+  const draw = () => { if (!auto || page === "pubventa") render(); };
   if (window.RMH?.previewing){ toast("En la vista previa no se cargan ventas."); return; }
   if (/\.xls$/i.test(file.name)){ pvUI.msg = { bad:1, t:"Ese Excel es del formato viejo (.xls): abrilo, guardalo como .xlsx y subilo de nuevo." }; render(); return; }
   if (!/\.(xlsx|csv|txt|tsv)$/i.test(file.name)){ pvUI.msg = { bad:1, t:"Subí el archivo en Excel (.xlsx) o CSV." }; render(); return; }
-  pvUI.busy = busy || "Leyendo las ventas…"; pvUI.msg = null; render(); await new Promise(r => setTimeout(r, 60));
+  pvUI.busy = busy || "Leyendo las ventas…"; pvUI.msg = null; draw(); await new Promise(r => setTimeout(r, 60));
   try {
     let H = null, seen = [], raw = []; const sku = pvSku(file.name);
     await pvRead(file, row => { if (!H && sku.row(row)) return; if (!row){ H = null; return; } if (!H){ H = pvHead(row); if (!H && seen.length < 3 && row.filter(String).length > 2) seen.push(row.filter(String).slice(0, 8).join(" · ")); return; }
@@ -27884,8 +27885,8 @@ async function pvLoad(file, busy){
     Object.assign(V, { at:new Date().toISOString(), by:viewer.name, file:String(file.name).slice(0, 100) }); VENTAS_PROD = V; pvIdx = null;
     const warn = [bad.b.size ? `${dots([...bad.b.values()].reduce((a, c) => a + c, 0))} filas de otras cadenas (${[...bad.b.keys()].filter(Boolean).slice(0, 3).join(", ") || "sin nombre"})` : "", bad.f ? `${dots(bad.f)} filas sin fecha clara` : "", bad.m ? `${dots(bad.m)} filas sin código` : ""].filter(Boolean);
     pvUI.msg = { t:`Listo: ventas del ${dm(ds0[0])} al ${dm(ds0[ds0.length - 1])} de ${RE_BRANDS.filter(b => days[b]).join(", ")}. ${dots(keep.size)} productos para comparar.${warn.length ? " No se usaron: " + warn.join("; ") + "." : ""}${sk?.warn.length ? " Ojo: " + sk.warn.join("; ") + "." : ""}` };
-    pvUI.busy = ""; render(); window.RMH?.flushNow?.();
-  } catch (e){ console.warn("pvLoad", e); pvUI.busy = ""; pvUI.msg = { bad:1, t:/^(No |Falta|El archivo)/.test(e.message) ? e.message : "No se pudo leer el archivo. Abrilo, guardalo de nuevo como .xlsx y volvé a subirlo." }; render(); }
+    pvUI.busy = ""; draw(); window.RMH?.flushNow?.();
+  } catch (e){ console.warn("pvLoad", e); pvUI.busy = ""; pvUI.msg = { bad:1, t:/^(No |Falta|El archivo)/.test(e.message) ? e.message : "No se pudo leer el archivo. Abrilo, guardalo de nuevo como .xlsx y volvé a subirlo." }; draw(); }
 }
 // ----- la ventana -----
 const PV_V = { si:["Acompañó la venta", "#22c55e", "circle-check", "Se vendió bastante más que lo normal y más que 3 de cada 4 productos parecidos que no se publicaron."], duda:["No se puede saber", "#eab308", "message-circle-question", "Subió algo más que los parecidos, pero no lo suficiente como para separarlo de la casualidad."], no:["Sin efecto visible", "#ef4444", "x", "Los productos parecidos que no se publicaron subieron igual o más."],
@@ -27935,6 +27936,7 @@ function pPubVenta(){
   return `<div class="pv"><div class="head"><div><h1>Publicado y alcance</h1><p class="sub">Cómo van las ventas y las redes, y si lo que publicamos se vende más. Solo lo ves vos.</p></div>
       <div class="chips"><button type="button" class="btn" data-pvtpl>${icon("download")} Excel modelo</button><button type="button" class="btn" data-pvxls>${icon("download")} Descargar lista</button><label class="btn primary pvup${pvUI.busy ? " off" : ""}">${icon("upload")} ${pvUI.busy ? esc(pvUI.busy) : "Cargar ventas por producto"}<input type="file" accept=".xlsx,.csv,.txt,.tsv" multiple data-pvfile ${pvUI.busy ? "disabled" : ""}></label></div></div>
     ${pvUI.msg ? `<div class="pvmsg${pvUI.msg.bad ? " bad" : ""}" role="status">${icon(pvUI.msg.bad ? "triangle-alert" : "circle-check")}<span>${esc(pvUI.msg.t)}</span><button type="button" class="btn ib" data-pvmsgx aria-label="Cerrar">${icon("x")}</button></div>` : ""}
+    ${pvMBox()}
     ${vdReport()}
     <h2 class="pvsep">Por producto publicado</h2>
     ${has ? `<p class="note">Ventas cargadas del ${dm(allD[0])} al ${dm(allD[allD.length - 1])}${VENTAS_PROD.by ? ` · última carga: ${esc(VENTAS_PROD.by)}, ${metaWhen(VENTAS_PROD.at)}` : ""}</p>` : `<div class="panel pvstart"><h2>Todavía no hay ventas por producto</h2><p>Mientras tanto podés dejar confirmados los códigos de cada publicación. Para ver las ventas:</p><ol><li>Guardá en tu compu el Excel <b>Ventas División Retail por día x SKU</b> que manda Roberto por correo.</li><li>Tocá <b>Cargar ventas por producto</b> y elegilo. Podés elegir varios días juntos.</li><li>Para medir una publicación hacen falta sus 4 días y las semanas de antes: pedile también los días anteriores, desde el 1 de septiembre.</li></ol><p class="note">Si las ventas vienen de otro lado, usá las columnas del <b>Excel modelo</b>.</p></div>`}
@@ -28074,20 +28076,68 @@ function vdReport(){
       <p class="note">${nd >= PV_MIN ? `Relación entre el alcance del día y la venta contra el día comparable, con ${nd} días: ${cr.map(([b, , c]) => `${b}, ${pvCorrTxt(c)}`).join("; ")}. Que suban juntas no prueba que una cause la otra.` : `${nd === 1 ? "Va 1 día cargado" : `Van ${nd} días cargados`}. Desde ${PV_MIN} se muestra si los días con más alcance también venden más.`}</p></div>` : "";
   return `<section class="vd">${head}${cards}${canal || tiendas ? `<div class="vd2 w">${canal}${tiendas}</div>` : ""}${dias}<p class="note">Esto muestra cómo van las ventas y las redes en las mismas fechas. No dice que una publicación haya hecho vender más: para eso hacen falta las ventas por producto, más abajo.</p></section>`;
 }
-async function vdLoad(files){
+async function vdLoad(files, auto){ // devuelve los archivos que no se pudieron leer
+  const draw = () => { if (!auto || page === "pubventa") render(); }, malos = [];
   if (window.RMH?.previewing){ toast("En la vista previa no se cargan ventas."); return; }
-  pvUI.busyV = "Leyendo…"; pvUI.msg = null; render(); await new Promise(r => setTimeout(r, 60));
+  pvUI.busyV = "Leyendo…"; pvUI.msg = null; draw(); await new Promise(r => setTimeout(r, 60));
   const ok = [], bad = [], why = { "no-es":"no es uno de los reportes de ventas de Tableau", suma:"las filas no dan el total del reporte, así que no se cargó", incompleto:"falta una parte de las tablas", "sin-dia":"no dice de qué día es" };
   try {
     const lib = await admPdfLib();
     for (const f of files){ try { const doc = await lib.getDocument({ data:new Uint8Array(await f.arrayBuffer()) }).promise, P = []; for (let n = 1; n <= doc.numPages; n++) P.push((await (await doc.getPage(n)).getTextContent()).items);
-      const L = vdParse(P); vdMerge({}, [L]); ok.push(L); } catch (e){ console.warn("vdLoad", e); bad.push(`“${f.name}”: ${why[e.message] || "no se pudo leer"}`); } }
+      const L = vdParse(P); vdMerge({}, [L]); ok.push(L); } catch (e){ console.warn("vdLoad", e); malos.push(f); bad.push(`“${f.name}”: ${why[e.message] || "no se pudo leer"}`); } }
     let t = ""; if (ok.length){ const { o, D } = vdMerge(VENTAS_DIA, ok); VENTAS_DIA = { ...o, at:new Date().toISOString(), by:viewer.name }; t = `Listo: ${ok.length === 1 ? "se cargó 1 reporte" : `se cargaron ${ok.length} reportes`} del ${D.map(dm).join(", ")}.`; }
     pvUI.msg = { bad:bad.length ? 1 : 0, t:[t, bad.length ? `No se cargó ${bad.join("; ")}.` : ""].filter(Boolean).join(" ") };
-  } catch (e){ console.warn("vdLoad", e); pvUI.msg = { bad:1, t:"No se pudo abrir el lector de PDF. Revisá la conexión y probá de nuevo." }; }
-  pvUI.busyV = ""; render(); if (ok.length) window.RMH?.flushNow?.();
+  } catch (e){ console.warn("vdLoad", e); malos.push(...files); pvUI.msg = { bad:1, t:"No se pudo abrir el lector de PDF. Revisá la conexión y probá de nuevo." }; }
+  pvUI.busyV = ""; draw(); if (ok.length) window.RMH?.flushNow?.(); return malos;
 }
 document.addEventListener("change", e => { if (page !== "pubventa") return; const f = e.target.closest?.("[data-vdfile]"); if (f?.files?.length) vdLoad([...f.files]); });
+
+// ---------- v538 · Las ventas entran solas desde el correo ----------
+// Un script de Google en el Gmail del equipo deja los Excel de Roberto y los PDF de Emanuel en un lugar privado (función «ventas-correo»).
+// Al abrir la app con el usuario de Fede (y cada 15 minutos) se cargan igual que a mano y, ya guardados en la base, se borran de ahí.
+// Lo que no se pudo leer queda esperando: se prueba de nuevo con la próxima versión de la app o tocando Reintentar.
+const pvMail = { st:null, run:false, open:false, n:0, bad:[] };
+const pvMBad = { get:() => { try { return JSON.parse(localStorage.getItem("rmh-ventas-mal")) || {}; } catch { return {}; } }, set:o => { try { localStorage.setItem("rmh-ventas-mal", JSON.stringify(o)); } catch {} } };
+const pvMName = n => n.replace(/^\d+_[\w-]+?_\d+_/, "");
+const pvMDraw = () => { if (page === "pubventa") render(); };
+async function pvMSt(){ const j = await window.RMH.correo.call("estado").catch(() => ({ ok:false })); if (j.ok) pvMail.st = j; }
+async function pvMAuto(again){
+  const C = window.RMH?.correo; if (!C?.ok() || !pvCan() || pvMail.run || pvUI.busy || pvUI.busyV) return;
+  pvMail.run = true; const T = [], isX = n => /\.xlsx$/i.test(n); let fail = 0, hecho = 0;
+  try {
+    const all = await C.list(), old = again ? {} : pvMBad.get(), bad = Object.fromEntries(Object.entries(old).filter(([n, v]) => v === APP_VER && all.includes(n)));
+    const L = all.filter(n => !bad[n]), get = async n => new File([await C.get(n)], pvMName(n)); pvMail.n = L.length; pvMDraw();
+    const fin = async (key, at, names) => { if (await C.saved(key, at)){ await C.del(names); hecho += names.length; } else throw new Error("sin guardar"); };
+    const pdf = L.filter(n => !isX(n)), xl = L.filter(isX);
+    if (pdf.length){ const F = await Promise.all(pdf.map(get)), malos = await vdLoad(F, true) || F, ok = pdf.filter((n, i) => !malos.includes(F[i])); pdf.forEach((n, i) => { if (malos.includes(F[i])) bad[n] = APP_VER; }); if (pvUI.msg){ T.push(pvUI.msg.t); fail += pvUI.msg.bad ? 1 : 0; } if (ok.length) await fin("s:VENTAS_DIA", VENTAS_DIA.at, ok); }
+    for (let i = 0; i < xl.length; i++){ const at = VENTAS_PROD.at; await pvLoad(await get(xl[i]), `Cargando del correo ${i + 1} de ${xl.length}…`, true); const m = pvUI.msg; if (m) T.push(m.bad ? `${pvMName(xl[i])}: ${m.t}` : m.t);
+      if (VENTAS_PROD.at === at || m?.bad){ bad[xl[i]] = APP_VER; fail++; } else await fin("s:VENTAS_PROD", VENTAS_PROD.at, [xl[i]]); }
+    pvMBad.set(bad); pvMail.bad = Object.keys(bad); await pvMSt();
+  } catch (e){ console.warn("pvMAuto", e); if (T.length || again){ fail++; T.push("No se terminó de guardar: revisá la conexión. Se vuelve a intentar solo."); } }
+  pvMail.run = false; pvMail.n = 0;
+  if (T.length){ pvUI.msg = { bad:fail ? 1 : 0, t:"Desde el correo → " + T.join(" ") }; if (page !== "pubventa") toast(fail ? "Llegaron ventas por correo y algo no se pudo cargar: miralo en Publicado y alcance." : `Ventas cargadas desde el correo: ${hecho === 1 ? "1 archivo" : hecho + " archivos"}.`); }
+  else if (again && !hecho) toast("No hay archivos nuevos del correo.");
+  pvMDraw();
+}
+setTimeout(() => pvMAuto(), 12e3); setInterval(() => { if (!document.hidden) pvMAuto(); }, 15 * 60e3);
+function pvMBox(){
+  const M = pvMail, s = M.st; if (!s) return ""; const on = !!s.seen, late = on && Date.now() - Date.parse(s.seen) > 4 * 36e5;
+  const pasos = `<ol><li>Tocá <b>Copiar el script</b>. Tiene una clave adentro: no lo pegues en ningún chat.</li><li>Abrí <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Nuevo proyecto</a> con la cuenta de Gmail donde llegan los correos de ventas.</li><li>Borrá lo que aparece escrito, pegá el script y tocá el disquete (Guardar).</li><li>Arriba, al lado de <b>Depurar</b>, elegí <b>conectar</b> y tocá <b>Ejecutar</b>.</li><li>Google pide permiso: <b>Revisar permisos</b> → tu cuenta → <b>Configuración avanzada</b> → <b>Ir al proyecto (no seguro)</b> → marcá todo → <b>Continuar</b>. Dice “no seguro” porque es un script propio, no una app publicada.</li><li>Cuando abajo diga <b>Listo</b>, volvé acá y tocá <b>Revisar ahora</b>.</li></ol>`;
+  return `<div class="panel pvstart"><h2>Carga automática desde el correo</h2>
+    <p>${!on ? "Todavía no está conectada. Se hace una sola vez, desde una compu, y después los Excel de Roberto y los PDF de Emanuel entran solos." : late ? `<b>El correo no se revisa desde ${esc(metaWhen(s.seen))}.</b> Abrí el script en Google y tocá Ejecutar en “conectar”.` : `Conectada. Última revisión del correo: ${esc(metaWhen(s.seen))}.${s.sentAt ? ` Último archivo: ${esc(s.sent[s.sent.length - 1] || "")}, ${esc(metaWhen(s.sentAt))}.` : ""}`}</p>
+    ${on && s.error ? `<p class="note">En la última revisión hubo un problema: ${esc(s.error)}</p>` : ""}
+    ${M.bad.length ? `<p class="note">No se pudo cargar: ${M.bad.map(n => esc(pvMName(n))).join(", ")}.</p>` : ""}
+    ${M.open || !on ? pasos : ""}
+    <div class="chips" style="margin-top:10px">${M.open || !on ? `<button type="button" class="btn${on ? "" : " primary"}" data-pvmcopy>${icon("copy")} Copiar el script</button>` : ""}<button type="button" class="btn" data-pvmrun ${M.run ? "disabled" : ""}>${icon("refresh-cw")} ${M.run ? "Revisando…" : M.bad.length ? "Reintentar" : "Revisar ahora"}</button>${M.bad.length ? `<button type="button" class="btn" data-pvmdrop>Descartar los que fallaron</button>` : ""}${on ? `<button type="button" class="btn" data-pvmhow>${M.open ? "Ocultar pasos" : "Ver los pasos"}</button><button type="button" class="btn" data-pvmoff>Desconectar</button>` : ""}</div></div>`;
+}
+document.addEventListener("click", async e => {
+  if (page !== "pubventa" || !pvCan()) return; const t = s => e.target.closest(s), C = window.RMH?.correo;
+  if (t("[data-pvmrun]")){ await pvMAuto(true); return; }
+  if (t("[data-pvmhow]")){ pvMail.open = !pvMail.open; return render(); }
+  if (t("[data-pvmcopy]")){ const j = await C.call("script"); if (!j.ok) return toast(j.error || "No se pudo."); try { await navigator.clipboard.writeText(j.script); toast("Script copiado: pegalo en script.google.com."); } catch { toast("El navegador no dejó copiar. Tocá de nuevo Copiar el script."); } return; }
+  if (t("[data-pvmdrop]")){ if (!confirm("¿Descartar estos archivos? Los originales quedan en tu correo.")) return; if (await C.del(pvMail.bad)){ pvMail.bad = []; pvMBad.set({}); render(); } else toast("No se pudo. Probá de nuevo."); return; }
+  if (t("[data-pvmoff]")){ if (!confirm("¿Desconectar el correo? El script deja de servir y hay que copiarlo de nuevo para volver a conectar.")) return; const j = await C.call("desconectar"); if (!j.ok) return toast(j.error || "No se pudo."); await pvMSt(); render(); toast("Correo desconectado."); }
+});
 
 // ---------- v407 · Competencia Nacional (Community Manager) ----------
 // Lo que publican en Instagram los supermercados de Paraguay (s:META_REFS.local, lo trae /api/referentes?set=local dos veces

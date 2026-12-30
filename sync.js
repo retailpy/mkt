@@ -797,6 +797,16 @@ const RMH = (() => {
     },
     async fileUrl(path, name){ const { data, error } = await sb.storage.from("material").createSignedUrl(path, 600, name ? { download:name } : undefined); return error ? null : data?.signedUrl || null; },
     async fileDel(path){ const { error } = await sb.storage.from("material").remove([path]); return !error; },
+    // Ventas que llegan por correo (función «ventas-correo» y lugar privado «ventas»): solo Fede.
+    correo:{
+      ok:() => ready && !previewing && !authLost && isFede(),
+      async call(action){ const { data, error } = await sb.functions.invoke("ventas-correo", { body:{ action } }); if (error){ let t = "No se pudo conectar. Probá de nuevo."; try { t = (await error.context.json()).error || t; } catch (e) {} return { ok:false, error:t }; } return data || { ok:false, error:"Sin respuesta" }; },
+      async list(){ const { data, error } = await sb.storage.from("ventas").list("", { limit:200, sortBy:{ column:"name", order:"asc" } }); if (error) throw error; return data.map(x => x.name).filter(n => /\.(xlsx|pdf)$/i.test(n)); },
+      async get(n){ const { data, error } = await sb.storage.from("ventas").download(n); if (error) throw error; return data; },
+      async del(L){ const { error } = await sb.storage.from("ventas").remove(L); return !error; },
+      // ¿Ya quedó guardado en la base? Recién ahí se borra el archivo.
+      async saved(key, at){ for (let i = 0; i < 10; i++){ await flush(); const { data } = await sb.from("app_state").select("at:data->>at").eq("key", key).maybeSingle(); if (data?.at === at) return true; await new Promise(r => setTimeout(r, 1500)); } return false; },
+    },
     // Sesión actual (para pedirle a las funciones de Vercel que actualicen datos, por ejemplo los mensajes de las cuentas).
     catchUp(){ return catchUp(); },
     // El botón Actualizar ya redibujó con lo último: no queda nada pendiente para redibujar.
