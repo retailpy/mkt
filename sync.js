@@ -363,9 +363,12 @@ const RMH = (() => {
     return run;
   }
   // Revisa cambios cada segundo y guarda cuando se dejó de tocar (o cada 4 s si se sigue escribiendo).
+  // v550: solo lo que esta persona puede guardar (noSave fuera). Antes se pasaba a texto TODO cada segundo (~10 MB, con los datos
+  // de Meta, que nadie guarda desde la app): en un televisor de 1 GB (el LG de la oficina, que guarda solo su presencia y su perfil)
+  // eso llenaba la memoria de basura y el navegador se cerraba. Lo que no se puede guardar no se guardaba igual (dirtyKeys).
   setInterval(() => {
     if (!ready || previewing) return;
-    const snap = J(localKeys().map(k => [k, enc(getLocal(k))]));
+    const snap = J(localKeys().filter(k => !noSave(k)).map(k => [k, enc(getLocal(k))]));
     const now = Date.now();
     if (snap !== lastSeen){ lastSeen = snap; changedAt = now; if (!dirtySince) dirtySince = now; setStatus(authLost ? "sin guardar" : "guardando…"); stashPending(); }
     if (dirtySince && (now - changedAt > 800 || now - dirtySince > 4000)){ dirtySince = 0; flush(); }
