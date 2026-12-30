@@ -199,6 +199,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v547 · Ventas por cadena arriba, lo publicado abajo y todas las ventas aparte (30/12/2026):** pedido de Fede, «para no confundir». Orden de «Publicado y alcance»: informe de Emanuel → **Ventas por cadena** (`pvCuBox`: semana, día y, con un botón, mes a mes y día a día con `pvCadBox`, ahora toda la cadena por defecto) → dos botones (`pvCuTabs`, `pvCu.vw`): **Lo que publicamos** (`pvCuGalBox`, tarjetas con fotos, y debajo la medición por publicación) o **Todas las ventas** (`pvCuAll`, la lista completa; suma el filtro «Lo que no publicamos»). La cantidad vendida, en grande en tarjetas y tablas. `APP_VER` y `CACHE` en v547.
 - **v546 · Lo publicado y lo vendido, con fotos (30/12/2026):** pedido de Fede: el informe general de Emanuel (Tableau) **arriba** y no se saca; abajo los productos, con la foto del Banco de Imágenes o la publicación de la semana, «para ver la conexión».
   1. **Orden de «Publicado y alcance»:** `vdReport` (Emanuel) primero; después `pvCuBox`, «Productos: lo publicado y lo vendido» (Roberto).
   2. **Tarjetas** (`pvCuGal`, `pvCuPosts`): foto de la publicación con enlace a Instagram, marca, fecha, alcance, venta y cantidad en las tiendas de esa marca el día que salió y los 3 siguientes (dentro de la semana o el día elegido), por cadena, y sus productos. Las que no tienen código se avisan con «Confirmar códigos».
