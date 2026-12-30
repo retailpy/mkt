@@ -199,6 +199,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v545 · El correo de ventas, en un botón chico (30/12/2026):** pedido de Fede («más disimulado»). El cuadro «Carga automática desde el correo» ya no ocupa la pantalla: queda un botón arriba (`pvMBtn`) con un punto de color y el estado (Conectar correo, Correo al día, falta 1 día, revisar); al tocarlo se abre el cuadro con los pasos y «Revisar ahora» (`pvMail.show`). `APP_VER` y `CACHE` en v545.
 - **v544 · Toda la venta por producto (el Cubo completo), por semana, día y cadena (30/12/2026):** pedido de Fede: ver toda la venta con las columnas del Excel, «predeterminado toda la semana junto», después por día según lo cargado, por cadena y con las publicaciones.
   1. **Pantalla** (`pvCuBox`, en «Publicado y alcance»): semana de lunes a domingo con flechas; Toda la semana o un día (los no cargados, apagados); cuadro por cadena con la venta, las unidades y la parte de lo publicado; y los productos con SKU, venta, unidades, cada cadena, cuándo se publicó, sección, familia, categoría, subcategoría, sector y código de barras. Filtros: todo o solo lo publicado, cadena, sección y buscador. «Descargar en Excel» baja lo filtrado.
   2. **«Lo publicado»** (`pvCuPub`): productos con código confirmado o seguro, publicados esa semana o los 3 días de antes; suma solo las cadenas de la marca que lo publicó.
