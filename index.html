@@ -4950,7 +4950,8 @@ html.light .nav a.pcnav{color:#92400e;background:linear-gradient(90deg,rgba(245,
 .vdr{display:grid;grid-template-columns:minmax(110px,1.1fr) 1fr 58px 72px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line-2);font-size:14px;color:var(--ink)}.vdr:first-child{border-top:0}.vdr.s{grid-template-columns:minmax(0,1fr) 56px 68px}.vdr > b,.vdr > .vdp{text-align:right;font-variant-numeric:tabular-nums}.vdn small,.vdt small{display:block;font-size:12px;color:var(--faint);font-weight:400}
 .vdtr{display:grid;grid-template-columns:1fr repeat(3,1.2fr);gap:12px;padding:10px 0;border-top:1px solid var(--line-2);font-size:14px;color:var(--ink)}.vdtr.h{border-top:0;padding-top:0;font-size:12.5px;color:var(--muted)}
 .pvsep{margin:14px 0 0;padding-top:22px;border-top:1px solid var(--line-2)}
-@media (max-width:767px){.vdtr{grid-template-columns:1fr;gap:8px}.vdtr.h{display:none}.vdtr [data-l]::before{content:attr(data-l) ": ";color:var(--muted)}.vdr{grid-template-columns:1fr 54px 66px}.vdr i{display:none}}
+.pvct .vdtr{grid-template-columns:1.3fr repeat(var(--n),1fr)}.pvct .vdtr > span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.pvch{margin:16px 0 8px;font-size:15px}.pvprods h3{margin:0 0 4px;font-size:15px}.pvprod{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line-2);font-size:14px}.pvprod small{display:block;font-size:12.5px;color:var(--muted)}.pvprod .num{text-align:right;flex:none;max-width:52%}
+@media (max-width:767px){.pvct .vdtr{grid-template-columns:1fr 1fr!important;gap:8px 12px}.pvct .vdtr > span:first-child{grid-column:1/-1}.pvct .vdtr > span:not(:first-child){text-align:left}.pvct .vdtr [data-l]::before{display:block;content:attr(data-l)!important;font-size:12px}.vdtr{grid-template-columns:1fr;gap:8px}.vdtr.h{display:none}.vdtr [data-l]::before{content:attr(data-l) ": ";color:var(--muted)}.vdr{grid-template-columns:1fr 54px 66px}.vdr i{display:none}}
 .nav a.pvnav{margin-top:8px;border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.07)}.nav a.pvnav > svg{color:#86efac}.nav a.pvnav:hover,.nav a.pvnav.on{border-color:#4ade80;background:rgba(74,222,128,.15)}
 .pv{display:flex;flex-direction:column;gap:18px;min-width:0}.pv h1{margin:0}.pvup{position:relative;cursor:pointer}.pvup input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:0}.pvup:focus-within{outline:2px solid #22d3ee;outline-offset:2px}.pvup.off{opacity:.7}
 .pvmsg{display:flex;gap:10px;align-items:center;border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.08);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--ink)}.pvmsg.bad{border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.09)}.pvmsg span{flex:1}.pvmsg svg{width:18px;height:18px;flex:none}
@@ -7270,7 +7271,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v541";
+const APP_VER = "v542";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -27943,18 +27944,20 @@ const pvNum = (v, dot) => { if (typeof v === "number") return v; const s = Strin
 // sin columna Fecha ni Cadena. El mes solo está en la hoja de la división (o en el nombre del archivo); la hoja del maestro se saltea.
 // row(fila) → true si la fila es de este formato; end() → las filas como las del Excel modelo (fecha, cadena, código, unidades, venta).
 function pvSku(name){
-  let pre = [], S = null; const C = [], out = [], T = v => rclFold(v).replace(/[^a-z0-9]+/g, " ").trim();
+  let pre = [], S = null; const C = [], out = [], cls = new Map(), T = v => rclFold(v).replace(/[^a-z0-9]+/g, " ").trim();
   const ym = v => { const m = T(v).match(/^([a-z]{3})[a-z]* (?:de )?(\d{4})$/), k = m ? PV_MES.indexOf(m[1] === "set" ? "sep" : m[1]) : -1; return k < 0 ? "" : `${m[2]}-${String(k + 1).padStart(2, "0")}`; };
   const day = v => /^\d{1,2}$/.test(String(v).trim()) && +v >= 1 && +v <= 31 ? +v : 0;
   const head = row => { const H = row.map(T), mat = H.findIndex(t => /^cod(igo)? (de )?material$/.test(t)); if (mat < 0 || H.some(t => /^(fecha|cadena)\b/.test(t))) return null;
     const us = H.flatMap((t, i) => /^unidades/.test(t) ? [i] : []), at = (r, i, lo) => { for (let j = i; j > lo; j--) if (r[j] !== "" && r[j] != null) return r[j]; return ""; };
-    return { mat, ean:H.findIndex(t => /^scann?ing$|barra/.test(t)), d:H.findIndex(t => /^scann?ing producto$|descrip/.test(t)), cols:us.flatMap((i, k) => {
+    const cl = us.length ? [] : ["sector", "seccion", "familia", "categoria", "sub categoria"].map(k => H.indexOf(k)); // el maestro: sector, sección, familia, categoría y subcategoría
+    return { mat, cl:cl.some(i => i >= 0) ? cl : null, ean:H.findIndex(t => /^scann?ing$|barra/.test(t)), d:H.findIndex(t => /^scann?ing producto$|descrip/.test(t)), cols:us.flatMap((i, k) => {
       const lo = k ? us[k - 1] : mat, up = pre.map(r => at(r, i, lo)), all = pre.map(r => at(r, i, mat)); if (up.some(v => /^total/.test(T(v)))) return []; // columnas de total de varios días
       const n = H.findIndex((t, j) => j > i && j < (us[k + 1] ?? 1e9) && /^(venta|importe)/.test(t)), c = { u:i, n, day:up.map(day).find(Boolean) || 0, ym:all.map(ym).find(Boolean) || "", b:all.find(v => pvBrand(v)) || "", sum:0, tot:null };
       C.push(c); return [c]; }) }; };
   return {
     row(row){ if (!row){ pre = []; S = null; return false; }
       if (!S){ S = head(row); if (!S) pre.push(row); return !!S; }
+      if (S.cl){ const m = pvMat(row[S.mat]); if (/\d/.test(m) && !cls.has(m)) cls.set(m, S.cl.map(i => String(row[i] ?? "").trim()).join("|")); return true; }
       if (/^total general/.test(T(row[S.mat]))) S.cols.forEach(c => { c.tot = +row[c.u] || 0; });
       else if (/\d/.test(row[S.mat] ?? "")) for (const c of S.cols){ const u = row[c.u], n = c.n < 0 ? "" : row[c.n]; if (typeof u !== "number" && typeof n !== "number") continue; c.sum += +u || 0;
         if (c.b) out.push({ c, mat:row[S.mat], ean:row[S.ean] ?? "", d:String(row[S.d] ?? "").replace(/^\d+ - /, ""), u:u === "" ? 0 : u, n:n ?? "" }); }
@@ -27968,8 +27971,18 @@ function pvSku(name){
           c.ym = M.length === 1 ? M[0] : M.length ? "" : fm; if (!c.ym) throw new Error(`No pude saber de qué mes son las ventas de ${c.b}. Poné la fecha en el nombre del archivo, así: 29-12-2026.`); }
         c.f = `${c.ym}-${String(c.day).padStart(2, "0")}`; }
       const warn = div.filter(x => x.tot != null).flatMap(x => { const L = ch.filter(c => c.day === x.day && (!x.ym || c.ym === x.ym)); return L.length && !near(L.reduce((a, c) => a + c.sum, 0), x.tot) ? [`el día ${x.day} las cadenas no suman el total de la división: puede faltar una hoja`] : []; });
-      return { raw:out.map(o => ({ f:o.c.f, b:o.c.b, mat:o.mat, ean:o.ean, d:o.d, u:o.u, n:o.n })), warn }; } };
+      return { raw:out.map(o => ({ f:o.c.f, b:o.c.b, mat:o.mat, ean:o.ean, d:o.d, u:o.u, n:o.n })), warn, cls }; } };
 }
+// v542 · cadenas: S6, S6X (S6 Express), Stock, SE (Stock Express) y Deli, como en los reportes de Tableau (VD_NM).
+const PV_X = { S6X:"S6", SE:"Stock" };
+const pvCad = v => { const b = pvBrand(v), e = /exp/i.test(String(v)); return b === "Superseis" ? e ? "S6X" : "S6" : b === "Stock" ? e ? "SE" : "Stock" : b === "Delimarket" ? "Deli" : ""; };
+// Lo vendido por una cadena un día (k: u unidades, n guaraníes). Sin productos (null): toda la cadena. null = sin datos.
+function pvCV(q, mats, d, k){
+  const T = +String(VENTAS_PROD["c" + k]?.[q]?.[d.slice(0, 7)] || "").split(",")[+d.slice(8) - 1] || 0; if (!T) return null; if (!mats) return T;
+  const b = Object.keys(VD_BR).find(x => VD_BR[x].includes(q)), X = VD_BR[b][1], e = X ? pvSum("x" + k, X, mats, d) : 0; return PV_X[q] ? e : Math.max(0, pvSum(k, b, mats, d) - e);
+}
+const pvCls = m => { const i = VENTAS_PROD.cl?.m?.[m]; return i == null ? ["", "", "", "", ""] : VENTAS_PROD.cl.L[i].split("|"); };
+const pvLow = t => { const x = String(t || "").toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
 // Uno o varios archivos juntos (el de ventas por SKU viene uno por día).
 async function pvLoadAll(files){
   const F = [...files], ok = [], bad = []; if (F.length === 1) return pvLoad(F[0]);
@@ -27991,12 +28004,14 @@ async function pvLoad(file, busy, auto){ // auto: vino del correo (v538): no red
     if (!("b" in raw[0])) throw new Error("Falta la columna Cadena (Superseis, Stock o Delimarket): sin eso no se sabe de qué marca es cada venta.");
     const txt = raw.slice(0, 5000), D = txt.map(o => String(o.f).match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}/)).filter(Boolean), mdy = !D.some(m => +m[1] > 12) && D.some(m => +m[2] > 12);
     const N = txt.flatMap(o => [o.u, o.n, o.p, o.t, o.g]).filter(v => typeof v === "string" && /[.,]/.test(v)), dot = N.some(v => /,\d{3}\.\d/.test(v) || /,\d{3},\d{3}/.test(v)) || (!N.some(v => /\d,\d{1,2}$/.test(v) || /\.\d{3},\d/.test(v) || /\.\d{3}\.\d{3}/.test(v)) && N.some(v => /\d\.\d{1,2}$/.test(v)));
-    const I = pvItems(), agg = {}, days = {}, tt = {}, ds = {}, bad = { b:new Map(), f:0, m:0 }; let used = 0;
+    const I = pvItems(), xag = {}, tot = {}, ean = {}, agg = {}, days = {}, tt = {}, ds = {}, bad = { b:new Map(), f:0, m:0 }; let used = 0;
     for (const o of raw){ const b = pvBrand(o.b), d = pvParseDate(o.f, mdy); if (!b){ bad.b.set(String(o.b), (bad.b.get(String(o.b)) || 0) + 1); continue; } if (!d){ bad.f++; continue; }
       const mat = pvMat(o.mat) || I.cod.get(pvMat(o.ean)) || ""; if (!mat || !/\d/.test(mat)){ bad.m++; continue; }
       used++; ((days[b] ??= {})[d.slice(0, 7)] ??= new Set()).add(+d.slice(8)); if (o.d && !ds[mat]) ds[mat] = String(o.d).slice(0, 60);
       const u = pvNum(o.u, dot), n = pvNum(o.n, dot) || (o.p !== undefined ? pvNum(o.p, dot) * u : 0); let g = pvNum(o.g, dot); if (g && Math.abs(g) <= 1) g *= n; else if (/%/.test(String(o.g))) g = g / 100 * n;
       const c = (((agg[b] ??= {})[mat] ??= {})[d] ??= { u:0, n:0, t:0, g:0, s:0 }); c.u += u; c.n += n; c.g += g; c.t += pvNum(o.t, dot); if (/^s[ií]/i.test(o.s) || pvNum(o.s, dot) > 0) c.s = 1;
+      const q = pvCad(o.b), z = ((tot[q] ??= {})[d] ??= { u:0, n:0 }); z.u += u; z.n += n; if (o.ean && !ean[mat]) ean[mat] = pvMat(o.ean);
+      if (PV_X[q]){ const e = (((xag[q] ??= {})[mat] ??= {})[d] ??= { u:0, n:0 }); e.u += u; e.n += n; }
       const T = pvNum(o.tt, dot); if (T) tt[b + "|" + d] = Math.max(tt[b + "|" + d] || 0, T); }
     if (!used) throw new Error(bad.b.size ? `No reconocí las cadenas: ${[...bad.b.keys()].slice(0, 4).join(", ")}. Tienen que decir Superseis, Stock o Delimarket.` : bad.f ? "No pude leer las fechas. Ponelas así: 18/12/2026." : "No encontré códigos de material en las filas.");
     // Se guardan los productos de las ofertas, los que nombran las publicaciones y los códigos confirmados: el resto no se usa y pesaría de más.
@@ -28011,6 +28026,13 @@ async function pvLoad(file, busy, auto){ // auto: vino del correo (v538): no red
     V.ds = { ...(V.ds || {}) }; keep.forEach(m => { if (ds[m]) V.ds[m] = ds[m]; });
     for (const b in days) for (const m in days[b]){ const S = days[b][m]; put((V.days ??= {})[b] ??= {}, m, S, () => 1); put((V.tt ??= {})[b] ??= {}, m, S, d => tt[`${b}|${m}-${String(d).padStart(2, "0")}`] || "");
       for (const k of ["u", "n", "t", "g", "s"]){ const O = (V[k] ??= {})[b] ??= {}; for (const x of new Set([...Object.keys(O), ...keep])){ if (k !== "u" && k !== "s" && !full.has(x) && !O[x]) continue; const A = agg[b]?.[x]; if (!A) continue; /* si el archivo no trae ese producto, queda lo de antes */ const o = O[x] || {}; put(o, m, S, d => { const c = A[`${m}-${String(d).padStart(2, "0")}`]; return c && c[k] ? (k === "u" ? r2(c.u) : Math.round(c[k])) : ""; }); if (Object.keys(o).length) O[x] = o; else delete O[x]; } } }
+    // v542 · por cadena: el total de cada una por día (cu, cn), lo que vendieron las Express de cada producto publicado (xu, xn; la tienda grande es la marca menos
+    // su Express) y las características de cada producto (cl: sector|sección|familia|categoría|subcategoría; ean: código de barras).
+    for (const b in days) for (const m in days[b]){ const S = days[b][m]; for (const q of VD_BR[b]){ const at = d => `${m}-${String(d).padStart(2, "0")}`;
+      for (const k of ["u", "n"]){ put((V["c" + k] ??= {})[q] ??= {}, m, S, d => Math.round(tot[q]?.[at(d)]?.[k] || 0) || "");
+        if (PV_X[q]){ const O = (V["x" + k] ??= {})[q] ??= {}; for (const x of full){ const A = xag[q]?.[x]; if (!A && !O[x]) continue; const o = O[x] || {}; put(o, m, S, d => { const c = A?.[at(d)]; return c?.[k] ? (k === "u" ? r2(c.u) : Math.round(c.n)) : ""; }); if (Object.keys(o).length) O[x] = o; else delete O[x]; } } } } }
+    if (sk?.cls.size){ const L = (V.cl ??= { L:[], m:{} }), ix = new Map(L.L.map((t, i) => [t, i])); for (const m of keep){ const t = sk.cls.get(m); if (!t) continue; if (!ix.has(t)){ ix.set(t, L.L.length); L.L.push(t); } L.m[m] = ix.get(t); } }
+    V.ean = { ...(V.ean || {}) }; full.forEach(m => { if (ean[m]) V.ean[m] = ean[m]; });
     const size = JSON.stringify(V).length; if (size > 9e6) throw new Error("El archivo trae demasiados días juntos para guardarlo. Subilo por mes, de a uno.");
     const ds0 = Object.values(days).flatMap(x => Object.entries(x).flatMap(([m, S]) => [...S].map(d => `${m}-${String(d).padStart(2, "0")}`))).sort();
     Object.assign(V, { at:new Date().toISOString(), by:viewer.name, file:String(file.name).slice(0, 100) }); VENTAS_PROD = V; pvIdx = null;
@@ -28018,6 +28040,31 @@ async function pvLoad(file, busy, auto){ // auto: vino del correo (v538): no red
     pvUI.msg = { t:`Listo: ventas del ${dm(ds0[0])} al ${dm(ds0[ds0.length - 1])} de ${RE_BRANDS.filter(b => days[b]).join(", ")}. ${dots(keep.size)} productos para comparar.${warn.length ? " No se usaron: " + warn.join("; ") + "." : ""}${sk?.warn.length ? " Ojo: " + sk.warn.join("; ") + "." : ""}` };
     pvUI.busy = ""; draw(); window.RMH?.flushNow?.();
   } catch (e){ console.warn("pvLoad", e); pvUI.busy = ""; pvUI.msg = { bad:1, t:/^(No |Falta|El archivo)/.test(e.message) ? e.message : "No se pudo leer el archivo. Abrilo, guardalo de nuevo como .xlsx y volvé a subirlo." }; draw(); }
+}
+// ----- por cadena, mes a mes y día a día -----
+const pvLoaded = () => [...new Set(Object.values(VENTAS_PROD.days || {}).flatMap(x => Object.entries(x).flatMap(([m, t]) => String(t).split(",").flatMap((v, i) => v ? [`${m}-${String(i + 1).padStart(2, "0")}`] : []))))].sort();
+// Días que ya tendrían que haber llegado (los del fin de semana llegan el lunes) y no están: solo las últimas dos semanas.
+function pvFalta(L){ if (!L.length) return []; const have = new Set(L), hoy = pyDate(Date.now()), o = []; for (let i = 14; i >= 1; i--){ const d = addDays(hoy, -i); if (d < L[0] || have.has(d)) continue; let a = addDays(d, 1); while (wdOf(a) > 4) a = addDays(a, 1); if (a < hoy || (a === hoy && Date.now() > Date.parse(a + "T11:00:00-03:00"))) o.push(d); } return o; }
+function pvCadBox(rows){
+  const L = pvLoaded().filter(d => Object.keys(VD_NM).some(q => pvCV(q, null, d, "n") != null)); if (!L.length) return pvHasSales() ? `<div class="panel"><h2>Ventas por cadena</h2><p class="note">Los días cargados hasta ahora no tienen las cadenas separadas. Aparece con el próximo Excel que se cargue.</p></div>` : "";
+  const k = pvUI.ck || "n", pub = pvUI.cw !== "todo", M = Object.fromEntries(RE_BRANDS.map(b => [b, [...new Set(rows.filter(r => r.k === "ok" && r.p.brand === b).flatMap(r => r.mats))]])), Q = Object.keys(VD_NM).filter(q => !pvUI.b || VD_BR[pvUI.b].includes(q));
+  const val = (q, d) => pvCV(q, pub ? M[Object.keys(VD_BR).find(b => VD_BR[b].includes(q))] : null, d, k), add = A => { const X = A.filter(v => v != null); return X.length ? X.reduce((a, v) => a + v, 0) : null; }, f = v => v == null ? `<span class="pvsd">sin datos</span>` : dots(Math.round(v));
+  const line = (h, C) => `<div class="vdtr" role="row"><span role="cell">${h}</span>${C.map(([v, sm], i) => `<span role="cell" data-l="${i < Q.length ? VD_NM[Q[i]] : "Total"}">${i < Q.length ? f(v) : `<b>${f(v)}</b>`}${sm ? `<small>${sm}</small>` : ""}</span>`).join("")}</div>`;
+  const head = t => `<div class="vdtr h" role="row"><span role="columnheader">${t}</span>${[...Q.map(q => VD_NM[q]), "Total"].map(x => `<span role="columnheader">${x}</span>`).join("")}</div>`, tb = h => `<div class="vdt pvct" role="table" style="--n:${Q.length + 1}">${h}</div>`;
+  const ms = [...new Set(L.map(d => d.slice(0, 7)))].reverse(), prom = (v, n) => v == null || !n ? "" : `${dots(Math.round(v / n))} por día`;
+  const meses = ms.map(m => { const D = L.filter(d => d.slice(0, 7) === m), C = Q.map(q => { const A = D.map(d => val(q, d)), v = add(A); return [v, prom(v, A.filter(x => x != null).length)]; }), t = add(C.map(c => c[0])); return line(`<b>${esc(monthLabel(m))}</b><small>${D.length} ${D.length === 1 ? "día cargado" : "días cargados"}</small>`, [...C, [t, prom(t, D.length)]]); }).join("");
+  const D = L.filter(d => d.slice(0, 7) === MONTH).reverse(), dias = D.map(d => { const C = Q.map(q => [val(q, d)]); return line(`<b>${WEEKDAYS[wdOf(d)]} ${dm(d)}</b>`, [...C, [add(C.map(c => c[0]))]]); }).join("");
+  const ch = (a, v, t, on) => `<button type="button" class="chip${on ? " on" : ""}" data-${a}="${v}">${t}</button>`;
+  return `<div class="panel"><h2>Ventas por cadena</h2><p class="note">${pub ? `Solo los productos publicados ${pvUI.all ? "desde octubre" : "en " + monthName(MONTH)} que ya tienen código. En los otros meses se suman esos mismos productos, para comparar.` : "Todo lo que vendió cada cadena, publicado o no."} Con IVA.</p>
+    <div class="chips pvf">${ch("pvcw", "pub", "Lo publicado", pub)}${ch("pvcw", "todo", "Toda la cadena", !pub)}<i></i>${ch("pvck", "n", "Guaraníes", k === "n")}${ch("pvck", "u", "Cantidad", k === "u")}</div>
+    <h3 class="pvch">Mes a mes</h3>${tb(head("Mes") + meses)}${ms.length < 2 ? `<p class="note">Para comparar faltan los meses anteriores.</p>` : `<p class="note">Los meses no tienen los mismos días cargados: compará el promedio por día.</p>`}
+    <h3 class="pvch">Día a día, ${esc(monthName(MONTH))}</h3>${D.length ? tb(head("Día") + dias) : `<p class="note">No hay días cargados de este mes.</p>`}</div>`;
+}
+// Los productos de una publicación, con sus características y lo que vendió cada cadena en los días que muestra la tabla.
+function pvProds(r){
+  if (r.k !== "ok" || !r.now) return ""; const Q = VD_BR[r.p.brand], D = r.now.d, sep = D.some(d => pvCV(Q[0], null, d, "n") != null), sum = (k, m) => D.reduce((n, d) => n + pvSum(k, r.p.brand, [m], d), 0);
+  const L = r.mats.map(m => ({ m, u:sum("u", m), n:sum("n", m), c:pvCls(m), q:Q.map(q => D.reduce((a, d) => a + (pvCV(q, [m], d, "u") || 0), 0)) })).sort((a, c) => c.n - a.n || c.u - a.u), top = L.slice(0, 12);
+  return `<div class="pvprods"><h3>Qué se vendió (${esc(r.now.t)})</h3>${top.map(x => `<div class="pvprod"><div><b>${esc(pvName(x.m))}</b><small>SKU ${esc(x.m)}${VENTAS_PROD.ean?.[x.m] ? ` · barras ${esc(VENTAS_PROD.ean[x.m])}` : ""}</small>${x.c[1] ? `<small>${x.c.slice(1).filter((t, i, A) => t && t !== A[i - 1]).map(t => esc(pvLow(t))).join(" › ")}</small>` : ""}</div><div class="num"><b>${gs(Math.round(x.n))}</b><small>${pvU(Math.round(x.u))} vendidos${sep && Q.length > 1 ? ` · ${Q.map((q, i) => `${VD_NM[q]} ${dots(Math.round(x.q[i]))}`).join(" · ")}` : ""}</small></div></div>`).join("")}${L.length > 12 ? `<p class="note">Y ${L.length - 12} más: están todos en “Descargar lista”.</p>` : ""}</div>`;
 }
 // ----- la ventana -----
 const PV_V = { si:["Acompañó la venta", "#22c55e", "circle-check", "Se vendió bastante más que lo normal y más que 3 de cada 4 productos parecidos que no se publicaron."], duda:["No se puede saber", "#eab308", "message-circle-question", "Subió algo más que los parecidos, pero no lo suficiente como para separarlo de la casualidad."], no:["Sin efecto visible", "#ef4444", "x", "Los productos parecidos que no se publicaron subieron igual o más."],
@@ -28051,6 +28098,7 @@ function pvDetail(r){
     ${r.k === "ok" ? `<p class="pvwhy"><b>${PV_V[r.v][0]}.</b> ${PV_V[r.v][3]}</p>` : ""}
     ${!see && r.now ? `<div class="pvnums">${D("Vendidas", pvU(Math.round(r.now.u)), r.now.t)}${D("Venta", r.now.n ? gs(r.now.n) : "Sin datos", r.now.t)}</div>` : ""}
     ${see ? `<div class="pvnums">${D("Vendidas en 4 días", pvU(r.act), "unidades")}${D("Lo normal", pvU(r.base), "mismos días, 4 semanas antes")}${D("Contra lo normal", pvP(r.lift))}${D("Parecidos sin publicar", pvP(r.ctl), r.cn ? `${r.cn} productos ${r.cl}` : "")}${D("Efecto neto", pvP(r.net))}${D("Venta en Gs.", r.net$ ? gs(r.net$) : "Sin datos")}${D("Margen", r.mar && r.net$ ? Math.round(r.mar / r.net$ * 100) + " %" : "Sin datos", r.mar ? gs(r.mar) : "")}${D("Tickets con el producto", r.tk ? r.tt ? (r.tk / r.tt * 100).toFixed(2).replace(".", ",") + " %" : dots(r.tk) : "Sin datos", r.tk && r.tt ? "de todos los tickets" : "")}</div>${pvDays(r)}` : ""}
+    ${pvProds(r)}
     <div class="pvlink"><h3>¿Qué códigos son de esta publicación?</h3><p class="note">${r.hand ? `Confirmado por ${esc(r.mk.by || "")}.` : r.mats.length ? "La app los encontró sola. Si falta o sobra alguno, corregilo." : "Marcá los que corresponden, o buscalos por nombre o código."}</p>
       <input class="pvq" type="search" data-pvq value="${esc(pvUI.q)}" placeholder="Buscar producto o código de material" aria-label="Buscar producto o código">
       <div class="pvmats">${list.slice(0, 80).map(m => `<label><input type="checkbox" data-pvmat="${esc(m)}" ${on.has(m) ? "checked" : ""}><span>${esc(pvName(m))}</span><small>${esc(m)}</small></label>`).join("") || `<span class="empty">${q ? "No hay productos con ese nombre." : "No hay sugerencias: buscá el producto arriba."}</span>`}</div>
@@ -28079,8 +28127,9 @@ function pPubVenta(){
       ${kpi(has ? M.length : "Sin datos", "Publicaciones medidas", M.length ? `${Vn("si")} acompañaron la venta · ${Vn("duda")} no se sabe · ${Vn("no")} sin efecto` : "necesitan 4 días de ventas y las semanas de antes")}
       ${kpi(md == null ? "Sin datos" : pvP(md), "Efecto neto típico", md == null ? "cuánto más se vendió que los parecidos sin publicar" : `la mitad dio más y la mitad menos · ${C.length} publicaciones comparables`)}
       ${kpi(G.length >= PV_MIN && cr != null ? cr.toFixed(2).replace(".", ",").replace("-", "−") : `${G.length} de ${PV_MIN}`, "Relación alcance y venta", G.length >= PV_MIN ? `${pvCorrTxt(cr)} · guardados y compartidos: ${pvCorrTxt(cs)}` : "publicaciones medidas para poder decir algo")}</div>
+    ${pvCadBox(inM)}
     <div class="panel"><h2>¿A más alcance, más venta?</h2>${G.length ? pvScatter(G) : `<div class="pvnone">Acá va a aparecer un punto por publicación: cuánta gente la vio y cuánto más se vendió el producto. ${has ? "Faltan más días de ventas." : "Falta cargar las ventas."}</div>`}</div>
-    <details class="panel pvhow"><summary>Cómo se calcula</summary><ul><li><b>Contra lo normal:</b> unidades del día de la publicación y los 3 siguientes, comparadas con los mismos días de las 4 semanas anteriores.</li><li><b>Efecto neto:</b> esa suba menos la de productos parecidos que no se publicaron (en oferta, si el publicado estaba en oferta). Así se separa la publicación del descuento.</li><li><b>Acompañó la venta:</b> efecto neto de 10 puntos o más, y mejor que 3 de cada 4 parecidos. <b>Sin efecto visible:</b> los parecidos subieron igual o más.</li><li>Que suban juntas no prueba que una cause la otra: el folleto, la góndola o la tele también empujan. Con ${PV_MIN} publicaciones medidas o más, la señal ya sirve para decidir.</li><li>No entran en el promedio las que tuvieron pauta, faltó stock, cayeron en una fecha especial o repiten un producto publicado hace menos de 4 días.</li><li>Las tiendas Express suman en su marca.</li></ul></details>
+    <details class="panel pvhow"><summary>Cómo se calcula</summary><ul><li><b>Contra lo normal:</b> unidades del día de la publicación y los 3 siguientes, comparadas con los mismos días de las 4 semanas anteriores.</li><li><b>Efecto neto:</b> esa suba menos la de productos parecidos que no se publicaron (en oferta, si el publicado estaba en oferta). Así se separa la publicación del descuento.</li><li><b>Acompañó la venta:</b> efecto neto de 10 puntos o más, y mejor que 3 de cada 4 parecidos. <b>Sin efecto visible:</b> los parecidos subieron igual o más.</li><li>Que suban juntas no prueba que una cause la otra: el folleto, la góndola o la tele también empujan. Con ${PV_MIN} publicaciones medidas o más, la señal ya sirve para decidir.</li><li>No entran en el promedio las que tuvieron pauta, faltó stock, cayeron en una fecha especial o repiten un producto publicado hace menos de 4 días.</li><li>En el efecto de cada publicación, las tiendas Express suman en su marca. En “Ventas por cadena” van separadas.</li></ul></details>
     <div class="chips pvf">${F.map(([k, l, n]) => `<button type="button" class="chip${st === k ? " on" : ""}" data-pvst="${k}">${l} <b>${n}</b></button>`).join("")}</div>
     <div class="tw pvtw"><table><thead><tr><th>Publicación</th><th>Código</th><th class="r">Oferta / normal</th><th class="r">Alcance</th><th class="r">Cantidad</th><th class="r">Venta en Gs.</th><th class="r">Efecto neto</th><th>Resultado</th></tr></thead><tbody>
     ${L.slice(0, Math.max(pvUI.n, L.findIndex(r => r.p.id === pvUI.open) + 1)).map(r => { const p = r.p, o = pvUI.open === p.id, v = PV_V[r.v], mk = pvMarks(r), sd = `<span class="pvsd">sin datos</span>`;
@@ -28093,7 +28142,14 @@ function pPubVenta(){
 function pvXls(){
   const H = r => r.map(v => ({ v, s:3 })), fd = d => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`, rd = v => v == null ? "" : Math.round(v), R = pvRows().filter(r => (pvUI.all || r.p.date.slice(0, 7) === MONTH) && (!pvUI.b || r.p.brand === pvUI.b) && ["ok", "dud", "sin"].includes(r.k)).sort((a, c) => String(a.p.ts).localeCompare(String(c.p.ts)));
   return [{ name:"Publicado y alcance", freeze:1, cols:[11, 11, 36, 24, 26, 13, 13, 10, 12, 12, 15, 14, 12, 12, 12, 14, 12, 20, 26, 40], rows:[H(["Fecha", "Marca", "Producto", "Promo", "Códigos de material", "Precio oferta", "Precio normal", "Alcance", "Guardados + compartidos", "Cantidad vendida", "Venta en Gs.", "Días que suma", "Unidades en 4 días", "Lo normal", "Contra lo normal %", "Parecidos sin publicar %", "Efecto neto %", "Resultado", "Marcas", "Link"]),
-    ...R.map(r => [fd(r.p.date), r.p.brand, r.info.full, r.info.promo || "", r.mats.length ? r.mats.join(", ") : r.k === "dud" ? "por confirmar" : "sin código", r.of?.length ? Math.min(...r.of) : "", r.pvp?.length ? Math.min(...r.pvp) : "", isNum(r.p.reach) ? r.p.reach : "", (r.p.saved || 0) + (r.p.shares || 0), rd(r.now?.u), rd(r.now?.n), r.now?.t || "", rd(r.act), rd(r.base), rd(r.lift), rd(r.ctl), rd(r.net), r.k === "ok" ? PV_V[r.v][0] : "", pvMarks(r).map(x => x[0]).join(", "), r.p.link || ""])] }]; }
+    ...R.map(r => [fd(r.p.date), r.p.brand, r.info.full, r.info.promo || "", r.mats.length ? r.mats.join(", ") : r.k === "dud" ? "por confirmar" : "sin código", r.of?.length ? Math.min(...r.of) : "", r.pvp?.length ? Math.min(...r.pvp) : "", isNum(r.p.reach) ? r.p.reach : "", (r.p.saved || 0) + (r.p.shares || 0), rd(r.now?.u), rd(r.now?.n), r.now?.t || "", rd(r.act), rd(r.base), rd(r.lift), rd(r.ctl), rd(r.net), r.k === "ok" ? PV_V[r.v][0] : "", pvMarks(r).map(x => x[0]).join(", "), r.p.link || ""])] }, ...pvXlsD(R, H, fd)]; }
+// La venta de lo publicado, por día, cadena y producto, con sus características.
+function pvXlsD(R, H, fd){
+  const P = new Map(); R.filter(r => r.k === "ok").forEach(r => r.mats.forEach(m => { const k = r.p.brand + "|" + m; (P.get(k) || P.set(k, new Set()).get(k)).add(dm(r.p.date)); }));
+  const D = pvLoaded().filter(d => pvUI.all || d.slice(0, 7) === MONTH), o = [];
+  for (const d of D) for (const [k, F] of P){ const [b, m] = k.split("|"), sep = pvCV(VD_BR[b][0], null, d, "n") != null; for (const q of sep ? VD_BR[b] : [""]){ const u = q ? pvCV(q, [m], d, "u") : pvSum("u", b, [m], d), n = q ? pvCV(q, [m], d, "n") : pvSum("n", b, [m], d); if (!u && !n) continue; o.push([fd(d), q ? VD_NM[q] : b, m, VENTAS_PROD.ean?.[m] || "", pvName(m), ...pvCls(m), Math.round(u * 100) / 100, Math.round(n), [...F].join(", ")]); } }
+  return o.length ? [{ name:"Ventas por día y cadena", freeze:1, cols:[11, 14, 12, 16, 40, 16, 18, 20, 22, 24, 11, 14, 18], rows:[H(["Fecha", "Cadena", "SKU", "Código de barras", "Descripción", "Sector", "Sección", "Familia", "Categoría", "Subcategoría", "Unidades", "Venta en Gs.", "Publicado el"]), ...o] }] : [];
+}
 const pvTpl = () => [{ name:"Ventas por día", freeze:1, cols:[12, 14, 20, 44, 11, 14, 16, 12, 12, 16, 26], rows:[["Fecha", "Cadena", "Código de material", "Descripción", "Unidades", "Venta neta", "Precio promedio", "Margen", "Tickets", "Días sin stock", "Tickets totales de la cadena"].map(v => ({ v, s:3 })), ["01/10/2026", "Superseis", "10000001", "EJEMPLO: PRODUCTO X 1 KG (borrar esta fila)", 0, 0, 0, 0, 0, 0, 0]] },
   { name:"Cómo llenarlo", rows:[["Una fila por día, por cadena y por producto, desde el 1 de octubre de 2026."], ["Cadena: Superseis, Stock o Delimarket."], ["Hacen falta: Fecha, Cadena, Código de material, Descripción y Unidades. Las demás columnas son opcionales."], ["Incluir todos los productos, también los que no se publicaron: con esos se compara."], ["Días sin stock: 1 si faltó ese día, 0 si no."]].map(r => [{ v:r[0], s:2 }]) }];
 const pvSave = (sheets, name) => { const a = document.createElement("a"), url = URL.createObjectURL(xlsxBlob(sheets)); a.href = url; a.download = name + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast(`Listo: se descargó “${name}.xlsx”.`); };
@@ -28109,6 +28165,8 @@ document.addEventListener("click", e => {
   if (t("[data-pvmore]")){ pvUI.n += 40; return render(); }
   if (t("[data-pvall],[data-pvb],[data-pvst]")) pvUI.n = 40;
   if ((x = t("[data-pvall]"))){ pvUI.all = x.dataset.pvall === "1"; return render(); }
+  if ((x = t("[data-pvcw]"))){ pvUI.cw = x.dataset.pvcw; return render(); }
+  if ((x = t("[data-pvck]"))){ pvUI.ck = x.dataset.pvck; return render(); }
   if ((x = t("[data-pvb]"))){ pvUI.b = x.dataset.pvb; return render(); }
   if ((x = t("[data-pvst]"))){ pvUI.st = x.dataset.pvst; return render(); }
   if ((x = t("[data-pvdot]"))){ pvUI.open = x.dataset.pvdot; pvUI.st = ""; pvUI.q = ""; render(); return document.getElementById("pv-" + pvUI.open)?.scrollIntoView({ block:"start", behavior:"smooth" }); }
@@ -28265,11 +28323,12 @@ async function pvMAsk(){
 }
 setTimeout(() => pvMAuto(), 12e3); setInterval(() => { if (!document.hidden) pvMAuto(); }, 15 * 60e3);
 function pvMBox(){
-  const M = pvMail, s = M.st; if (!s) return ""; const on = !!s.seen, late = on && Date.now() - Date.parse(s.vivo || s.seen) > 36e5;
+  const M = pvMail, s = M.st, falta = pvFalta(pvLoaded()); if (!s) return ""; const on = !!s.seen, late = on && Date.now() - Date.parse(s.vivo || s.seen) > 36e5;
   const pasos = `<ol><li>Tocá <b>Copiar el script</b>. Tiene una clave adentro: no lo pegues en ningún chat.</li><li>Abrí <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Nuevo proyecto</a> con la cuenta de Gmail donde llegan los correos de ventas.</li><li>Borrá lo que aparece escrito, pegá el script y tocá el disquete (Guardar).</li><li>Arriba, al lado de <b>Depurar</b>, elegí <b>conectar</b> y tocá <b>Ejecutar</b>.</li><li>Google pide permiso: <b>Revisar permisos</b> → tu cuenta → <b>Configuración avanzada</b> → <b>Ir al proyecto (no seguro)</b> → marcá todo → <b>Continuar</b>. Dice “no seguro” porque es un script propio, no una app publicada.</li><li>Cuando abajo diga <b>Listo</b>, volvé acá y tocá <b>Ya lo conecté</b>.</li></ol>`;
   return `<div class="panel pvstart"><h2>Carga automática desde el correo</h2>
-    <p>${!on ? "Todavía no está conectada. Se hace una sola vez, desde una compu, y después los Excel de Roberto y los PDF de Emanuel entran solos." : late ? `<b>El script de Google no responde desde ${esc(metaWhen(s.vivo || s.seen))}.</b> Abrí el script en Google y tocá Ejecutar en “conectar”.` : `Conectada. El correo se revisa una vez por día, a las 15:00. Última revisión: ${esc(metaWhen(s.seen))}.${s.sentAt ? ` Último archivo: ${esc(s.sent[s.sent.length - 1] || "")}, ${esc(metaWhen(s.sentAt))}.` : ""}`}</p>
+    <p>${!on ? "Todavía no está conectada. Se hace una sola vez, desde una compu, y después los Excel de Roberto y los PDF de Emanuel entran solos." : late ? `<b>El script de Google no responde desde ${esc(metaWhen(s.vivo || s.seen))}.</b> Abrí el script en Google y tocá Ejecutar en “conectar”.` : `Conectada. El correo se revisa todos los días a las 10:30; si el Excel todavía no llegó, de nuevo cada hora hasta las 18. Última revisión: ${esc(metaWhen(s.seen))}.${s.sentAt ? ` Último archivo: ${esc(s.sent[s.sent.length - 1] || "")}, ${esc(metaWhen(s.sentAt))}.` : ""}`}</p>
     ${on && s.error ? `<p class="note">En la última revisión hubo un problema: ${esc(s.error)}</p>` : ""}
+    ${falta.length ? `<p class="note"><b>Faltan las ventas de:</b> ${falta.map(d => `${WEEKDAYS[wdOf(d)].toLowerCase()} ${dm(d)}`).join(", ")}.</p>` : ""}
     ${M.wait ? `<p class="note" role="status">Revisando el correo: puede tardar hasta 5 minutos. Podés seguir usando la app; lo que llegue se carga solo.</p>` : ""}
     ${M.bad.length ? `<p class="note">No se pudo cargar: ${M.bad.map(n => esc(pvMName(n))).join(", ")}.</p>` : ""}
     ${M.open || !on ? pasos : ""}
