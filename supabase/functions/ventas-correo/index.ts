@@ -14,11 +14,15 @@ const json = (body: unknown, status = 200) =>
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 const now = () => new Date().toISOString();
-// La revisión del día: 15:00 de Paraguay (18:00 UTC), cuando ya suelen haber llegado los correos. Si algo falló, se reintenta a la hora.
-const HORA_UTC = 18, ms = (t: string | null) => t ? Date.parse(t) : 0;
+// La revisión del día: 10:30 de Paraguay (13:30 UTC), con la venta del día anterior (los lunes, sábado y domingo). Si de lunes a viernes el Excel
+// todavía no llegó, o si algo falló, se reintenta a la hora (hasta las 18). Paraguay está siempre en UTC-3.
+const ms = (t: string | null) => t ? Date.parse(t) : 0, H = 36e5;
 const toca = (c: any) => {
-  const n = Date.now(), d = new Date(n); d.setUTCHours(HORA_UTC, 0, 0, 0); if (+d > n) d.setUTCDate(d.getUTCDate() - 1);
-  return ms(c.seen_at) < +d || ms(c.pedido_at) > ms(c.seen_at) || (!!c.error && n - ms(c.seen_at) > 36e5);
+  const n = Date.now(), dia = Math.floor((n - 3 * H) / 864e5) * 864e5 + 3 * H; // medianoche de hoy en Paraguay
+  const hoy = dia + 10.5 * H, turno = n >= hoy ? hoy : hoy - 864e5, wd = new Date(n - 3 * H).getUTCDay();
+  const llego = ms(c.sent_at) >= dia && (c.sent || []).some((x: string) => /\.xlsx$/i.test(x));
+  const espera = wd > 0 && wd < 6 && n >= hoy && n < dia + 18 * H && !llego;
+  return ms(c.seen_at) < turno || ms(c.pedido_at) > ms(c.seen_at) || ((!!c.error || espera) && n - ms(c.seen_at) > H);
 };
 
 const scriptText = (secret: string, de: unknown) => `// Retail MKT Hub · ventas por correo.
