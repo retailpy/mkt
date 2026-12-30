@@ -6597,7 +6597,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-nact
   if (n?.dsg){ const p = postById(n.post); if (!p) return; if (b.dataset.nact === "approve") dsgApprove(p); else openDsgFixModal(p); return; }
   if (n?.copy){ const p = n.canal ? canalById(n.post) : postById(n.post); if (!p) return; if (b.dataset.nact === "approve") copyApprove(p); else openCopyFixModal(p); return; }
   const j = n && jobById(n.job); if (!j) return;
-  if (b.dataset.nact === "approve") openApproveModal(j); /* v550: el aviso se cierra al aprobar, no al abrir la ventana (si se cancelaba, desaparecía para todos) */ else openFixModal(j, n); });
+  if (b.dataset.nact === "approve") openApproveModal(j); /* v551: el aviso se cierra al aprobar, no al abrir la ventana (si se cancelaba, desaparecía para todos) */ else openFixModal(j, n); });
 // Revisión de Admin total: aprobar, o pedir cambios con un mensaje que le llega a la persona.
 const reviewStage = j => j.area === "CM" ? "Revisión" : j.status === "En corrección" || j.status === "Corrección realizada" ? "Corrección realizada" : "Boceto finalizado"; // después de una corrección, el diseñador entrega como “Corrección realizada”
 const fixStage = j => j.area === "CM" ? "Corrección" : "En corrección"; // cuando Admin total pide cambios
@@ -7282,7 +7282,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v550";
+const APP_VER = "v551";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -8517,7 +8517,7 @@ function tvDiagState(ev){ const m = performance.memory || {}, mb = x => x ? Math
     if (/\/api\/preview\?img=/.test(u)) px++; else if (IG_CDN.test(u)) ig++; else if (/googleusercontent\.com/.test(u)) drv++; else oth++; }); } catch (e) {}
   try { pos += " " + (page === "tvredes" ? (tv.i + 1) + "/" + tvSlides().length : page === "tvimpacto" ? (imp.i + 1) + "/" + impSlides().length : page === "tv" ? (tvTeam.i + 1) + "/" + tvTeamSlides().length : ""); } catch (e) {}
   let hold = 0; try { hold = tvHoldMap.size; } catch (e) {}
-  return `${APP_VER} ${ev} · tv${tvKiosk || "?"} ${pos} · ${Math.round(performance.now() / 1000)} s · js ${mb(m.usedJSHeapSize)}/${mb(m.jsHeapSizeLimit)} MB · nodos ${document.getElementsByTagName("*").length} · fotos ${document.images.length} · pedidas: ig ${ig}, app ${px}, drive ${drv}, otras ${oth} · fallas app ${tvDiagPxErr} · guardadas ${hold} · errores ${tvDiagErr}${tvDiagMsg ? " (" + tvDiagMsg + ")" : ""}`; }
+  return `${APP_VER} ${ev} · tv${tvKiosk || "?"} ${pos} · ${Math.round(performance.now() / 1000)} s · js ${mb(m.usedJSHeapSize)} (${mb(m.totalJSHeapSize)})/${mb(m.jsHeapSizeLimit)} MB · completa ${document.fullscreenElement ? "sí" : "no"} · nodos ${document.getElementsByTagName("*").length} · fotos ${document.images.length} · pedidas: ig ${ig}, app ${px}, drive ${drv}, otras ${oth} · fallas app ${tvDiagPxErr} · guardadas ${hold} · errores ${tvDiagErr}${tvDiagMsg ? " (" + tvDiagMsg + ")" : ""}`; }
 function tvDiagMark(ev){ if (!tvDiagOn()) return; try { localStorage.setItem(TV_DIAG_K, JSON.stringify({ t:Date.now(), s:tvDiagState(ev) })); } catch (e) {} }
 function tvDiagSend(ev, extra){ if (!tvDiagOn()) return; try { const s = tvDiagState(ev); localStorage.setItem(TV_DIAG_K, JSON.stringify({ t:Date.now(), s }));
   fetch("/api/preview?tvlog=" + encodeURIComponent((s + (extra || "")).slice(0, 880)), { cache:"no-store", keepalive:true }).catch(() => {}); } catch (e) {} }
@@ -9760,7 +9760,7 @@ function advanceJob(jobId){
 // Avisos: llegan a Admin total cuando entra una sugerencia o cuando un diseñador termina su etapa;
 // y al diseñador cuando Admin total aprueba o pide correcciones.
 let NOTIFS = [], notifSeq = 0;
-// v550 · Cada aviso lleva un número propio (la hora más un número al azar), no uno correlativo: con el correlativo, dos personas (o un
+// v551 · Cada aviso lleva un número propio (la hora más un número al azar), no uno correlativo: con el correlativo, dos personas (o un
 // dispositivo atrasado) usaban el mismo número y, al combinar lo guardado, un aviso tapaba al otro y no le llegaba a Admin total.
 // Además se guarda enseguida, sin esperar: si se cerraba la app justo después de mandar algo a revisar, el aviso se perdía.
 const newNotifId = () => newNotifId.last = Math.max((newNotifId.last || 0) + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000));
@@ -19317,6 +19317,15 @@ const TV_N = [1,2,3,4], TV_DEF = { 1:"tv", 2:"tvredes", 3:"tvimpacto", 4:"tvall"
 // v295 · “Todo junto”: una TV pasa una vuelta entera de lo que muestra la TV 1, después la de la TV 2 y después la de la TV 3, y
 // vuelve a empezar. La portada y los avisos salen solo al principio, y “Campañas y temas” solo al final de todo.
 let tvAll = { cur:"" };
+// v550 · Pedido del usuario (el LG de la oficina, 1 GB, se cerraba): «actualizarse solo e ir directo a TV 2, y al final de TV 2
+// actualizar solo y cargar TV 3, y así siempre». En un televisor liviano (tvLiteDev), en «todo junto», al terminar una TV la página
+// se vuelve a cargar (memoria limpia) y sigue con la que toca: la anota en rmh-tvall-next (sessionStorage, vale 10 minutos).
+const TV_NEXT_K = "rmh-tvall-next";
+try { const x = JSON.parse(sessionStorage.getItem(TV_NEXT_K) || "null"); sessionStorage.removeItem(TV_NEXT_K);
+  if (x && typeof x.v === "string" && Date.now() - x.t < 10 * 60e3) tvAll.cur = x.v; } catch (e) {}
+function tvAllReload(v){ if (!tvLiteDev || !tvSmall() || navigator.onLine === false || document.visibilityState === "hidden") return false;
+  tvDiagSend("recarga para " + v); try { sessionStorage.setItem(TV_NEXT_K, JSON.stringify({ v, t:Date.now() })); sessionStorage.setItem("rmh-upd-reload", "1"); } catch (e) { return false; }
+  location.reload(); return true; }
 const tvAllSeq = () => { const ok = v => v !== "tvall" && (!viewer || can(v)), l0 = [...new Set([1, 2, 3].map(n => tvCfg(n).v).filter(ok))], l = l0; return l.length ? l : ["tv","tvredes","tvimpacto"].filter(ok); }; // v462: el resumen va en la TV 2 (después del Team) // v457: TV Impacto (Resumen e Impacto) vuelve a la vuelta // v543: la TV 3 ya no repite el resumen (locales, top 10, agentes, tendencias y competencia): «todo junto» pasa por las tres
 const tvAllOn = () => tvKiosk ? tvCfg(tvKiosk).v === "tvall" : tvSolo === "tvall"; // v303: también “todo junto” en la app
 const tvCurView = () => { const v = tvKiosk ? tvCfg(tvKiosk).v : tvSolo; if (v !== "tvall") return v; const q = tvAllSeq(); if (!q.includes(tvAll.cur)) tvAll.cur = q[0]; return tvAll.cur; };
@@ -19325,7 +19334,9 @@ const tvAllLast = () => !tvAllOn() || tvAll.cur === tvAllSeq().slice(-1)[0];
 // Al llegar al final (o al principio, para atrás) de una vista, pasa a la siguiente (o a la anterior, en su última pantalla).
 function tvAllEdge(d, i, len){
   if (!tvAllOn() || tvAllSeq().length < 2 || (d > 0 ? i + 1 < len : i > 0)) return false; // con una sola vista, da la vuelta como siempre
-  const q = tvAllSeq(), k = (q.indexOf(tvAll.cur) + d + q.length) % q.length; tvDiagSend("vista → " + q[k]); tvAll.cur = q[k]; tvAll.toLast = d < 0; // v547: el aviso del televisor
+  const q = tvAllSeq(), k = (q.indexOf(tvAll.cur) + d + q.length) % q.length;
+  if (d > 0 && tvAllReload(q[k])) return true; // v550: en un televisor liviano, recargando (memoria limpia)
+  tvDiagSend("vista → " + q[k]); tvAll.cur = q[k]; tvAll.toLast = d < 0; // v547: el aviso del televisor
   render(); window.scrollTo(0, 0); return true;
 }
 let TV_SCREENS = {}; // { "1": { v:"tv", name:"Recepción" }, … }

@@ -201,7 +201,7 @@ const RMH = (() => {
   // nueva desde dos dispositivos— se juntan los dos como si hubieran partido de algo vacío (antes ganaba lo de este
   // lado y se perdían los mensajes del otro).
   const CONVO = k => /^(thread|chat):/.test(k);
-  // v550 · Los avisos (s:NOTIFS) de antes pueden tener el mismo número siendo avisos distintos: se reconocen por número,
+  // v551 · Los avisos (s:NOTIFS) de antes pueden tener el mismo número siendo avisos distintos: se reconocen por número,
   // destinatario, tipo y trabajo. Antes, por el número solo, uno pisaba al otro y el aviso a Admin total desaparecía.
   const ident = x => typeof x.to === "string" && typeof x.type === "string" ? [x.id, x.to, x.type, x.job || "", x.post || ""].join("|") : x.id;
   function merge(b, l, r, union){
@@ -358,7 +358,7 @@ const RMH = (() => {
     const keys = dirtyKeys();
     if (!keys.length){ setStatus(""); return Promise.resolve(); }
     const run = (async () => {
-      // v550: si una colección falla (por ejemplo, la base tardó de más), se guardan igual las otras: antes se cortaba ahí y los
+      // v551: si una colección falla (por ejemplo, la base tardó de más), se guardan igual las otras: antes se cortaba ahí y los
       // avisos, que van después de los pedidos, no salían hasta el próximo intento (o nunca, si se cerraba la app).
       let bad = null;
       try { for (const k of keys) try { await withTimeout(saveKey(k)); } catch (e){ bad = bad || e; if (isAuthErr(e)) break; } if (bad) throw bad; setStatus(""); saveErrShown = false; stashPending(); }
@@ -370,9 +370,12 @@ const RMH = (() => {
     return run;
   }
   // Revisa cambios cada segundo y guarda cuando se dejó de tocar (o cada 4 s si se sigue escribiendo).
+  // v550: solo lo que esta persona puede guardar (noSave fuera). Antes se pasaba a texto TODO cada segundo (~10 MB, con los datos
+  // de Meta, que nadie guarda desde la app): en un televisor de 1 GB (el LG de la oficina, que guarda solo su presencia y su perfil)
+  // eso llenaba la memoria de basura y el navegador se cerraba. Lo que no se puede guardar no se guardaba igual (dirtyKeys).
   setInterval(() => {
     if (!ready || previewing) return;
-    const snap = J(localKeys().map(k => [k, enc(getLocal(k))]));
+    const snap = J(localKeys().filter(k => !noSave(k)).map(k => [k, enc(getLocal(k))]));
     const now = Date.now();
     if (snap !== lastSeen){ lastSeen = snap; changedAt = now; if (!dirtySince) dirtySince = now; setStatus(authLost ? "sin guardar" : "guardando…"); stashPending(); }
     if (dirtySince && (now - changedAt > 800 || now - dirtySince > 4000)){ dirtySince = 0; flush(); }

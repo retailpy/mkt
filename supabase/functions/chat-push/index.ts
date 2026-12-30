@@ -49,7 +49,7 @@ async function send(cfg: any, to: string[], payloadFor: (id: string) => string) 
   webpush.setVapidDetails("https://idcdfmeeggmtkudkkzmu.supabase.co", cfg.vapid_public, cfg.vapid_private);
   let sent = 0;
   await Promise.all((subs || []).map(async (s) => {
-    // v550: urgencia alta (llega aunque el celular esté en reposo), 24 h para entregarlo (antes 1 h: con el celular apagado o
+    // v551: urgencia alta (llega aunque el celular esté en reposo), 24 h para entregarlo (antes 1 h: con el celular apagado o
     // sin señal se perdía) y hasta 3 intentos si el servicio falla. Lo que no sale queda anotado en los registros.
     for (let i = 1; i <= 3; i++) {
       try { await webpush.sendNotification(s.sub, payloadFor(s.person_id), { TTL: 86400, urgency: "high", timeout: 8000 }); sent++; return; }
@@ -116,7 +116,7 @@ async function jobPush(cfg: any, items: any[]) {
       head = n.type === "review" ? (n.fix ? "Copy corregido para aprobar" : "Copy listo para aprobar") : n.type === "fix" ? "Te pidieron corregir el copy" : n.conf ? "Copy confirmado por Admin total" : "Copy aprobado: listo para publicar";
       body = n.type === "review" ? [`${w?.nick || String(n.who || "").split(" ")[0]} escribió el copy`, x.brand, "publicar el " + when, x.copy ? `“${short(plain(String(x.copy)), 100)}”` : ""].filter(Boolean).join(" · ")
         : n.type === "fix" ? (n.text ? `“${short(String(n.text), 140)}”` : x.brand || "") : [x.brand, "publicalo el " + when, n.conf ? "no lo tenés que escribir" : ""].filter(Boolean).join(" · ");
-    } else if (n.dsg && n.post && (n.type === "review" || n.type === "fix")) { // v550: diseño que arma la CM (v340): antes salía sin el título y al tocarlo no abría nada
+    } else if (n.dsg && n.post && (n.type === "review" || n.type === "fix")) { // v551: diseño que arma la CM (v340): antes salía sin el título y al tocarlo no abría nada
       const x = posts.find((y) => y.id === n.post);
       if (!x) continue;
       const w = people.find((y) => y.name === n.who), wn = w?.nick || String(n.who || "").split(" ")[0];

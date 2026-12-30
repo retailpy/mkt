@@ -1,4 +1,4 @@
--- v550 · Los avisos «para revisar» (copy, diseño o trabajo) le llegan siempre a Admin total y a Admin digital.
+-- v551 · Los avisos «para revisar» (copy, diseño o trabajo) le llegan siempre a Admin total y a Admin digital.
 -- 1) El pedido a chat-push espera hasta 30 s (antes 5 s; algunos se cortaban).
 do $do$
 declare d text;
