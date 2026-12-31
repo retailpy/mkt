@@ -818,7 +818,8 @@ const RMH = (() => {
       async list(){ const { data, error } = await sb.storage.from("ventas").list("", { limit:200, sortBy:{ column:"name", order:"asc" } }); if (error) throw error; return data.map(x => x.name).filter(n => /\.(xlsx|pdf)$/i.test(n)); },
       async get(n){ const { data, error } = await sb.storage.from("ventas").download(n); if (error) throw error; return data; },
       // La venta completa de cada día (dias/AAAA-MM-DD.json.gz) y el maestro de productos, comprimidos.
-      async days(){ const { data, error } = await sb.storage.from("ventas").list("dias", { limit:1000, sortBy:{ column:"name", order:"desc" } }); if (error) throw error; return data.map(x => x.name.slice(0, 10)).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)); },
+      async names(){ const { data, error } = await sb.storage.from("ventas").list("dias", { limit:1000, sortBy:{ column:"name", order:"desc" } }); if (error) throw error; return data.map(x => x.name.replace(/\.json\.gz$/, "")); }, // días (AAAA-MM-DD), meses (mes-AAAA-MM), series (serie-AAAA-MM) y maestro
+      async days(){ return (await this.names()).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)); },
       async read(n){ const f = n + ".json.gz", L = await sb.storage.from("ventas").list("dias", { limit:5, search:f }); if (L.error) throw L.error; if (!L.data.some(x => x.name === f)) return null; // solo null si de verdad no está
         const { data, error } = await sb.storage.from("ventas").download("dias/" + f); if (error) throw error; return JSON.parse(await new Response(data.stream().pipeThrough(new DecompressionStream("gzip"))).text()); },
       async write(n, o){ const z = await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("gzip"))).blob(); const { error } = await sb.storage.from("ventas").upload(`dias/${n}.json.gz`, new Blob([z], { type:"application/gzip" }), { upsert:true, contentType:"application/gzip", cacheControl:"0" }); if (error) throw error; },

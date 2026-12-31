@@ -1,6 +1,6 @@
 // Retail MKT Hub · ventas que llegan por correo (Publicado y alcance).
 // Un script de Google, en el Gmail del equipo, revisa una vez por día (o cuando se pide desde la app) los correos de ventas y deja los archivos en el lugar privado «ventas».
-//   Con la clave del script:  hay → ¿toca revisar ahora? (lo pregunta cada 5 minutos) · url {mid,i,ts,name,type} → permiso para subir ese archivo · fin {sent,error} → deja anotada la revisión
+//   Con la clave del script:  hay → ¿toca revisar ahora? (lo pregunta cada 5 minutos) · url {mid,i,ts,name,type} → permiso para subir ese archivo · dias {names} → permiso para subir días ya armados · fin {sent,error} → deja anotada la revisión
 //   Con la sesión de Fede:    estado · pedir (revisar ahora) · script · desconectar (cambia la clave: el script viejo deja de servir)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
   let b: any; try { b = await req.json(); } catch { return json({ ok: false, error: "Pedido inválido" }, 400); }
   const { data: c } = await db.from("ventas_correo").select("*").eq("id", 1).single();
   if (!c) return json({ ok: false, error: "Falta la configuración" }, 500);
-  if (["hay", "url", "fin"].includes(b?.action)) {
+  if (["hay", "url", "fin", "dias"].includes(b?.action)) {
     if (typeof b.secret !== "string" || b.secret !== c.secret) return json({ ok: false, error: "La clave cambió: copiá de nuevo el script desde la app" }, 401);
     if (b.action === "hay") {
       await db.from("ventas_correo").update({ vivo_at: now() }).eq("id", 1);
@@ -110,6 +110,12 @@ Deno.serve(async (req) => {
       const sent = (Array.isArray(b.sent) ? b.sent : []).slice(0, 20).map((x: unknown) => String(x).slice(0, 120));
       const { error } = await db.from("ventas_correo").update({ seen_at: now(), vivo_at: now(), error: b.error ? String(b.error).slice(0, 300) : null, ...(sent.length ? { sent, sent_at: now() } : {}) }).eq("id", 1);
       return json({ ok: !error });
+    }
+    if (b.action === "dias") { // carga de meses anteriores: solo nombres de la carpeta «dias» (día, resumen del mes, serie del mes o maestro)
+      const L = (Array.isArray(b.names) ? b.names : []).map(String);
+      if (!L.length || L.length > 40 || L.some((n: string) => !/^(\d{4}-\d\d-\d\d|(mes|serie)-\d{4}-\d\d|maestro)$/.test(n))) return json({ ok: false, error: "Pedido inválido" }, 400);
+      const R = await Promise.all(L.map((n: string) => db.storage.from("ventas").createSignedUploadUrl(`dias/${n}.json.gz`, { upsert: true })));
+      return R.some((r) => r.error) ? json({ ok: false, error: "No se pudo preparar la subida" }, 500) : json({ ok: true, urls: Object.fromEntries(L.map((n: string, i: number) => [n, R[i].data!.signedUrl])) });
     }
     const ts = new Date(Number(b.ts)), type = String(b.type);
     if (!["xlsx", "pdf"].includes(type) || !/^[\w-]{6,40}$/.test(String(b.mid)) || isNaN(+ts)) return json({ ok: false, error: "Pedido inválido" }, 400);
