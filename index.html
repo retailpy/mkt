@@ -6527,8 +6527,8 @@ const FUNC2_OPTS = ["CM", "Diseñador"];
 const funcLbl = f => f === "Diseñador" ? "Diseño gráfico" : f || "";
 const mainOf = pp => pp?.funcMain || pp;
 const func2Fits = (role, f) => FUNC2_OPTS.includes(f) && f !== role && (role === "Admin total" || (role === "CM" && f === "Diseñador")); // la segunda no puede tener más permisos en la base que la principal
-const func2Ok = pp => { const m = mainOf(pp); return !!pp?.func2 && func2Fits(m.role, pp.func2) && (m.role !== "Admin total" || m.perfil === "Admin digital"); }; // v555: nadie con Admin total de rol secundario
-// v555 · Cuál de las dos es el rol de siempre: la de la ficha (func2) o, con func2Sec, la de la cuenta (CM con Diseño gráfico de secundario)
+const func2Ok = pp => { const m = mainOf(pp); return !!pp?.func2 && func2Fits(m.role, pp.func2) && (m.role !== "Admin total" || m.perfil === "Admin digital"); }; // v556: nadie con Admin total de rol secundario
+// v556 · Cuál de las dos es el rol de siempre: la de la ficha (func2) o, con func2Sec, la de la cuenta (CM con Diseño gráfico de secundario)
 const role1Of = pp => !func2Ok(pp) || pp.func2Sec ? roleTxt(mainOf(pp)) : pp.func2;
 const role2Of = pp => !func2Ok(pp) ? "" : pp.func2Sec ? pp.func2 : roleTxt(mainOf(pp));
 const func1Key = pp => !func2Ok(pp) || pp.func2Sec ? "main" : pp.func2; // el modo de su rol de siempre
@@ -6628,7 +6628,7 @@ const roleFull = () => viewer?.role === "Admin total" && !isDigital(viewer);
 const roleFix = pp => !roleFull() && (pp.role === "Admin total" || isAdmJefa(pp)); // ese rol no lo puede cambiar quien mira
 // v552 · Rol secundario en Usuarios (pedido de Fede: «que tenga su usuario y luego otra opción de agregar otro rol, como secundario,
 // con las opciones de ver esas áreas: Iván sería CM y, en un determinado momento, CM y Admin digital, con lo mismo de Aly»).
-// v555 · «El rol secundario es solo para Diseño gráfico y CM: un CM puede ser gráfico, o viceversa, o Admin digital; nadie Admin total».
+// v556 · «El rol secundario es solo para Diseño gráfico y CM: un CM puede ser gráfico, o viceversa, o Admin digital; nadie Admin total».
 // En la cuenta (members.role/perfil) queda el más fuerte de los dos (Admin digital > CM > Diseño gráfico), porque es el que la base
 // deja entrar a más cosas; el otro va en la ficha (pp.func2). Si el de la cuenta es el de siempre (CM + Diseño gráfico), pp.func2Sec.
 // Lo da y lo saca solo Fede.
@@ -6638,7 +6638,7 @@ const FUNC_RANK = { "Diseñador":1, "CM":2, "Admin digital":3 };
 const role1Own = pp => { const r1 = role1Of(pp), dflt = [...(ROLE_DEFAULTS[r1] || [])];
   if (!func2Ok(pp) || pp.func2Sec) return { perms: pp.perms instanceof Set ? [...pp.perms] : Array.isArray(pp.perms) ? [...pp.perms] : dflt, brands: pp.brands || null };
   return { perms: Array.isArray(pp.perms2) && pp.perms2.length ? [...pp.perms2] : dflt, brands: pp.brands2 || null }; };
-// v555 · El chat de Diseño (y cualquier grupo por rol) lo da la base por members.role: si su segunda función está en el grupo y la cuenta no, va como integrante.
+// v556 · El chat de Diseño (y cualquier grupo por rol) lo da la base por members.role: si su segunda función está en el grupo y la cuenta no, va como integrante.
 function chat2Sync(pp){ let ch = false; const acct = mainOf(pp).role;
   (CHAT_GROUPS || []).forEach(g => { const roles = g.roles || [], need = func2Ok(pp) && roles.includes(pp.func2) && !roles.includes(acct);
     const mine = (pp.chat2 || []).includes(g.id), inM = (g.members || []).includes(pp.id);
@@ -7391,7 +7391,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v555";
+const APP_VER = "v556";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -28405,12 +28405,13 @@ function pvCuBox(rows){
   const TC = Q.reduce((a, q) => { for (const k in a) a[k] += R.cad[q][k]; return a; }, { u:0, n:0, pu:0, pn:0 });
   const mixD = pvSinDeli(R.D), rf0 = pvRef(w), REF = U.d === "mes" && rf0 === U.mm ? "" : rf0, mn = REF ? monthName(REF) : "", rf = q => { const S = Object.values(U.M[REF]?.s || {}), qs = q ? q === "Stock" && mixD ? ["Stock", "Deli"] : [q] : Q; return S.length ? S.reduce((a, x) => a + qs.reduce((n, k) => n + (x[k] || 0), 0), 0) / S.length : 0; };
   const vs = (c, q) => { const b = rf(q), t = b ? (c.n / R.D.length / b - 1) * 100 : 0; return b ? `<span class="vdp${vdTone(t)}">${vdP(t)}</span>` : "—"; };
-  const cr = (nm, c, b, q) => `<tr><td>${b ? `<b>${nm}</b>` : nm}</td>${c.n || c.u ? `<td class="r num" data-l="Venta en Gs."><b>${dots(Math.round(c.n))}</b></td><td class="r num pvun" data-l="Unidades"><b>${dots(Math.round(c.u))}</b></td>${R.D.length > 1 ? `<td class="r num" data-l="Venta por día">${dots(Math.round(c.n / R.D.length))}</td>` : ""}${REF ? `<td class="r num" data-l="Contra ${mn}">${vs(c, q)}</td>` : ""}<td class="r num" data-l="De lo publicado, Gs.">${dots(Math.round(c.pn))}</td><td class="r num" data-l="Parte de lo publicado">${pc(c.pn, c.n)}</td>` : `<td class="r" colspan="${4 + (REF ? 1 : 0) + (R.D.length > 1 ? 1 : 0)}"><span class="pvsd">${q === "Deli" && mixD ? "vino sumado en Stock" : "sin datos"}</span></td>`}</tr>`;
+  const cr = (nm, c, b, q) => `<tr><td>${b ? `<b>${nm}</b>` : nm}</td>${c.n || c.u ? `<td class="r num" data-l="Venta en Gs."><b>${dots(Math.round(c.n))}</b></td><td class="r num pvun" data-l="Unidades"><b>${dots(Math.round(c.u))}</b></td>${R.D.length > 1 ? `<td class="r num" data-l="Venta por día">${dots(Math.round(c.n / R.D.length))}</td>` : ""}${REF ? `<td class="r num" data-l="Contra el promedio de ${mn}">${vs(c, q)}</td>` : ""}<td class="r num" data-l="De lo publicado, Gs.">${dots(Math.round(c.pn))}</td><td class="r num" data-l="Parte de lo publicado">${pc(c.pn, c.n)}</td>` : `<td class="r" colspan="${4 + (REF ? 1 : 0) + (R.D.length > 1 ? 1 : 0)}"><span class="pvsd">${q === "Deli" && mixD ? "vino sumado en Stock" : "sin datos"}</span></td>`}</tr>`;
   return box([`<div class="chips pvf"><button type="button" class="btn ib" data-cuw="${ws[i - 1] || ""}" aria-label="Semana anterior" ${i > 0 ? "" : "disabled"}>‹</button><b class="pvcuw">Semana del ${dm(w)} al ${dm(W[6])}</b><button type="button" class="btn ib" data-cuw="${ws[i + 1] || ""}" aria-label="Semana siguiente" ${i < ws.length - 1 ? "" : "disabled"}>›</button></div>
     ${U.days.some(d => d.slice(0, 7) === MONTH) ? "" : `<p class="note"><b>De ${monthName(MONTH)} no hay ventas cargadas.</b> Se muestra la última semana con datos.</p>`}
     <div class="chips pvf">${pvHasMes(U.mm) ? ch("d", "mes", `Todo ${monthName(U.mm)}`, U.d === "mes") : ""}${ch("d", "", "Toda la semana", !U.d)}${W.map(d => ch("d", d, `${WEEKDAYS[wdOf(d)].slice(0, 3)} ${dm(d)}`, U.d === d, !U.days.includes(d))).join("")}</div>
     <p class="note">${U.d === "mes" ? `Suma los ${R.D.length} días cargados de ${monthName(U.mm)}.` : U.d ? `Solo el ${WEEKDAYS[wdOf(U.d)].toLowerCase()} ${dm(U.d)}.` : `Suma ${R.D.length === 1 ? "el único día cargado" : `los ${R.D.length} días cargados`} de la semana.`} Los días apagados todavía no están cargados.</p>
-    <div class="tw pvcut"><table><thead><tr><th>Cadena</th><th class="r">Venta en Gs.</th><th class="r">Unidades</th>${R.D.length > 1 ? `<th class="r">Venta por día</th>` : ""}${REF ? `<th class="r">Contra ${mn}</th>` : ""}<th class="r">De lo publicado, Gs.</th><th class="r">Parte de lo publicado</th></tr></thead><tbody>${Q.map(q => cr(VD_NM[q] + (q === "Stock" && mixD ? " <small>con Delimarket</small>" : ""), R.cad[q], 0, q)).join("")}${cr("Total", TC, 1)}</tbody></table></div>
+    <div class="tw pvcut"><table><thead><tr><th>Cadena</th><th class="r">Venta en Gs.</th><th class="r">Unidades</th>${R.D.length > 1 ? `<th class="r">Venta por día</th>` : ""}${REF ? `<th class="r">Contra el promedio de ${mn}</th>` : ""}<th class="r">De lo publicado, Gs.</th><th class="r">Parte de lo publicado</th></tr></thead><tbody>${Q.map(q => cr(VD_NM[q] + (q === "Stock" && mixD ? " <small>con Delimarket</small>" : ""), R.cad[q], 0, q)).join("")}${cr("Total", TC, 1)}</tbody></table></div>
+    ${REF ? `<p class="note"><b>Contra el promedio de ${mn}:</b> compara ${R.D.length > 1 ? "la venta por día de estos días" : "la venta de ese día"} con lo que cada cadena vendió por día en todo ${mn}. <b>Verde:</b> vendió más que lo normal. <b>Rojo:</b> vendió menos.</p>` : ""}
     ${mixD ? `<p class="note">En el Excel ${R.D.length === 1 ? `del ${dm(R.D[0])}` : "de algunos de estos días"}, Delimarket vino sumado adentro de Stock. Para compararlo se usa Stock más Delimarket.</p>` : ""}
     <button type="button" class="pvgm" data-cuk aria-expanded="${U.mes}">${U.mes ? "Ocultar mes a mes y día a día" : "Ver mes a mes y día a día"}</button>
     ${U.mes ? pvCadBox(rows) : ""}`]);
@@ -30971,7 +30972,7 @@ document.addEventListener("change", e => {
   if (e.target.id === "jPiece" && jobUI.form && jobUI.form.job.area !== "CM"){ readJobForm(jobUI.form.job); render(); if (e.target.value === OTRO) document.getElementById("jOtro")?.focus(); return; } // muestra en qué sección se ve (y Actividades, si es “Otro”)
   if (e.target.id === "jArea" && jobUI.form){ const a = e.target.value; Object.assign(jobUI.form.job, { area:a, id:nextJobId(a), piece:(a === "CM" ? CM_TYPES : DESIGN_TYPES)[0], owner:"Sin asignar", title:$("#jTitle").value }); render(); return; }
   const s2 = e.target.closest("[data-urole]"); if (!s2) return;
-  { const q = PEOPLE.find(x => x.id === s2.dataset.urole); if (q && func2Ok(q)){ const v = s2.value, r2 = role2Of(q); // v552 · v555: tiene rol secundario
+  { const q = PEOPLE.find(x => x.id === s2.dataset.urole); if (q && func2Ok(q)){ const v = s2.value, r2 = role2Of(q); // v552 · v556: tiene rol secundario
     if (v === r2 || !(ROLE2_FOR[v] || []).includes(r2)){ render(); return toast(`Con el rol secundario ${funcLbl(r2)}, el rol puede ser ${Object.keys(ROLE2_FOR).filter(k => k !== r2 && ROLE2_FOR[k].includes(r2)).map(funcLbl).join(" o ")}. Para otro, primero sacá el rol secundario.`); }
     if (q === viewer && viewer.funcMain) funcMainBack(q);
     roles12Set(q, v, r2, { perms:[...(ROLE_DEFAULTS[v] || [])], brands:role1Own(q).brands }).then(ok => { if (!ok){ render(); return; } toast(`${q.name}: ahora su rol es ${funcLbl(v)} (y sigue con ${funcLbl(r2)} como secundario).`); }); return; } }
@@ -30980,7 +30981,7 @@ document.addEventListener("change", e => {
   RMH.admin({ action:"set_role", person_id:pp.id, role:pick }).then(ok => { if (!ok){ render(); return; }
     if (isAdmJefa(pp) && !perfil && pp.admFunc === "lider") delete pp.admFunc; // deja de ser la jefa del área
     pp.role = nr; if (perfil) pp.perfil = perfil; else delete pp.perfil;
-    if (pp.func2 && !func2Ok(pp)){ delete pp.func2; delete pp.func2Sec; delete pp.perms2; delete pp.brands2; chat2Sync(pp); } // v552 · v555: la segunda función ya no va con el rol nuevo
+    if (pp.func2 && !func2Ok(pp)){ delete pp.func2; delete pp.func2Sec; delete pp.perms2; delete pp.brands2; chat2Sync(pp); } // v552 · v556: la segunda función ya no va con el rol nuevo
     pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total" || nr === "Admin") pp.brands = null; refreshPeople(); render(); window.RMH?.flushNow?.();
     toast(`${pp.name} ahora es ${pick}. Sus permisos pasaron a los de ese rol.`); });
 });
