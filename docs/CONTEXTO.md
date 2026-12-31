@@ -199,6 +199,7 @@ where key = 's:META_IG_ACT' and jsonb_typeof(v) = 'object';
 ---
 
 ## 5. Otras cosas recientes (v137–v160)
+- **v555 · «Contra el promedio de octubre» (31/12/2026):** pedido de Fede: no se entendía la columna «Contra octubre». Cambia el título y suma una línea que explica qué compara y qué significan el verde y el rojo. `APP_VER` y `CACHE` en v555.
 - **v554 · Octubre completo, Delimarket aparte y comparación (31/12/2026):** pedido de Fede: cargar los correos de octubre de Roberto, con las tres marcas separadas.
   1. **Datos:** octubre se cargó a mano desde los 5 Excel por cadena (31 días cada uno; los totales por día cierran). El archivo general del mes no se carga: no trae días y no coincide con la suma de las cadenas. La app lo descarta sola (`skip`).
   2. **Dónde queda:** en el lugar privado `ventas/dias/`: `AAAA-MM-DD` (día completo), `mes-AAAA-MM` (resumen por cadena y código), `serie-AAAA-MM` (misma forma que `VENTAS_PROD`, solo para meses anteriores) y `maestro`. `pvV()` junta `VENTAS_PROD` con las series: para leer ventas usar siempre `pvV()`; `VENTAS_PROD` solo para guardar.
