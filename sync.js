@@ -26,11 +26,14 @@ const RMH = (() => {
   const LOCAL_ONLY = ["theme", "textSize", "motion", "tempPass"];
 
   const SHARED = {
-    PEOPLE:[() => PEOPLE.map(pp => { const c = { ...pp }; LOCAL_ONLY.forEach(k => delete c[k]); return c; }), v => {
+    // v552 · Doble función: mientras alguien está «como» su segunda función, en la base queda siempre su función principal.
+    PEOPLE:[() => PEOPLE.map(pp => { const c = { ...pp }; LOCAL_ONLY.forEach(k => delete c[k]);
+      if (c.funcMain){ c.role = c.funcMain.role; if (c.funcMain.perfil) c.perfil = c.funcMain.perfil; else delete c.perfil; c.perms = c.funcMain.perms; c.brands = c.funcMain.brands ?? null; delete c.funcMain; }
+      return c; }), v => {
       const keep = new Map(PEOPLE.map(pp => [pp.id, pp]));
       replaceArr(PEOPLE, v.map(pp => { const old = keep.get(pp.id); if (old) LOCAL_ONLY.forEach(k => { if (old[k] !== undefined) pp[k] = old[k]; }); return pp; }));
       PEOPLE.forEach(pp => { if (pp.perms instanceof Set) upgradePerms(pp); }); // secciones nuevas
-      if (viewer) viewer = PEOPLE.find(pp => pp.id === viewer.id) || viewer;
+      if (viewer){ const was = viewer; viewer = PEOPLE.find(pp => pp.id === viewer.id) || viewer; if (viewer !== was && was.funcMain && typeof funcInit === "function") funcInit(); } // v552: sigue en la función que eligió
       refreshPeople(); }],
     posts:[() => posts, v => { posts = v; }],
     jobs:[() => jobs, v => { jobs = v; }],
@@ -711,6 +714,7 @@ const RMH = (() => {
     if (!pp){ await sb.auth.signOut({ scope:"local" }); showLogin(); msg("Tu usuario no está en la lista del equipo. Pedile a un Admin total que lo revise.", true); return; }
     viewer = pp; viewer.role = m.role; viewer.mustChange = false; viewer.active = true;
     if (m.perfil) viewer.perfil = m.perfil; else delete viewer.perfil; // v531: Admin digital / Admin administración, como está en la cuenta
+    delete viewer.funcMain; if (typeof funcInit === "function") funcInit(); // v552: doble función (la segunda está en la ficha): la que eligió la última vez
     const restored = restorePending(); // lo que no se llegó a guardar la vez anterior (sesión cortada o página cerrada)
     document.querySelectorAll('label[for="viewas"], #viewas').forEach(el => el.hidden = m.role !== "Admin total" || !(typeof VIEW_AS === "object" && me in VIEW_AS)); // “ver como”: Fede (a cualquiera) y Alyssa (solo a Gisella, v298)
     ready = true; subscribe(); presence(); enterApp(); setTimeout(saveCache, 3000);
