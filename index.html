@@ -6527,7 +6527,11 @@ const FUNC2_OPTS = ["CM", "Diseñador"];
 const funcLbl = f => f === "Diseñador" ? "Diseño gráfico" : f || "";
 const mainOf = pp => pp?.funcMain || pp;
 const func2Fits = (role, f) => FUNC2_OPTS.includes(f) && f !== role && (role === "Admin total" || (role === "CM" && f === "Diseñador")); // la segunda no puede tener más permisos en la base que la principal
-const func2Ok = pp => !!pp?.func2 && func2Fits(mainOf(pp).role, pp.func2);
+const func2Ok = pp => { const m = mainOf(pp); return !!pp?.func2 && func2Fits(m.role, pp.func2) && (m.role !== "Admin total" || m.perfil === "Admin digital"); }; // v556: nadie con Admin total de rol secundario
+// v556 · Cuál de las dos es el rol de siempre: la de la ficha (func2) o, con func2Sec, la de la cuenta (CM con Diseño gráfico de secundario)
+const role1Of = pp => !func2Ok(pp) || pp.func2Sec ? roleTxt(mainOf(pp)) : pp.func2;
+const role2Of = pp => !func2Ok(pp) ? "" : pp.func2Sec ? pp.func2 : roleTxt(mainOf(pp));
+const func1Key = pp => !func2Ok(pp) || pp.func2Sec ? "main" : pp.func2; // el modo de su rol de siempre
 const hasFunc = (pp, r) => !!pp && (pp.role === r || mainOf(pp).role === r || (func2Ok(pp) && pp.func2 === r));
 const isCMp = pp => hasFunc(pp, "CM");
 const isDGp = pp => hasFunc(pp, "Diseñador");
@@ -6536,14 +6540,14 @@ const funcNow = () => !viewer ? "" : viewer.funcMain ? funcLbl(viewer.role) : ro
 const funcOther = () => !dualMe() ? "" : viewer.funcMain ? roleTxt(viewer.funcMain) : funcLbl(viewer.func2);
 const meAs = () => dualMe() ? { como:funcNow() } : {};
 const comoTxt = c => c ? ` (como ${c})` : "";
-const roleTxt2 = pp => func2Ok(pp) ? funcLbl(pp.func2) + " + " + roleTxt(mainOf(pp)) : roleTxt(mainOf(pp));
+const roleTxt2 = pp => func2Ok(pp) ? funcLbl(role1Of(pp)) + " + " + funcLbl(role2Of(pp)) : roleTxt(mainOf(pp));
 const FUNC_LS = id => "rmh-func:" + id;
 function funcMainBack(pp){ const m = pp.funcMain; if (!m) return; pp.role = m.role; if (m.perfil) pp.perfil = m.perfil; else delete pp.perfil; pp.perms = m.perms; pp.brands = m.brands ?? null; delete pp.funcMain; }
 function funcApply(want){ const pp = viewer; if (!pp) return;
   if (!func2Ok(pp) || want !== pp.func2) return funcMainBack(pp);
   if (!pp.funcMain) pp.funcMain = { role:pp.role, perfil:pp.perfil || null, perms:pp.perms, brands:pp.brands ?? null };
   pp.role = pp.func2; delete pp.perfil; pp.brands = Array.isArray(pp.brands2) ? pp.brands2 : null; pp.perms = new Set([...(ROLE_DEFAULTS[pp.func2] || []), ...(Array.isArray(pp.perms2) ? pp.perms2 : [])]); }
-window.funcInit = () => { if (!viewer) return; PEOPLE.forEach(pp => { if (pp !== viewer && pp.funcMain) funcMainBack(pp); }); let w = ""; try { w = localStorage.getItem(FUNC_LS(viewer.id)) || ""; } catch {} funcApply(w || viewer.func2 || "main"); }; // sin elegir: su rol de siempre
+window.funcInit = () => { if (!viewer) return; PEOPLE.forEach(pp => { if (pp !== viewer && pp.funcMain) funcMainBack(pp); }); let w = ""; try { w = localStorage.getItem(FUNC_LS(viewer.id)) || ""; } catch {} funcApply(w || func1Key(viewer)); }; // sin elegir: su rol de siempre
 function funcSwitch(to, why){ if (!dualMe()) return; const want = to || (viewer.funcMain ? "main" : viewer.func2); if ((want === "main") === !viewer.funcMain) return;
   funcApply(want); try { localStorage.setItem(FUNC_LS(viewer.id), want); } catch {}
   refreshPeople(); try { navResetFor(viewer.role); } catch {}
@@ -6552,7 +6556,12 @@ function funcSwitch(to, why){ if (!dualMe()) return; const want = to || (viewer.
 // El aviso es de la otra función: pasa a esa antes de abrirlo (a Admin digital para aprobar; a CM para publicar o corregir).
 function funcFor(n){ if (!n || !dualMe()) return;
   if (n.to === "admin"){ if (viewer.funcMain && hasFunc(viewer.funcMain, "Admin total")) funcSwitch("main", "Es para Admin total"); return; }
-  if (n.to === viewer.name && viewer.func2 === "CM" && !viewer.funcMain && (["pub", "listo"].includes(n.type) || (n.type === "fix" && (n.copy || n.dsg)))) funcSwitch("CM", "Es de CM"); }
+  if (n.to !== viewer.name) return;
+  const key = r => viewer.func2 === r ? r : mainOf(viewer).role === r ? "main" : "", now = viewer.funcMain ? viewer.func2 : "main";
+  const cm = n.post || ["pub", "listo"].includes(n.type) || (n.type === "fix" && (n.copy || n.dsg));
+  const dg = !cm && n.job && ["nuevo", "fix", "approved", "nota"].includes(n.type) && jobById(n.job)?.area === "Diseño";
+  const want = cm ? key("CM") : dg ? key("Diseñador") : "";
+  if (want && want !== now) funcSwitch(want, cm ? "Es de CM" : "Es de Diseño gráfico"); }
 document.addEventListener("click", e => { if (!dualMe()) return;
   const sw = e.target.closest("[data-funcsw]"); if (sw){ e.preventDefault(); e.stopPropagation(); funcSwitch(); return; }
   const a = e.target.closest(".arow[data-akey], [data-jpid], [data-nact][data-nid]"); if (!a || e.target.closest("[data-adis]")) return;
@@ -6606,7 +6615,7 @@ const ROLE_SVG = {
   "TV":'<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
   "Administración":'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
   "CMmsg":'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.8A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 13.5h4"/>' }; // v280: Community manager (mensajes y redes)
-const roleIcoKey = pp => { const r = func2Ok(pp) ? pp.func2 : pp.role; return r === "CM" && cmKind(pp) === "cm" ? "CMmsg" : r; }; // v552: con rol secundario, el ícono de su rol de siempre
+const roleIcoKey = pp => { const r = func2Ok(pp) ? role1Of(pp) : pp.role; return r === "CM" && cmKind(pp) === "cm" ? "CMmsg" : r; }; // v552: con rol secundario, el ícono de su rol de siempre
 const avatarHTML = (pp, cls = "", style = "") => pp.photo ? `<img class="avatar ${cls}" src="${pp.photo}" alt="Foto de ${esc(pp.name)}" style="object-fit:cover;padding:0;${style}">` : ROLE_SVG[pp.role] ? `<div class="avatar roleav${roleIcoKey(pp) === "CMmsg" ? " cmmsg" : ""} ${cls}" style="${style}" title="${esc(pp.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ROLE_SVG[roleIcoKey(pp)]}</svg></div>` : `<div class="avatar ${cls}" style="${style}">${initials(pp.name)}</div>`;
 const initials = n => n.split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase();
 function genPass(){ const a = "abcdefghjkmnpqrstuvwxyz", A = "ABCDEFGHJKMNPQRSTUVWXYZ", r = n => { const u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] % n; };
@@ -6619,29 +6628,42 @@ const roleFull = () => viewer?.role === "Admin total" && !isDigital(viewer);
 const roleFix = pp => !roleFull() && (pp.role === "Admin total" || isAdmJefa(pp)); // ese rol no lo puede cambiar quien mira
 // v552 · Rol secundario en Usuarios (pedido de Fede: «que tenga su usuario y luego otra opción de agregar otro rol, como secundario,
 // con las opciones de ver esas áreas: Iván sería CM y, en un determinado momento, CM y Admin digital, con lo mismo de Aly»).
-// El rol que se ve primero es el de todos los días (CM o Diseño gráfico, pp.func2); el secundario (Admin digital, Admin total o CM)
-// es el que queda en la cuenta (members.role/perfil), porque es el que la base deja entrar a más cosas. Lo da y lo saca solo Fede.
-const ROLE2_FOR = { "CM":["Admin digital", "Admin total"], "Diseñador":["Admin digital", "Admin total", "CM"] };
-const role2Of = pp => func2Ok(pp) ? roleTxt(mainOf(pp)) : "";
-const role1Of = pp => func2Ok(pp) ? pp.func2 : roleTxt(mainOf(pp));
+// v556 · «El rol secundario es solo para Diseño gráfico y CM: un CM puede ser gráfico, o viceversa, o Admin digital; nadie Admin total».
+// En la cuenta (members.role/perfil) queda el más fuerte de los dos (Admin digital > CM > Diseño gráfico), porque es el que la base
+// deja entrar a más cosas; el otro va en la ficha (pp.func2). Si el de la cuenta es el de siempre (CM + Diseño gráfico), pp.func2Sec.
+// Lo da y lo saca solo Fede.
+const ROLE2_FOR = { "CM":["Admin digital", "Diseñador"], "Diseñador":["Admin digital", "CM"] };
+const FUNC_RANK = { "Diseñador":1, "CM":2, "Admin digital":3 };
+// las secciones y marcas de su rol de siempre
+const role1Own = pp => { const r1 = role1Of(pp), dflt = [...(ROLE_DEFAULTS[r1] || [])];
+  if (!func2Ok(pp) || pp.func2Sec) return { perms: pp.perms instanceof Set ? [...pp.perms] : Array.isArray(pp.perms) ? [...pp.perms] : dflt, brands: pp.brands || null };
+  return { perms: Array.isArray(pp.perms2) && pp.perms2.length ? [...pp.perms2] : dflt, brands: pp.brands2 || null }; };
+// v556 · El chat de Diseño (y cualquier grupo por rol) lo da la base por members.role: si su segunda función está en el grupo y la cuenta no, va como integrante.
+function chat2Sync(pp){ let ch = false; const acct = mainOf(pp).role;
+  (CHAT_GROUPS || []).forEach(g => { const roles = g.roles || [], need = func2Ok(pp) && roles.includes(pp.func2) && !roles.includes(acct);
+    const mine = (pp.chat2 || []).includes(g.id), inM = (g.members || []).includes(pp.id);
+    if (need && !inM){ g.members = [...(g.members || []), pp.id]; pp.chat2 = [...new Set([...(pp.chat2 || []), g.id])]; ch = true; }
+    if (!need && mine){ if (inM) g.members = g.members.filter(x => x !== pp.id); pp.chat2 = pp.chat2.filter(x => x !== g.id); ch = true; } });
+  if (pp.chat2 && !pp.chat2.length) delete pp.chat2; return ch; }
+// r1: su rol de siempre · r2: el secundario ("" = ninguno) · own: secciones y marcas de su rol de siempre
+function roles12Set(pp, r1, r2, own){
+  const acct = r2 && FUNC_RANK[r2] > FUNC_RANK[r1] ? r2 : r1, cur = roleTxt(mainOf(pp));
+  return (acct === cur ? Promise.resolve(true) : RMH.admin({ action:"set_role", person_id:pp.id, role:acct })).then(ok => { if (!ok) return false;
+    const nr = PERFILES[acct] || acct; pp.role = nr; if (PERFILES[acct]) pp.perfil = acct; else delete pp.perfil;
+    if (!r2){ pp.perms = new Set(own.perms); pp.brands = own.brands; delete pp.func2; delete pp.func2Sec; delete pp.perms2; delete pp.brands2; }
+    else if (acct === r1){ pp.perms = new Set(own.perms); pp.brands = own.brands; pp.func2 = r2; pp.func2Sec = true; pp.perms2 = [...(ROLE_DEFAULTS[r2] || [])]; pp.brands2 = own.brands; }
+    else { pp.perms = new Set(ROLE_DEFAULTS[nr] || []); pp.brands = nr === "Admin total" ? null : own.brands; pp.func2 = r1; delete pp.func2Sec; pp.perms2 = own.perms; pp.brands2 = own.brands; }
+    chat2Sync(pp); refreshPeople(); render(); window.RMH?.flushNow?.(); return true; }); }
 const func2Cell = pp => { const r1 = role1Of(pp), opts = ROLE2_FOR[r1] || [], r2 = role2Of(pp);
   if (roleFull() && opts.length) return `<label class="ufunc2"><span>Rol secundario <em class="note">(suma lo de ese rol)</em></span><select class="base" data-urole2="${esc(pp.id)}" aria-label="Rol secundario de ${esc(pp.name)}"><option value="">Sin rol secundario</option>${opts.map(f => `<option value="${f}" ${r2 === f ? "selected" : ""}>${esc(funcLbl(f))}</option>`).join("")}</select></label>`;
   return r2 ? `<div class="note" style="margin-top:4px">${icon("repeat")} Rol secundario: ${esc(funcLbl(r2))}</div>` : ""; };
 document.addEventListener("change", e => { const s = e.target.closest("[data-urole2]"); if (!s) return; e.stopPropagation();
   const pp = PEOPLE.find(x => x.id === s.dataset.urole2); if (!pp) return;
   if (!roleFull()){ render(); return toast("El rol secundario lo da solo un Admin total."); }
-  const r1 = role1Of(pp), r2 = s.value, had = role2Of(pp);
-  if (r2 && !(ROLE2_FOR[r1] || []).includes(r2)){ render(); return toast("Ese rol secundario no va con su rol."); }
   if (pp === viewer && viewer.funcMain) funcMainBack(pp);
-  const acct = r2 || r1; // lo que queda en la cuenta: el secundario (más permisos) o, si se saca, el de siempre
-  RMH.admin({ action:"set_role", person_id:pp.id, role:acct }).then(ok => { if (!ok){ render(); return; }
-    const nr = PERFILES[acct] || acct, perfil = PERFILES[acct] ? acct : null;
-    if (r2 && !had){ pp.perms2 = pp.perms instanceof Set ? [...pp.perms] : [...(ROLE_DEFAULTS[r1] || [])]; pp.brands2 = pp.brands || null; } // lo de su rol de siempre
-    if (!r2 && had){ pp.perms = new Set(Array.isArray(pp.perms2) && pp.perms2.length ? pp.perms2 : ROLE_DEFAULTS[r1] || []); pp.brands = pp.brands2 || null; }
-    pp.role = nr; if (perfil) pp.perfil = perfil; else delete pp.perfil;
-    if (r2){ pp.func2 = r1; if (!had) pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total") pp.brands = null; }
-    else { delete pp.func2; delete pp.perms2; delete pp.brands2; }
-    refreshPeople(); render(); window.RMH?.flushNow?.();
+  const r1 = role1Of(pp), r2 = s.value;
+  if (r2 && !(ROLE2_FOR[r1] || []).includes(r2)){ render(); return toast("El rol secundario es solo para CM y Diseño gráfico: puede ser Admin digital o el otro de los dos."); }
+  roles12Set(pp, r1, r2, role1Own(pp)).then(ok => { if (!ok){ render(); return; }
     toast(r2 ? `${pp.name}: rol ${funcLbl(r1)} y rol secundario ${funcLbl(r2)}. Arriba elige «Estás como…» para pasar de uno a otro; le llegan los avisos de los dos.` : `${pp.name} ya no tiene rol secundario: queda ${funcLbl(r1)}.`); });
 });
 const roleOpts = sel => ROLE_OPTS.filter(r => roleFull() || !ROLE_TOP.includes(r) || r === sel).map(r => `<option value="${r}" ${r === sel ? "selected" : ""}>${r}</option>`).join("");
@@ -7369,7 +7391,7 @@ function calMoveTo(kind, id, to){
 }
 
 // Versión de la app (la misma que la caché de sw.js): se ve en Configuración para comparar entre dispositivos.
-const APP_VER = "v555";
+const APP_VER = "v556";
 // v229: cuando hay una versión nueva, la app se actualiza sola si no se está escribiendo nada (al ir a otra app o volver);
 // si se está escribiendo, sale el botón “Actualizar” y se actualiza apenas se deja la app de lado.
 const safeToReload = () => !jobUI?.form && !postUI?.form && !pcUI?.form && !document.querySelector("input:focus, textarea:focus, [contenteditable=true]:focus, .imodal, #fixpop, .drawer")
@@ -30950,16 +30972,16 @@ document.addEventListener("change", e => {
   if (e.target.id === "jPiece" && jobUI.form && jobUI.form.job.area !== "CM"){ readJobForm(jobUI.form.job); render(); if (e.target.value === OTRO) document.getElementById("jOtro")?.focus(); return; } // muestra en qué sección se ve (y Actividades, si es “Otro”)
   if (e.target.id === "jArea" && jobUI.form){ const a = e.target.value; Object.assign(jobUI.form.job, { area:a, id:nextJobId(a), piece:(a === "CM" ? CM_TYPES : DESIGN_TYPES)[0], owner:"Sin asignar", title:$("#jTitle").value }); render(); return; }
   const s2 = e.target.closest("[data-urole]"); if (!s2) return;
-  { const q = PEOPLE.find(x => x.id === s2.dataset.urole); if (q && func2Ok(q)){ const v = s2.value, r2 = role2Of(q); // v552: tiene rol secundario
-    if (!(ROLE2_FOR[v] || []).includes(r2)){ render(); return toast(`Con el rol secundario ${funcLbl(r2)}, el rol puede ser ${Object.keys(ROLE2_FOR).filter(k => ROLE2_FOR[k].includes(r2)).map(funcLbl).join(" o ")}. Para otro, primero sacá el rol secundario.`); }
+  { const q = PEOPLE.find(x => x.id === s2.dataset.urole); if (q && func2Ok(q)){ const v = s2.value, r2 = role2Of(q); // v552 · v556: tiene rol secundario
+    if (v === r2 || !(ROLE2_FOR[v] || []).includes(r2)){ render(); return toast(`Con el rol secundario ${funcLbl(r2)}, el rol puede ser ${Object.keys(ROLE2_FOR).filter(k => k !== r2 && ROLE2_FOR[k].includes(r2)).map(funcLbl).join(" o ")}. Para otro, primero sacá el rol secundario.`); }
     if (q === viewer && viewer.funcMain) funcMainBack(q);
-    q.func2 = v; q.perms2 = [...(ROLE_DEFAULTS[v] || [])]; refreshPeople(); render(); window.RMH?.flushNow?.(); return toast(`${q.name}: ahora su rol es ${funcLbl(v)} (y sigue con ${funcLbl(r2)} como secundario).`); } }
+    roles12Set(q, v, r2, { perms:[...(ROLE_DEFAULTS[v] || [])], brands:role1Own(q).brands }).then(ok => { if (!ok){ render(); return; } toast(`${q.name}: ahora su rol es ${funcLbl(v)} (y sigue con ${funcLbl(r2)} como secundario).`); }); return; } }
   const pp = PEOPLE.find(x => x.id === s2.dataset.urole), pick = s2.value, nr = PERFILES[pick] || pick, perfil = PERFILES[pick] ? pick : null; // v531: o un perfil (Admin digital, Admin administración)
   if (pp.role === "Admin total" && !isDigital(pp) && pick !== "Admin total" && pp.active && activeAdmins().length <= 1){ toast("Tiene que quedar al menos un Admin total activo."); render(); return; }
   RMH.admin({ action:"set_role", person_id:pp.id, role:pick }).then(ok => { if (!ok){ render(); return; }
     if (isAdmJefa(pp) && !perfil && pp.admFunc === "lider") delete pp.admFunc; // deja de ser la jefa del área
     pp.role = nr; if (perfil) pp.perfil = perfil; else delete pp.perfil;
-    if (pp.func2 && !func2Fits(nr, pp.func2)){ delete pp.func2; delete pp.perms2; } // v552: la segunda función ya no va con el rol nuevo
+    if (pp.func2 && !func2Ok(pp)){ delete pp.func2; delete pp.func2Sec; delete pp.perms2; delete pp.brands2; chat2Sync(pp); } // v552 · v556: la segunda función ya no va con el rol nuevo
     pp.perms = new Set(ROLE_DEFAULTS[nr]); if (nr === "Admin total" || nr === "Admin") pp.brands = null; refreshPeople(); render(); window.RMH?.flushNow?.();
     toast(`${pp.name} ahora es ${pick}. Sus permisos pasaron a los de ese rol.`); });
 });
